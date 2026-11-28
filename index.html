@@ -2,7 +2,7 @@
 <html lang="zh">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>赛尔号动画播放器</title>
 <style>
   :root { --bg:#f3f5f9; --panel:#fff; --line:#e3e7ee; --text:#1a2233; --sub:#7a8499; --acc:#2f6bff; --acc-soft:rgba(47,107,255,.12); --hover:rgba(26,34,51,.06); --r:10px; }
@@ -19,11 +19,25 @@
   .brand svg { width:34px; height:34px; flex-shrink:0; }
   .brand b { display:block; font-size:15px; letter-spacing:.02em; }
   .brand small { color:var(--sub); font-size:11.5px; }
-  .pick { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-  .pick label { text-align:center; padding:7px 0; border-radius:8px; cursor:pointer; font-size:13px; background:var(--acc); color:#fff; transition:filter .15s; }
-  .pick label + label { background:var(--acc-soft); color:var(--acc); }
-  .pick label:hover { filter:brightness(1.08); }
-  .pick input { display:none; }
+  /* 导入：侧栏右上角一个按钮，点开是三种方式；绑定了文件夹时按钮换成浅色 */
+  .brand > div:first-of-type { flex:1; min-width:0; } .brand small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #import { display:flex; align-items:center; gap:4px; max-width:112px; padding:6px 12px 6px 9px; border:1px solid transparent; border-radius:8px; background:var(--acc); color:#fff; font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap; transition:filter .15s; }
+  #import:hover { filter:brightness(1.1); }
+  #import span { overflow:hidden; text-overflow:ellipsis; }
+  #import svg { width:15px; height:15px; flex-shrink:0; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; }
+  #import.on { background:var(--acc-soft); color:var(--acc); } #import.ask { background:none; border-color:var(--acc); color:var(--acc); }
+  .menu.down > div { top:calc(100% + 8px); bottom:auto; min-width:232px; }
+  .menu > div label { display:block; padding:7px 10px; border-radius:6px; font-size:13px; cursor:pointer; } .menu > div label:hover { background:var(--hover); }
+  .menu > div small { display:block; margin-top:1px; color:var(--sub); font-size:11.5px; font-weight:400; white-space:normal; line-height:1.45; }
+  .menu > div p { margin:4px 10px 5px; color:var(--sub); font-size:11.5px; }
+  .menu input[type=file] { display:none; }
+  #watch.on b, #watch.ask b { color:var(--acc); }
+  body.nowatch #watch, body.nowatch #gowatch, body.nowatch .orwatch { display:none; }
+  .filt { display:flex; gap:8px; margin-top:-4px; }
+  .filt select { flex:1; min-width:0; padding:5px 6px; border:1px solid var(--line); border-radius:8px; background:var(--bg); font-size:12.5px; cursor:pointer; }
+  .chip { display:flex; align-items:center; flex-shrink:0; padding:5px 10px; border:1px solid var(--line); border-radius:8px; font-size:12.5px; color:var(--sub); cursor:pointer; user-select:none; transition:background .15s,border-color .15s,color .15s; }
+  .chip:hover { background:var(--hover); } .chip input { display:none; }
+  .chip:has(input:checked) { border-color:transparent; background:var(--acc-soft); color:var(--acc); font-weight:600; }
   #q { width:100%; padding:7px 10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); outline:none; }
   #q:focus { border-color:var(--acc); box-shadow:0 0 0 3px var(--acc-soft); }
   #list { flex:1; overflow:auto; margin:0 -4px; padding:0 4px; min-height:0; }
@@ -41,6 +55,14 @@
   .item:hover .dl, .item .dl:focus-visible { opacity:1; } .item .dl:hover { background:var(--acc-soft); color:var(--acc); }
   .item .dl svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
   @media (hover:none) { .item .dl { opacity:.7; } }
+  .item .rm { margin-left:-6px; } .item .rm:hover { background:rgba(239,90,82,.14); color:#e0483f; }   /* 移除导入 */
+  /* 对战时：我方蓝、对方红，行尾带阵营标签 */
+  .item em { flex-shrink:0; padding:1px 8px; border-radius:99px; font-style:normal; font-size:11px; font-weight:600; color:#fff; background:var(--acc); }
+  .item.foe { background:rgba(239,90,82,.14); color:#d9453c; } .item.foe em { background:#ef5a52; }
+  .item.me.foe { background:linear-gradient(90deg, var(--acc-soft), rgba(239,90,82,.14)); color:inherit; } .item.me.foe em { background:linear-gradient(90deg, var(--acc), #ef5a52); }
+  .hint.foe { border-color:#ef5a52; background:rgba(239,90,82,.1); } .hint.foe b { color:#d9453c; }
+  .item.sub { position:relative; margin-left:18px; }   /* 皮肤缩进挂在原精灵下面 */
+  .item.sub::before { content:""; position:absolute; left:-10px; top:-4px; height:calc(50% + 4px); width:8px; border-left:1.5px solid var(--line); border-bottom:1.5px solid var(--line); border-radius:0 0 0 6px; }
   a.item.get { color:inherit; text-decoration:none; padding:7px 8px; }
   a.item.get i { width:5px; height:28px; margin:0 1px; flex-shrink:0; border-radius:99px; background:var(--line); }
   a.item.get > b { display:inline-flex; align-items:center; gap:3px; flex-shrink:0; padding:3px 9px 3px 7px; border-radius:99px; background:var(--acc-soft); color:var(--acc); font-size:11.5px; font-weight:600; transition:background .15s,color .15s; }
@@ -75,10 +97,21 @@
   #info { position:absolute; left:14px; bottom:12px; padding:3px 10px; border-radius:99px; color:#fff; font-size:12px; background:rgba(0,0,0,.45); backdrop-filter:blur(6px); }
   #info:empty { display:none; }
   #hint { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; pointer-events:none; padding:24px; }
-  #hint div { max-width:420px; width:100%; padding:44px 24px; text-align:center; color:#aab4cc; line-height:1.9; border:2px dashed rgba(170,180,204,.35); border-radius:18px; background:rgba(255,255,255,.03); transition:all .15s; }
-  #hint svg { width:44px; height:44px; opacity:.8; }
-  #hint b { display:block; color:#e6eaf2; font-size:16px; }
-  body.drag #hint div, body.drag #stage { border-color:var(--acc); }
+  #hint > div { max-width:460px; width:100%; padding:26px 28px; color:#aab4cc; font-size:13px; line-height:1.7; border:2px dashed rgba(170,180,204,.35); border-radius:18px; background:rgba(13,18,34,.55); backdrop-filter:blur(6px); transition:border-color .15s; counter-reset:step; }
+  #hint h2 { margin:0 0 14px; font-size:17px; color:#e6eaf2; }
+  #hint section { display:flex; gap:12px; counter-increment:step; } #hint section + section { margin-top:16px; padding-top:16px; border-top:1px solid rgba(170,180,204,.18); }
+  #hint section > i { flex-shrink:0; width:24px; height:24px; margin-top:1px; border-radius:50%; display:grid; place-items:center; font:600 12.5px/1 inherit; font-style:normal; color:#fff; background:var(--acc); } #hint section > i::before { content:counter(step); }
+  #hint section b { display:block; color:#e6eaf2; font-size:14.5px; }
+  #hint p { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:10px 0 0; }
+  #hint button { pointer-events:auto; border:1px solid rgba(170,180,204,.3); padding:4px 12px; border-radius:99px; background:rgba(255,255,255,.06); color:#e6eaf2; font-size:12.5px; cursor:pointer; transition:background .15s,border-color .15s; }
+  #hint button:hover { background:rgba(255,255,255,.14); border-color:rgba(170,180,204,.6); }
+  #hint #gosearch { display:inline-flex; align-items:center; gap:5px; margin-right:6px; padding:6px 16px; border-color:transparent; background:var(--acc); color:#fff; font-size:13px; font-weight:600; } #hint #gosearch:hover { filter:brightness(1.12); background:var(--acc); }
+  #hint .orwatch { display:block; margin-top:8px; }
+  #hint #gosearch svg { width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; }
+  body.nohash .dlstep { display:none; }   /* 没有 hash 对照表时不提下载 */
+  #q.flash { animation:flash 1.4s ease-out; }
+  @keyframes flash { 0%, 55% { border-color:var(--acc); box-shadow:0 0 0 4px var(--acc-soft); } 25% { box-shadow:0 0 0 9px var(--acc-soft); } }
+  body.drag #hint > div, body.drag #stage { border-color:var(--acc); }
   body.drag #stage { box-shadow:inset 0 0 0 3px var(--acc); }
 
   /* 模式切换 + 对战 */
@@ -96,6 +129,14 @@
   .hp.r .ava { transform:scaleX(-1); }
   .hp b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .hp.sel { border-color:#6ea0ff; box-shadow:0 0 0 3px rgba(110,160,255,.25); }
+  .hp { position:relative; max-width:330px; padding:10px 12px; }
+  .hp u { position:absolute; top:-9px; right:10px; padding:1px 8px; border-radius:99px; font-size:10.5px; text-decoration:none; color:#aab4cc; background:#1a2238; border:1px solid rgba(255,255,255,.16); transition:background .15s,color .15s; }
+  .hp.r u { right:auto; left:10px; } .hp u::after { content:"更换"; }
+  .hp:hover u { color:#fff; } .hp.sel u { color:#fff; background:#3d6fe0; border-color:transparent; } .hp.sel u::after { content:"从左侧选一只来替换"; }
+  .hp.r s { background:linear-gradient(270deg,#2fcf7f,#9af5c0); }
+  .hp { border-left:3px solid #5b8cff; } .hp.r { border-left:1.5px solid rgba(255,255,255,.14); border-right:3px solid #ef5a52; }
+  .hp.r.sel { border-color:#ff8a82; border-right-color:#ef5a52; box-shadow:0 0 0 3px rgba(239,90,82,.28); } .hp.r.sel u { background:#d9453c; }
+  .hp.sel { border-left-color:#5b8cff; }
   .hp b { font-size:13px; }
   .hp i { display:block; height:9px; margin:5px 0 3px; border-radius:99px; background:rgba(255,255,255,.16); overflow:hidden; }
   .hp s { display:block; height:100%; border-radius:99px; background:linear-gradient(90deg,#2fcf7f,#9af5c0); transition:width .4s; }
@@ -106,7 +147,20 @@
   .dmg { position:absolute; z-index:3; pointer-events:none; font:italic 900 38px/1 -apple-system,"PingFang SC",sans-serif; color:#ffd84a; -webkit-text-stroke:1.5px #7a2a00; text-shadow:0 3px 0 rgba(0,0,0,.4); animation:dmg 1.2s ease-out forwards; white-space:nowrap; }
   .dmg.heal { color:#7dffb0; -webkit-text-stroke-color:#0b5a2e; }
   @keyframes dmg { 0% { opacity:0; transform:translate(-50%,-20%) scale(.5); } 14% { opacity:1; transform:translate(-50%,-60%) scale(1.3); } 28% { transform:translate(-50%,-70%) scale(1); } 75% { opacity:1; } 100% { opacity:0; transform:translate(-50%,-200%) scale(1); } }
-  .battlebar { display:flex; align-items:center; gap:12px; padding:10px 16px; min-height:57px; background:var(--panel); border-top:1px solid var(--line); }
+  /* 舞台下面的两条操作栏（预览的播放条、对战的技能栏）固定用深色，和舞台连成一体，不跟随浅色主题 */
+  .transport, .battlebar { --bg:#0c0f17; --panel:#161c2b; --line:#262e42; --text:#e6eaf2; --sub:#8b96ad; --acc:#5b8cff; --acc-soft:rgba(91,140,255,.2); --hover:rgba(255,255,255,.08);
+    color:var(--text); background:#0a0d16; border-top:1px solid rgba(255,255,255,.07); }
+  /* 对战栏：上面一行是双方名字和回合控制，下面左右各一组技能（两行四列） */
+  .battlebar { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px 16px; padding:8px 14px 12px; }
+  .bhead { grid-column:1 / -1; display:flex; align-items:center; gap:12px; }
+  .bhead h4 { flex:1; min-width:0; display:flex; align-items:center; gap:6px; margin:0; font-size:12px; font-weight:500; color:var(--sub); white-space:nowrap; overflow:hidden; }
+  .bhead h4 i { flex-shrink:0; width:8px; height:8px; border-radius:50%; background:#5b8cff; } .bhead h4.r i { background:#ef5a52; }
+  .bhead h4 b { color:var(--text); font-size:13px; font-weight:600; overflow:hidden; text-overflow:ellipsis; }
+  .bhead h4.r { justify-content:flex-end; }
+  .side p { margin:0; padding:30px 0; text-align:center; font-size:12.5px; color:var(--sub); border:1px dashed var(--line); border-radius:10px; }
+  .ctl { display:flex; gap:6px; flex-shrink:0; }
+  .ctl .chip, .ctl button { padding:4px 12px; border:1px solid var(--line); border-radius:99px; background:none; font-size:12.5px; color:var(--sub); cursor:pointer; transition:background .15s,color .15s,border-color .15s; }
+  .ctl button:hover { background:var(--hover); color:var(--text); }
   .banner { position:absolute; left:0; right:0; top:27%; z-index:3; padding:8px 0 10px; text-align:center; pointer-events:none; color:#fff; background:linear-gradient(90deg, transparent, rgba(40,96,240,.88) 28% 72%, transparent); animation:banner 1.5s ease-out forwards; }
   .banner.r { background:linear-gradient(90deg, transparent, rgba(222,70,62,.88) 28% 72%, transparent); }
   .banner small { display:block; font-size:12px; opacity:.85; letter-spacing:.1em; }
@@ -114,14 +168,12 @@
   @keyframes banner { 0% { opacity:0; transform:translateX(-60px) scaleY(.4); } 12% { opacity:1; transform:none; } 75% { opacity:1; transform:translateX(12px); } 100% { opacity:0; transform:translateX(70px); } }
   .banner.r { animation-name:banner-r; }
   @keyframes banner-r { 0% { opacity:0; transform:translateX(60px) scaleY(.4); } 12% { opacity:1; transform:none; } 75% { opacity:1; transform:translateX(-12px); } 100% { opacity:0; transform:translateX(-70px); } }
-  .auto { display:flex; align-items:center; gap:5px; flex-shrink:0; font-size:12.5px; color:var(--sub); cursor:pointer; }
-  .auto input { accent-color:var(--acc); }
 
-  #bgm { display:grid; place-items:center; width:32px; height:32px; flex-shrink:0; border:0; border-radius:8px; background:none; cursor:pointer; color:var(--sub); transition:background .15s,color .15s; }
+  #bgm { display:flex; align-items:center; gap:5px; height:32px; padding:0 11px 0 8px; flex-shrink:0; border:1px solid var(--line); border-radius:8px; background:none; cursor:pointer; font-size:13px; color:var(--text); transition:background .15s,color .15s,border-color .15s; }
   #bgm:hover { background:var(--hover); }
-  #bgm.on { background:var(--acc-soft); color:var(--acc); }
-  #bgm svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
-  #bgm:not(.on) .wave { display:none; }
+  #bgm.on { border-color:transparent; background:var(--acc-soft); color:var(--acc); font-weight:600; }
+  #bgm svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+  #bgm:not(.on) .wave, #bgm.on .off { display:none; }
 
   #petinfo { position:absolute; left:14px; top:12px; z-index:2; max-width:calc(100% - 28px); padding:6px 12px; border-radius:10px; color:#fff; font-size:12.5px; line-height:1.7; background:rgba(0,0,0,.4); backdrop-filter:blur(6px); pointer-events:none; }
   #petinfo:empty, body.battle #petinfo { display:none; }
@@ -129,9 +181,17 @@
   #petinfo span { margin-right:10px; white-space:nowrap; } #petinfo i { font-style:normal; opacity:.65; margin-right:3px; }
 
   /* 技能卡片：对战面板和预览技能列表共用 */
-  .skills { flex:1; display:flex; gap:6px; min-width:0; overflow-x:auto; scrollbar-width:thin; padding:2px; }
-  .skills { -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent); mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent); }   /* 放不下时边缘渐隐，提示还能横向滚动 */
-  .skills.r { flex-direction:row-reverse; -webkit-mask-image:linear-gradient(270deg,#000 calc(100% - 32px),transparent); mask-image:linear-gradient(270deg,#000 calc(100% - 32px),transparent); }
+  .skills { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+  .skills.r { direction:rtl; } .skills.r > * { direction:ltr; }   /* 对方的技能从右往左排，和我方对称 */
+  .skills .skill { min-width:0; max-width:none; padding:6px 9px 6px 15px; }
+  .skills .skill span { display:flex; justify-content:space-between; gap:6px; overflow:hidden; }
+  .skills .skill span i { flex-shrink:0; font-style:normal; font-variant-numeric:tabular-nums; }
+  .skills .skill b u { position:absolute; top:-7px; right:7px; margin:0; padding:0 6px; line-height:14px; color:#f5c542; background:#3a3014; border:1px solid rgba(245,197,66,.35); }   /* 「第五」角标挂在卡片右上角，不占名字的位置 */
+  /* 第五技能：占两格、排在最前，金色描边，名字放大 */
+  .skills .skill.big { grid-column:span 2; order:-1; border-color:rgba(245,197,66,.55); background:linear-gradient(120deg, rgba(245,197,66,.2), rgba(245,197,66,.04) 70%), var(--bg); box-shadow:0 0 14px rgba(245,197,66,.12); }
+  .skills .skill.big b { font-size:15.5px; letter-spacing:.03em; } .skills .skill.big span { font-size:12.5px; }
+  .skills .skill.big:hover:enabled { border-color:#f5c542; background:linear-gradient(120deg, rgba(245,197,66,.32), rgba(245,197,66,.08) 70%), var(--bg); }
+  .skills .skill.out span i { color:#ef5a52; }   /* PP 用完 */
   .skill { position:relative; flex-shrink:0; min-width:112px; max-width:170px; padding:6px 10px 6px 16px; border:1px solid var(--line); border-radius:10px; background:var(--bg); color:var(--text); font:inherit; text-align:left; cursor:pointer; transition:border-color .15s,transform .1s,opacity .15s,background .15s; }
   .skill::before { content:""; position:absolute; left:6px; top:8px; bottom:8px; width:4px; border-radius:99px; background:var(--tc, var(--sub)); }
   .skill b { display:block; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -166,32 +226,86 @@
   body.battle #zoom { display:none; }
 
   /* 播放控制 */
-  .transport { display:flex; align-items:center; gap:12px; padding:10px 16px; background:var(--panel); border-top:1px solid var(--line); }
-  #play { width:36px; height:36px; flex-shrink:0; border:0; border-radius:50%; background:var(--acc); cursor:pointer; display:grid; place-items:center; transition:transform .1s,filter .15s; }
-  #play:hover { filter:brightness(1.1); } #play:active { transform:scale(.93); }
+  .transport { display:flex; align-items:center; gap:8px; padding:9px 14px; }
+  #play { width:38px; height:38px; flex-shrink:0; border:0; border-radius:50%; background:var(--acc); cursor:pointer; display:grid; place-items:center; transition:transform .1s,filter .15s; }
+  #play:hover { filter:brightness(1.12); } #play:active { transform:scale(.93); }
   #play svg { width:16px; height:16px; fill:#fff; }
-  #frame { flex:1; min-width:60px; accent-color:var(--acc); cursor:pointer; }
-  #count { color:var(--sub); font-size:12.5px; min-width:72px; text-align:right; }
-  #export { max-width:96px; }
-  #speed, #export { border:1px solid var(--line); background:var(--bg); border-radius:8px; padding:5px 6px; cursor:pointer; }
-  .tog { display:grid; place-items:center; width:34px; height:34px; border-radius:8px; cursor:pointer; color:var(--sub); transition:background .15s,color .15s; }
-  .tog:hover { background:var(--hover); }
+  .ib, .tog { display:grid; place-items:center; width:32px; height:32px; flex-shrink:0; border:0; border-radius:8px; background:none; cursor:pointer; color:var(--sub); transition:background .15s,color .15s; }
+  .ib:hover, .tog:hover { background:var(--hover); color:var(--text); }
+  .ib svg, .tog svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
   .tog:has(input:checked) { background:var(--acc-soft); color:var(--acc); }
   .tog input { display:none; }
-  .tog svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+  /* 进度条：细轨道，走过的部分着色（--p 由脚本更新） */
+  #frame { flex:1; min-width:60px; height:16px; margin:0 6px; cursor:pointer; -webkit-appearance:none; appearance:none; background:none; }
+  #frame::-webkit-slider-runnable-track { height:4px; border-radius:99px; background:linear-gradient(90deg, var(--acc) var(--p,0%), rgba(255,255,255,.16) var(--p,0%)); }
+  #frame::-moz-range-track { height:4px; border-radius:99px; background:rgba(255,255,255,.16); } #frame::-moz-range-progress { height:4px; border-radius:99px; background:var(--acc); }
+  #frame::-webkit-slider-thumb { -webkit-appearance:none; width:14px; height:14px; margin-top:-5px; border-radius:50%; background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.5); transition:transform .1s; }
+  #frame::-moz-range-thumb { width:14px; height:14px; border:0; border-radius:50%; background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.5); }
+  #frame:hover::-webkit-slider-thumb { transform:scale(1.2); }
+  #count { color:var(--sub); font-size:12.5px; min-width:64px; text-align:right; }
+  #speed { min-width:46px; height:30px; padding:0 8px; border:1px solid var(--line); border-radius:8px; background:none; font-size:12.5px; cursor:pointer; transition:background .15s; }
+  #speed:hover { background:var(--hover); }
+  .sep { width:1px; height:20px; margin:0 4px; background:var(--line); }
+  .menu { position:relative; flex-shrink:0; }
+  #export { display:flex; align-items:center; gap:5px; height:32px; padding:0 12px 0 9px; border:1px solid var(--line); border-radius:8px; background:none; font-size:13px; cursor:pointer; transition:background .15s; }
+  #export:hover { background:var(--hover); }
+  #export svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .menu > div { position:absolute; right:0; bottom:calc(100% + 8px); z-index:10; min-width:168px; padding:5px; border:1px solid var(--line); border-radius:10px; background:var(--panel); box-shadow:0 8px 28px rgba(0,0,0,.28); }
+  .menu > div[hidden] { display:none; }
+  .menu > div button { display:block; width:100%; padding:7px 10px; border:0; border-radius:6px; background:none; text-align:left; font-size:13px; cursor:pointer; white-space:nowrap; }
+  .menu > div b { font-weight:500; }
+  .menu > div button:hover { background:var(--hover); }
+  .menu > div hr { margin:4px 6px; border:0; border-top:1px solid var(--line); }
+  .transport[inert] > * { opacity:.35; }   /* 还没有动画时播放条不可用 */
 
+  /* 下载后的提示条：告诉用户下一步去选文件 */
+  #toast { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); z-index:30; display:flex; align-items:center; gap:8px; width:max-content; max-width:calc(100vw - 24px); padding:9px 9px 9px 16px; border-radius:14px; background:#1a2238; color:#e6eaf2; font-size:13px; line-height:1.45; box-shadow:0 10px 30px rgba(0,0,0,.4); }
+  #toast[hidden] { display:none; }
+  #toast span { min-width:0; }
+  #tpick { flex-shrink:0; padding:7px 14px; border:0; border-radius:9px; background:#5b8cff; color:#fff; font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap; }
+  #tclose { flex-shrink:0; width:28px; height:28px; border:0; border-radius:8px; background:none; color:#8b96ad; font-size:18px; line-height:1; cursor:pointer; }
+  #tabs, .m { display:none; }   /* 只在手机上出现的东西 */
+
+  /* 手机：精灵库和播放各占一屏，用底部页签切换 */
   @media (max-width:720px) {
-    body { grid-template-columns:1fr; grid-template-rows:auto minmax(0,1fr); }
-    aside { border-right:0; border-bottom:1px solid var(--line); max-height:36vh; max-height:36dvh; padding:12px; gap:8px; }
-    .brand small, .tip { display:none; }
-    .top { flex-wrap:wrap; gap:8px 10px; }
+    body { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; }
+    aside, main { grid-area:1 / 1; }
+    aside { z-index:5; border-right:0; padding:12px 12px 0; gap:10px; padding-top:max(12px, env(safe-area-inset-top)); }
+    body:not(.tab-list) aside { display:none; }
+    body.tab-list main { visibility:hidden; }   /* 不能用 display:none，画布没有尺寸会画不了缩略图 */
+    #tabs { grid-area:2 / 1; display:grid; grid-template-columns:1fr 1fr; background:var(--panel); border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); }
+    #tabs button { display:flex; flex-direction:column; align-items:center; gap:2px; padding:7px 0 6px; border:0; background:none; font-size:11.5px; color:var(--sub); cursor:pointer; }
+    #tabs button.on { color:var(--acc); font-weight:600; }
+    #tabs svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+    .d { display:none; } .m { display:inline; }
+    .tip { display:none; }
+    #q, .filt select { font-size:16px; }   /* 小于 16px 时 iOS 聚焦会放大整个页面 */
+    .item { padding:8px; }
+    .top { flex-wrap:wrap; gap:8px; padding:8px 12px; min-height:0; padding-top:max(8px, env(safe-area-inset-top)); }
+    #title { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+    .mode { margin-left:0; }
+    #bgm { padding:0 8px; gap:0; font-size:0; }
     #seqs { order:3; flex:none; width:100%; }
     #seqs:empty { display:none; }
-    .transport { flex-wrap:wrap; gap:8px 10px; }
-    #frame { order:-1; flex:none; width:100%; }
-    #count { margin-right:auto; text-align:left; }
-    .battlebar { flex-wrap:wrap; }
-    #count { min-width:0; }
+    #petinfo { left:8px; top:8px; max-width:calc(100% - 16px); font-size:11.5px; }
+    #hint { padding:12px; } #hint > div { padding:18px; } #hint .orwatch { display:none; }   /* 手机上基本用不了绑定文件夹，引导里不提 */
+    .transport { flex-wrap:wrap; gap:4px 6px; padding:8px 10px; }
+    #frame { order:-1; flex:none; width:100%; margin:0 0 2px; }
+    #count { margin-right:auto; text-align:left; min-width:0; }
+    .sep { display:none; }
+    #export { padding:0 8px; gap:0; font-size:0; }   /* 只留图标，播放条才能排成一行 */
+    /* 对战：一次只显示一方的技能，点上面的名字切换 */
+    .battlebar { grid-template-columns:minmax(0,1fr); padding:8px 10px 10px; }
+    .bhead { flex-wrap:wrap; gap:6px 8px; }
+    .bhead h4 { padding:5px 10px; border:1px solid var(--line); border-radius:99px; cursor:pointer; }
+    .bhead h4.cur { border-color:transparent; background:var(--acc-soft); }
+    .ctl { order:3; width:100%; } .ctl > * { flex:1; justify-content:center; text-align:center; }
+    .side { display:none; } .side.cur { display:block; }
+    .skills { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    #hud { inset:8px 8px auto; gap:6px; } .hp { padding:8px; gap:6px; } .ava { width:34px; height:34px; }
+    #turn { position:absolute; left:50%; top:calc(100% + 8px); transform:translateX(-50%); margin:0; }
+    .hp.sel u::after { content:"去精灵库选一只"; }
+    #toast { bottom:calc(66px + env(safe-area-inset-bottom)); }
   }
 </style>
 </head>
@@ -199,18 +313,21 @@
 <aside>
   <div class="brand">
     <svg viewBox="0 0 34 34"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#6ea0ff"/><stop offset="1" stop-color="#2f4bd8"/></linearGradient></defs><circle cx="17" cy="17" r="10" fill="url(#lg)"/><ellipse cx="17" cy="17" rx="16" ry="5.2" fill="none" stroke="#8fb4ff" stroke-width="1.6" transform="rotate(-22 17 17)"/><circle cx="13.5" cy="13.5" r="2.6" fill="#fff" opacity=".35"/></svg>
-    <div><b>赛尔号动画播放器</b><small>Unity 资源包 · 浏览器内解析</small></div>
+    <div><b>赛尔号动画播放器</b><small>Unity 资源包播放</small></div>
+    <div class="menu down"><button id="import" title="导入本地的资源包"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>导入</span></button><div hidden>
+      <label><b>选择文件</b><small>一个或多个资源包</small><input type="file" id="files" multiple></label>
+      <label><b>选择文件夹</b><small>导入里面所有的资源包</small><input type="file" id="dir" webkitdirectory></label>
+      <button id="watch"></button>
+      <hr><p>也可以直接把文件或文件夹拖进页面</p>
+    </div></div>
   </div>
-  <div class="pick">
-    <label>选择文件<input type="file" id="files" multiple></label>
-    <label>选择文件夹<input type="file" id="dir" webkitdirectory></label>
-  </div>
-  <input id="q" type="search" placeholder="搜索名称或 ID" autocomplete="off">
+  <input id="q" type="search" placeholder="搜索精灵名称或 ID" autocomplete="off">
+  <div class="filt"><select id="ftype" title="按属性筛选（双属性的精灵含其中之一即可）"><option value="">全部属性</option></select><label class="chip" title="只显示已经导入的动画"><input type="checkbox" id="fmine">只看已导入</label></div>
   <div id="list"></div>
-  <div class="tip"><button id="clear" hidden>清空已保存的资源</button><kbd>空格</kbd> 播放 / 暂停 · <kbd>←</kbd> <kbd>→</kbd> 逐帧<br>滚轮缩放 · 拖动平移 · 双击还原</div>
+  <div class="tip"><button id="clear" hidden>清空已保存的资源</button><kbd>空格</kbd> 播放 / 暂停 · <kbd>←</kbd> <kbd>→</kbd> 逐帧 · <kbd>↑</kbd> <kbd>↓</kbd> 切换<br>滚轮缩放 · 拖动平移 · 双击还原</div>
 </aside>
 <main>
-  <div class="top"><div id="title">未选择动画</div><div id="seqs"></div><div class="mode"><button data-m="view" class="on">预览</button><button data-m="battle">对战</button></div><button id="bgm" title="背景音乐（也可以拖入 mp3 等音频文件替换）"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5V5.5L7.5 9.5H4z"/><path class="wave" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/></svg></button></div>
+  <div class="top"><div id="title">未选择动画</div><div id="seqs"></div><div class="mode"><button data-m="view" class="on">预览</button><button data-m="battle">对战</button></div><button id="bgm" title="背景音乐（也可以拖入 mp3 等音频文件替换）"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5V5.5L7.5 9.5H4z"/><path class="wave" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>音乐</button></div>
   <div id="stage">
     <canvas id="gl"></canvas><canvas id="c2d"></canvas>
     <div id="info"></div>
@@ -218,31 +335,51 @@
     <div id="moves" hidden><header>技能<small></small><button title="关闭">×</button></header><div></div></div>
     <div id="zoom"><button id="zout" title="缩小（-）">−</button><span id="zoomv" class="mono" title="还原（0 或双击画面）">100%</span><button id="zin" title="放大（+）">+</button></div>
     <div id="hud">
-      <div class="hp"><img class="ava" alt=""><div><b></b><i><s></s></i><small></small></div></div>
+      <div class="hp"><img class="ava" alt=""><div><b></b><i><s></s></i><small></small></div><u></u></div>
       <div id="turn"></div>
-      <div class="hp r"><img class="ava" alt=""><div><b></b><i><s></s></i><small></small></div></div>
+      <div class="hp r"><img class="ava" alt=""><div><b></b><i><s></s></i><small></small></div><u></u></div>
     </div>
     <div id="hint"><div>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4m0 0L8 8m4-4 4 4M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
-      <b>把资源包拖到这里</b>支持单个文件、多个文件或整个文件夹<br>也可以用左上角的按钮选择
+      <h2>还没有动画，两步开始</h2>
+      <section class="dlstep"><i></i><div><b>挑一只精灵，下载它的资源包</b>在<span class="d">左侧列表</span><span class="m">「精灵库」</span>里挑，或搜索名称 / ID，点右边的「下载」
+        <p><button id="gosearch"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>搜索精灵</button>试试<button class="eg">雷伊</button><button class="eg">盖亚</button><button class="eg">布布</button></p>
+      </div></section>
+      <section><i></i><div><b><span class="d">把资源包拖到这里</span><span class="m">导入下载好的资源包</span></b><span class="d">支持单个文件、多个文件或整个文件夹，也可以点左上角的「导入」选择</span><span class="m">点下载后页面底部会出现「选择文件」，选中刚下载的那个即可；也可以在「精灵库」右上角点「导入」</span>
+        <span class="orwatch">嫌每次拖太麻烦？<button id="gowatch">绑定一个文件夹</button> 放进去的资源包会自动出现</span>
+      </div></section>
     </div></div>
   </div>
   <div class="transport">
+    <button class="ib" id="prev" title="上一帧（←）"><svg viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6"/></svg></button>
     <button id="play" title="播放 / 暂停（空格）"></button>
+    <button class="ib" id="next" title="下一帧（→）"><svg viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></svg></button>
     <input type="range" id="frame" min="0" value="0">
     <span id="count" class="mono">0 / 0</span>
-    <select id="speed" title="播放速度"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
-    <select id="export" title="导出当前动作"><option value="">导出</option><option value="webm">WebM 视频</option><option value="png">PNG 序列 (zip)</option><option value="data">精灵数据文件</option></select>
+    <button id="speed" class="mono" title="播放速度，点击切换">1×</button>
+    <span class="sep"></span>
     <label class="tog" title="水平翻转"><input type="checkbox" id="mirror"><svg viewBox="0 0 24 24"><path d="M12 3v18M8 7l-5 5 5 5V7zM16 7l5 5-5 5V7z"/></svg></label>
     <label class="tog" title="棋盘背景"><input type="checkbox" id="checker"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M12 3.5v17M3.5 12h17"/><path d="M3.5 3.5H12V12H3.5zM12 12h8.5v8.5H12z" fill="currentColor" opacity=".3" stroke="none"/></svg></label>
+    <div class="menu"><button id="export" title="导出当前动作"><svg viewBox="0 0 24 24"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg>导出</button><div hidden><button data-k="webm">WebM 视频</button><button data-k="png">PNG 序列（zip）</button><button data-k="data">精灵数据文件</button><hr><button data-k="link">复制这个动画的链接</button></div></div>
   </div>
   <div class="battlebar">
-    <div class="skills"></div>
-    <label class="auto"><input type="checkbox" id="auto">自动对战</label>
-    <label class="auto"><input type="checkbox" id="sfx" checked>音效</label>
-    <div class="skills r"></div>
+    <div class="bhead">
+      <h4><i></i>我方<b></b></h4>
+      <div class="ctl">
+        <label class="chip" title="双方轮流随机出招"><input type="checkbox" id="auto">自动对战</label>
+        <label class="chip"><input type="checkbox" id="sfx" checked>音效</label>
+        <button id="rematch" title="双方体力和 PP 回满，从第 1 回合开始">重新开始</button>
+      </div>
+      <h4 class="r"><b></b>对方<i></i></h4>
+    </div>
+    <div class="side"><div class="skills"></div></div>
+    <div class="side r"><div class="skills r"></div></div>
   </div>
 </main>
+<nav id="tabs">
+  <button data-t="list"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>精灵库</button>
+  <button data-t="play"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M10 8.5v7l6-3.5z"/></svg>播放</button>
+</nav>
+<div id="toast" hidden><span></span><button id="tpick">选择文件</button><button id="tclose" title="关闭">×</button></div>
 <div id="tip" hidden></div>
 <script src="unity.js"></script>
 <script src="data.js"></script>
@@ -250,6 +387,11 @@
 <script src="downloads/config/text.js"></script><!-- 技能效果的说明文字：游戏文案，只在本地有，不随仓库分发 -->
 <script>
 const $ = id => document.getElementById(id);
+// 手机上精灵库和播放各占一屏，用底部页签切换；桌面上两栏并排，这个类不起作用
+const mobile = matchMedia('(max-width:720px)');
+function setTab(t) { document.body.classList.toggle('tab-list', t === 'list'); document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); }
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setTab(b.dataset.t));
+setTab('list');
 
 const state = { mode:'view', player:null, seq:0, frame:0, playing:true, speed:1, acc:0, mirror:false, zoom:1, pan:[0, 0] };
 
@@ -444,19 +586,25 @@ const TYPE_COLOR = { grass: '#5bbf5b', water: '#4a9bf0', fire: '#f0703c', flying
 const typeColor = t => { const c = (DATA.types[t] || []).slice(1).map(e => TYPE_COLOR[e]).filter(Boolean); return c.length > 1 ? `linear-gradient(${c[0]} 50%, ${c[1]} 50%)` : c[0] || ''; };
 const moveMeta = m => [typeName(m.type), CAT[m.cat], m.cat === 2 ? '' : `威力 ${m.power || '—'}`].filter(Boolean).join(' · ');
 // 技能卡片；detail 为真时把效果说明直接写在卡片里（预览列表），否则悬停时显示浮层（对战面板）
-function skillCard(m, { detail = false, sub = '' } = {}) {
+let tipTimer = 0;
+function skillCard(m, { detail = false, sub = '', pp = '' } = {}) {
   const b = document.createElement('button'); b.className = 'skill'; b.style.setProperty('--tc', typeColor(m.type));
   b.innerHTML = '<b></b><span></span>'; b.firstChild.textContent = m.name;
-  if (m.hidden) b.firstChild.appendChild(Object.assign(document.createElement('u'), { textContent: '隐藏' }));
+  if (m.hidden) b.firstChild.appendChild(Object.assign(document.createElement('u'), { textContent: '第五' }));
   b.lastChild.textContent = sub || moveMeta(m);
+  if (pp) b.lastChild.appendChild(Object.assign(document.createElement('i'), { textContent: pp }));   // 对战里右侧显示剩余 PP
   const lines = moveDesc(m);
   if (detail) for (const t of lines) b.appendChild(Object.assign(document.createElement('p'), { textContent: t }));
-  else { b.onmouseenter = b.onfocus = () => showTip(b, m, lines); b.onmouseleave = b.onblur = () => $('tip').hidden = true; }
+  else {   // 悬停片刻才出浮层；点下去出招时立刻收起，出招动画期间也不再弹出，免得挡住战斗
+    const hide = () => { clearTimeout(tipTimer); $('tip').hidden = true; };
+    b.onmouseenter = b.onfocus = () => { clearTimeout(tipTimer); tipTimer = setTimeout(() => { if (b.isConnected && !b.disabled && battle.attacker < 0) showTip(b, m, lines); }, 350); };
+    b.onmouseleave = b.onblur = hide; b.addEventListener('pointerdown', hide);
+  }
   return b;
 }
 function showTip(el, m, lines) {
   const tip = $('tip'); tip.innerHTML = '<h4></h4><div class="meta"></div>'; tip.firstChild.textContent = m.name;
-  if (m.hidden) tip.firstChild.appendChild(Object.assign(document.createElement('u'), { textContent: '隐藏技能' }));
+  if (m.hidden) tip.firstChild.appendChild(Object.assign(document.createElement('u'), { textContent: '第五技能' }));
   tip.children[1].textContent = [moveMeta(m), m.acc ? `命中 ${m.acc}` : '', m.pp ? `PP ${m.pp}` : ''].filter(Boolean).join(' · ');
   for (const t of lines) tip.appendChild(Object.assign(document.createElement('p'), { textContent: t }));
   if (!lines.length) tip.appendChild(Object.assign(document.createElement('p'), { className: 'g', textContent: m.fx?.length ? '有附加效果（本地没有说明文字）' : '没有附加效果' }));
@@ -469,7 +617,7 @@ function showTip(el, m, lines) {
 }
 // 技能用哪段动画：有专属动画（moves_ID）用专属的，否则按类别对应 attack / sa / cp
 const moveSeq = (seqs, m) => { const k = seqs.indexOf('moves_' + m.id); return k >= 0 ? k : seqs.indexOf(['attack', 'sa', 'cp'][m.cat]); };
-// 预览里的技能列表：隐藏技能在前，其余按学会顺序从新到旧；点一下播放对应动画
+// 预览里的技能列表：第五技能在前，其余按学会顺序从新到旧；点一下播放对应动画
 function renderMoves(info) {
   const box = $('moves'), list = box.lastChild; list.innerHTML = '';
   const ids = info ? [...info.hidden, ...info.moves.slice().reverse().filter(id => !info.hidden.includes(id))] : [];
@@ -486,16 +634,19 @@ const typeName = t => DATA.types[t]?.[0] || '';
 const petName = id => names.pets[id] || petInfo(id)?.name;   // 用户拖入的名称表优先
 // 搜索：按名称或 ID 匹配，不区分大小写，忽略空格和间隔号；空格分开的多个关键词要同时命中
 const norm = s => String(s || '').toLowerCase().replace(/[\s·・.]/g, '');
-const matcher = q => { const ks = q.split(/\s+/).map(norm).filter(Boolean); return id => { const t = norm(id + (petName(id) || '')); return ks.every(k => t.includes(k)); }; };
-// 列表里的一行：上面名字，下面「#编号 · 大小 · 属性」
-const rowText = (el, id, extra) => { const n = petName(id); el.innerHTML = '<b></b><small></small>'; el.firstChild.textContent = n || id; el.lastChild.textContent = [n && '#' + id, extra, typeName(petInfo(id)?.type)].filter(Boolean).join(' · '); };
-const label = x => petName(x.id) ? `${x.id} ${petName(x.id)}` : x.id;
+// 皮肤连同原精灵的名字一起匹配，搜原精灵时它的皮肤也会出来；plain 为真时只按 ID（装扮的编号和精灵重叠，不能套精灵名）
+const matcher = q => { const ks = q.split(/\s+/).map(norm).filter(Boolean); return (id, plain) => { const t = norm(plain ? id : id + (petName(id) || '') + (DATA.pets[DATA.skins[id]?.[1]]?.[0] || '')); return ks.every(k => t.includes(k)); }; };
+const petKey = id => DATA.skins[id]?.[1] ?? id;   // 皮肤归到原精灵名下
+const typeHas = (id, key) => (DATA.types[petInfo(id)?.type] || []).slice(1).includes(key);
+// 列表里的一行：上面名字，下面「#编号 · 大小 · 属性」；皮肤不写编号，写「皮肤」
+const rowText = (el, id, extra, plain) => { const n = !plain && petName(id), sk = !plain && DATA.skins[id]; el.innerHTML = '<b></b><small></small>'; el.firstChild.textContent = n || id; el.lastChild.textContent = [sk ? '皮肤' : n && '#' + id, extra, plain ? '' : typeName(petInfo(id)?.type)].filter(Boolean).join(' · '); };
+const label = x => x.kind !== 'cloth' && petName(x.id) ? `${x.id} ${petName(x.id)}` : x.id;
 const SEQ = { standby: '待机', appear: '出场', attack: '物攻', sa: '特攻', cp: '属性', hited: '受击' };   // 通用动作的中文名，原名在按钮的悬停提示里
 const seqName = n => { const id = n.replace(/^moves_/, ''); return names.moves[id] || DATA.moves[id]?.[0] || SEQ[n] || n; };
 // 资源包存进 IndexedDB，下次打开自动恢复
-const db = new Promise((ok, no) => { const r = indexedDB.open('seer-player', 1); r.onupgradeneeded = () => r.result.createObjectStore('files'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const db = new Promise((ok, no) => { const r = indexedDB.open('seer-player', 2); r.onupgradeneeded = () => { for (const n of ['files', 'kv']) r.result.objectStoreNames.contains(n) || r.result.createObjectStore(n); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 db.catch(() => {});
-const store = (mode, fn) => db.then(d => new Promise((ok, no) => { const tx = d.transaction('files', mode), rq = fn(tx.objectStore('files')); tx.oncomplete = () => ok(rq?.result); tx.onerror = () => no(tx.error); }));
+const store = (mode, fn, name = 'files') => db.then(d => new Promise((ok, no) => { const tx = d.transaction(name, mode), rq = fn(tx.objectStore(name)); tx.oncomplete = () => ok(rq?.result); tx.onerror = () => no(tx.error); }));
 /* ---------- 精灵数据文件（.seerpet）：把播放器里已有的精灵存成一个文件，下载到本地后可以重新导入。
    内容是 gzip 压缩的 JSON：名称、属性、种族值、技能，图集（PNG），以及每一帧的四边形（8 个顶点坐标 + UV、乘色、加色各 2 个打包值） ---------- */
 const pipe = (blob, Stream) => new Response(blob.stream().pipeThrough(new Stream('gzip'))).blob();
@@ -586,19 +737,20 @@ function touch(item) {
 const prepare = async item => { item.data ||= await loadData(item); touch(item); return item.data; };
 const ensurePlayer = item => item.player ||= (item.kind === 'pet' ? petPlayer : clothPlayer)(item.data);   // 调用前要先 prepare
 async function open(item, el) {
+  setTab('play');   // 手机上选完精灵直接切到播放页
   if (state.mode === 'battle') {
     try { await prepare(item); } catch (e) { return void ($('info').textContent = `${item.id} 解析失败：${e.message}`); }
     return battle.assign(item);
   }
   state.cur = item;
-  document.querySelectorAll('.item').forEach(e => e.classList.toggle('on', e === el));
+  document.querySelectorAll('.item').forEach(e => e.classList.toggle('on', e._item === item));
   $('info').textContent = '解析中…';
   await new Promise(r => setTimeout(r, 20));
   if (state.mode !== 'view') return;   // 等待期间切到了对战
   try {
     await prepare(item);
     if (state.cur !== item || state.mode !== 'view') return;   // 解析期间又点了别的
-    state.player = ensurePlayer(item);
+    state.player = ensurePlayer(item); syncEmpty();
     state.zoom = 1; state.pan = [0, 0]; $('zoomv').textContent = '100%';
     const pi = item.kind === 'pet' && petInfo(item.id), box = $('petinfo'); box.textContent = '';
     if (pi) {   // 属性和种族值
@@ -643,32 +795,105 @@ function thumbPump() {
   }, 30);
 }
 const thumbIO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { thumbIO.unobserve(e.target); thumbQ.push(e.target); thumbPump(); } }), { root: $('list'), rootMargin: '120px' });
-function renderList() {
-  const L = $('list'), q = $('q').value.trim(), hit = matcher(q); L.innerHTML = '';
-  for (const [kind, title] of [['pet', '精灵技能'], ['cloth', '装扮']]) {
-    const arr = [...library.values()].filter(x => x.kind === kind && hit(x.id)).sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
-    if (!arr.length) continue;
-    L.insertAdjacentHTML('beforeend', `<h3>${title}（${arr.length}）</h3>`);
-    for (const x of arr) { const e = document.createElement('div'); e.className = (state.mode === 'battle' ? battle.sides.some(s => s.item === x) : x === state.cur) ? 'item on' : 'item'; e.innerHTML = '<img class="th" alt=""><span></span><button class="dl" title="下载到本地（之后可以重新导入）"><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"/></svg></button>'; rowText(e.children[1], x.id); e.title = label(x); e.lastChild.onclick = ev => { ev.stopPropagation(); downloadItem(x); }; e._item = x; if (x.thumb) e.firstChild.src = x.thumb; else thumbIO.observe(e); e.onclick = () => open(x, e); L.appendChild(e); }
-  }
-  if (HASH) {   // 还没导入、但清单里有的精灵：给出官方地址的下载链接
-    const all = Object.keys(HASH.pets), found = q ? all.filter(id => !library.has('pet:' + id) && hit(id)).sort((a, b) => a - b) : [];
-    L.insertAdjacentHTML('beforeend', `<h3>可下载（${q ? found.length : all.length}）</h3>`);
-    if (!q) L.insertAdjacentHTML('beforeend', `<div class="hint">官方有 <b>${all.length}</b> 只精灵可以下载：在上面的搜索框输入名称或 ID，点 <b>下载</b>，再把下载到的文件拖进页面。</div>`);
-    for (const id of found.slice(0, 80)) {
-      const a = document.createElement('a'); a.className = 'item get'; a.href = petUrl(id); a.target = '_blank'; a.rel = 'noopener noreferrer'; a.download = '';
-      a.title = `${petName(id) || id}
-从官方地址下载这一只的资源包（${(HASH.pets[id][1] / 1048576).toFixed(1)} MB），文件名是 ${HASH.pets[id][0]}`;
-      a.innerHTML = '<i></i><span></span><b><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"/></svg>下载</b>';
-      a.firstChild.style.background = typeColor(petInfo(id)?.type) || ''; rowText(a.children[1], id, (HASH.pets[id][1] / 1048576).toFixed(1) + ' MB');
-      L.appendChild(a);
-    }
-    if (found.length > 80) L.insertAdjacentHTML('beforeend', `<div class="empty">还有 ${found.length - 80} 只，请输入更具体的关键词</div>`);
-  }
-  if (library.size && !L.querySelector('.item')) L.insertAdjacentHTML('afterbegin', '<div class="empty">没有匹配的精灵</div>');
+let listMore = null;   // 列表还有没画出来的行时，调用它再追加一批
+$('list').onscroll = e => { const L = e.currentTarget; if (listMore && L.scrollTop + L.clientHeight > L.scrollHeight - 300) listMore(); };
+// 筛选：属性（双属性的精灵含其中之一即可）和「只看已导入」
+const filt = { type: '', mine: false };
+for (const v of Object.values(DATA.types)) if (v.length === 2) $('ftype').add(new Option(v[0], v[1]));
+$('ftype').onchange = e => { filt.type = e.target.value; $('list').scrollTop = 0; renderList(); };
+$('fmine').onchange = e => { filt.mine = e.target.checked; $('list').scrollTop = 0; renderList(); };
+const DL = '<svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"/></svg>';
+function libRow(x) {   // 已导入的一行
+  const vs = state.mode === 'battle', me = vs && battle.sides[0].item === x, foe = vs && battle.sides[1].item === x;
+  const e = document.createElement('div'); e.className = 'item' + (vs ? (me ? ' on me' : '') + (foe ? ' on foe' : '') : x === state.cur ? ' on' : '');
+  e.innerHTML = `<img class="th" alt=""><span></span>${me || foe ? `<em>${me && foe ? '双方' : me ? '我方' : '对方'}</em>` : ''}<button class="dl" title="下载到本地（之后可以重新导入）">${DL}</button><button class="dl rm" title="从列表里移除（不会删除你电脑上的文件）"><svg viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>`;
+  rowText(e.children[1], x.id, '', x.kind === 'cloth'); e.title = label(x);
+  e.querySelector('.dl').onclick = ev => { ev.stopPropagation(); downloadItem(x); }; e.lastChild.onclick = ev => { ev.stopPropagation(); removeItem(x); };
+  e._item = x; if (x.thumb) e.firstChild.src = x.thumb; else thumbIO.observe(e); e.onclick = () => { link = null; open(x); };   // 用户自己选了别的，就不再等地址里那只
+  return e;
 }
-async function addFiles(files, restored = false) {
-  const errs = [], before = library.size, keep = [];
+// 移除一个已导入的动画：从列表和浏览器存储里去掉，正在看或正在对战的也一并撤下。不动用户磁盘上的文件
+function removeItem(x) {
+  const els = [...$('list').querySelectorAll('.item')].filter(e => e._item), i = els.findIndex(e => e._item === x), near = (els[i + 1] || els[i - 1])?._item;
+  library.delete(x.kind + ':' + x.id);
+  const r = recent.indexOf(x); if (r >= 0) recent.splice(r, 1);
+  if (![...library.values()].some(y => y.file === x.file)) store('readwrite', st => st.delete(x.file.name)).catch(() => {});   // 一个资源包里可能有多个动画，都移除了才删存储
+  battle.sides.forEach((sd, k) => { if (sd.item === x) battle.sides[k] = mkSide(); });
+  const wasCur = state.cur === x;
+  if (wasCur) { state.cur = state.player = null; }
+  x.player?.dispose?.(); x.player = x.data = null;
+  if (wasCur && state.mode === 'view') {
+    if (near) open(near);
+    else {   // 一只都不剩：回到空状态
+      glBegin(); const c = $('c2d'); c.getContext('2d').clearRect(0, 0, c.width, c.height);
+      $('title').textContent = '未选择动画'; $('seqs').innerHTML = ''; $('petinfo').textContent = ''; $('moves').hidden = true; $('frame').value = 0; $('count').textContent = '0 / 0';
+      history.replaceState(null, '', location.pathname + location.search);
+    }
+  }
+  syncEmpty(); if (state.mode === 'battle') { battle.ui(); writeLink(); }
+  renderList(); $('clear').hidden = !library.size && !watch.dir; $('hint').style.display = library.size ? 'none' : '';
+  $('info').textContent = `已移除 ${label(x)}` + (watch.dir ? '（如果它在绑定的文件夹里，刷新页面后会重新出现）' : '');
+}
+function getRow(id) {   // 还没导入的一行：官方地址的下载链接
+  const mb = (HASH.pets[id][1] / 1048576).toFixed(1) + ' MB', a = document.createElement('a'); a.className = 'item get'; a.href = petUrl(id); a.target = '_blank'; a.rel = 'noopener noreferrer'; a.download = '';
+  a.title = `${petName(id) || id}\n从官方地址下载这一只的资源包（${mb}），文件名是 ${HASH.pets[id][0]}`;
+  a.innerHTML = `<i></i><span></span><b>${DL}下载</b>`;
+  a.firstChild.style.background = typeColor(petInfo(id)?.type) || ''; rowText(a.children[1], id, mb);
+  a.addEventListener('click', () => askPick(id));   // 不拦下载，只是顺手提示下一步
+  return a;
+}
+function renderList() {
+  const L = $('list'), top = L.scrollTop, q = $('q').value.trim(), hit = matcher(q), on = id => hit(id) && (!filt.type || typeHas(id, filt.type));
+  L.innerHTML = ''; document.body.classList.toggle('nohash', !HASH);
+  const rows = []; let count = 0;   // 先排好要画的行，再分批画：几千行一次全画出来会卡
+  const head = t => rows.push(() => Object.assign(document.createElement('h3'), { textContent: t }));
+  // 皮肤排在原精灵后面，原精灵也在这一组里时缩进显示
+  const order = (ids, cmp) => ids.sort((x, y) => cmp(petKey(x), petKey(y)) || !!DATA.skins[x] - !!DATA.skins[y] || x - y);
+  const group = (ids, make) => { let shown; for (const id of ids) { const sk = DATA.skins[id], sub = !!sk && shown === String(sk[1]); if (!sk) shown = String(id); count++; rows.push(() => { const e = make(id); if (sub) e.classList.add('sub'); return e; }); } };
+  if (state.mode === 'battle' && [...library.values()].some(x => x.kind === 'pet')) {   // 对战时说明点列表会换哪一方
+    const foe = battle.active === 1;
+    rows.push(() => Object.assign(document.createElement('div'), { className: foe ? 'hint foe' : 'hint', innerHTML: `点一只精灵，换上 <b>${foe ? '对方' : '我方'}</b>。要换另一方，先点舞台上它的血条。` }));
+  }
+  for (const [kind, title] of [['pet', '已导入 · 精灵'], ['cloth', '已导入 · 装扮']]) {
+    const pet = kind === 'pet', by = new Map([...library.values()].filter(x => x.kind === kind && (pet ? on(x.id) : hit(x.id, true) && !filt.type)).map(x => [x.id, x]));
+    if (!by.size) continue;
+    head(`${title}（${by.size}）`);
+    if (pet) group(order([...by.keys()], (a, b) => a - b), id => libRow(by.get(id)));
+    else for (const id of [...by.keys()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))) { count++; rows.push(() => libRow(by.get(id))); }
+  }
+  if (HASH && !filt.mine) {   // 还没导入、但清单里有的精灵。不搜索时正式精灵按编号从新到旧排前面，没有名字的和大编号的变体排后面
+    const main = id => id < 5000 && !!petName(id), plain = !q && !filt.type;
+    const found = order(Object.keys(HASH.pets).filter(id => !library.has('pet:' + id) && on(id)), plain ? (a, b) => main(b) - main(a) || b - a : (a, b) => a - b);
+    head(`可下载（${found.length}）${plain ? ' · 新的在前' : ''}`);
+    if (plain && !library.size) rows.push(() => Object.assign(document.createElement('div'), { className: 'hint', innerHTML: '点 <b>下载</b> 从官方地址取回资源包，再<span class="d">把下载到的文件拖进页面</span><span class="m">点底部弹出的「选择文件」选中它</span>。' }));
+    group(found, getRow);
+  }
+  const tail = Object.assign(document.createElement('div'), { className: 'empty' }); L.appendChild(tail);
+  let n = 0;
+  const grow = () => {
+    const f = document.createDocumentFragment(); for (const r of rows.slice(n, n += 80)) f.appendChild(r());
+    L.insertBefore(f, tail);
+    const left = rows.length - n; tail.textContent = count ? left > 0 ? '继续下滑加载更多' : '' : '没有匹配的精灵'; tail.hidden = count > 0 && left <= 0;
+    listMore = left > 0 ? grow : null;
+  };
+  grow();
+  while (listMore && L.scrollHeight < top + L.clientHeight) grow();   // 重画后回到原来的滚动位置
+  L.scrollTop = top;
+}
+// 空状态里的引导：把焦点带到搜索框并闪一下，告诉用户下载入口在哪
+function focusSearch(v) { const q = $('q'); setTab('list'); if (v != null) { q.value = v; $('list').scrollTop = 0; renderList(); } q.focus(); q.classList.remove('flash'); void q.offsetWidth; q.classList.add('flash'); }
+$('gosearch').onclick = () => focusSearch();
+document.querySelectorAll('#hint .eg').forEach(b => b.onclick = () => focusSearch(b.textContent));
+// 点了下载之后的提示条：页面拿不到下载的文件，得让用户选回来；手机上没有拖拽，这一步尤其需要指路
+function askPick(id) {
+  $('toast').firstElementChild.textContent = `「${petName(id) || id}」下载好后，${mobile.matches ? '点右边选中它' : '把它拖进页面，或点右边选中它'}`;
+  $('toast').hidden = false;
+}
+$('tpick').onclick = () => $('files').click();
+$('tclose').onclick = () => $('toast').hidden = true;
+// linked：来自绑定的文件夹，不往浏览器里再存一份；pre：调用前已经登记进列表的条目；select：导入后自动选中新来的第一只
+async function addFiles(files, restored = false, linked = false, pre = [], select = true) {
+  const errs = [], before = library.size - pre.length, keep = [], had = new Set(library.keys());
   let named = 0, skipped = 0, manifest = 0;
   for (let i = 0; i < files.length; i++) {
     const f = files[i];
@@ -700,29 +925,106 @@ async function addFiles(files, restored = false) {
   }
   if (named) { try { localStorage.setItem('seer-names', JSON.stringify(names)); } catch (e) {} if (state.mode === 'battle') battle.ui(); else if (state.cur) { state.title = (state.cur.kind === 'pet' ? '精灵 ' : '装扮 ') + label(state.cur); pickSeq(state.seq); } }
   // 存进浏览器以便下次自动恢复；一次导入超过 200 MB 就不存了（写入很慢，还会占满浏览器存储）
-  const size = keep.reduce((a, f) => a + f.size, 0), saved = !restored && keep.length && size <= 200 * 1048576;
-  if (saved) store('readwrite', s => { keep.forEach(f => s.put(f, f.name)); }).catch(() => {});
-  renderList(); $('clear').hidden = !library.size;
+  const size = keep.reduce((a, f) => a + f.size, 0), saved = !restored && !linked && keep.length && size <= 200 * 1048576;
+  if (saved) { store('readwrite', s => { keep.forEach(f => s.put(f, f.name)); }).catch(() => {}); navigator.storage?.persist?.().catch(() => {}); }   // 申请持久存储，免得浏览器（尤其手机）过几天把存下的精灵清掉
+  if (library.size > before) $('toast').hidden = true;
+  const linkHit = link && linkReady(link);   // 地址指向的动画刚好导入齐了
+  renderList(); $('clear').hidden = !library.size && !watch.dir;
   $('hint').style.display = library.size ? 'none' : '';
-  $('info').textContent = errs.length ? `新增 ${library.size - before} 个动画，${errs.length} 个文件读取或解析失败：${errs.slice(0, 3).join('；')}${errs.length > 3 ? ' 等' : ''}` : manifest ? `已载入资源清单，${manifest} 只精灵可下载，在搜索框输入名称或 ID` : named ? `已载入 ${named} 个名称` : `${restored ? '已恢复' : '新增'} ${library.size - before} 个动画` + (!restored && keep.length && !saved ? `（共 ${(size / 1048576).toFixed(0)} MB，体积较大，未保存到浏览器，刷新后需要重新导入）` : '') + (skipped ? `，跳过 ${skipped} 个未下载完的文件` : '');
-  if (state.mode === 'view' && !state.player) $('list').querySelector('.item')?.click();
+  $('info').textContent = errs.length ? `新增 ${library.size - before} 个动画，${errs.length} 个文件读取或解析失败：${errs.slice(0, 3).join('；')}${errs.length > 3 ? ' 等' : ''}` : manifest ? `已载入资源清单，${manifest} 只精灵可下载，在搜索框输入名称或 ID` : named ? `已载入 ${named} 个名称` : `${restored ? '已恢复' : '新增'} ${library.size - before} 个动画` + (!restored && !linked && keep.length && !saved ? `（共 ${(size / 1048576).toFixed(0)} MB，体积较大，未保存到浏览器，刷新后需要重新导入）` : '') + (skipped ? `，跳过 ${skipped} 个未下载完的文件` : '');
+  const fresh = !restored && select && (pre[0] || [...library].find(([k]) => !had.has(k))?.[1]);   // 刚导入的第一只
+  if (linkHit) followLink(link);
+  else if (fresh) { link = null; open(fresh).then(() => [...$('list').querySelectorAll('.item')].find(e => e._item === fresh)?.scrollIntoView({ block: 'nearest' })); }   // 导入完直接看；对战时换到当前选中的一方
+  else if (state.mode === 'view' && !state.player) { const e = [...$('list').querySelectorAll('.item')].find(e => e._item); if (e) open(e._item); }
 }
-// 拖放：支持文件和文件夹（递归）
-const walk = entry => new Promise(ok => {
-  if (entry.isFile) return entry.file(f => ok([f]), () => ok([]));
-  const rd = entry.createReader(), all = [];
-  const next = () => rd.readEntries(async es => { if (!es.length) return ok((await Promise.all(all.map(walk))).flat()); all.push(...es); next(); });
-  next();
-});
-addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drag'); });
-addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drag'); });
-addEventListener('drop', async e => {
-  e.preventDefault(); document.body.classList.remove('drag');
-  const entries = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry()).filter(Boolean);
-  addFiles((await Promise.all(entries.map(walk))).flat());
-});
-{ let t; $('q').oninput = () => { clearTimeout(t); t = setTimeout(renderList, 150); }; }   // 防抖，列表很长时输入不卡
-$('clear').onclick = async () => { await store('readwrite', s => s.clear()).catch(() => {}); localStorage.removeItem('seer-names'); location.reload(); };
+
+/* ---------- 绑定文件夹：选一次，里面的资源包自动导入，之后新放进去的也会自动出现；文件留在原处，不往浏览器里存。
+   只有 Chrome 系浏览器支持。浏览器不允许直接选「下载」「桌面」这类系统文件夹本身，要选里面的子文件夹 ---------- */
+const watch = { dir: null, ask: null, seen: new Set(), busy: false };
+const watchUI = () => {
+  const b = $('watch'), d = watch.dir, a = watch.ask, im = $('import');
+  b.className = im.className = d ? 'on' : a ? 'ask' : '';
+  im.querySelector('span').textContent = a ? '重新连接' : '导入';   // 绑定后也叫「导入」，文件夹名在悬停提示和菜单里
+  im.title = d ? `已绑定文件夹「${d.name}」，里面的资源包自动导入` : a ? `上次绑定了「${a.name}」，点开重新授权` : '导入本地的资源包';
+  b.innerHTML = '<b></b><small></small>';
+  b.firstChild.textContent = d ? `已绑定「${d.name}」· 点击解除` : a ? `重新连接「${a.name}」` : '绑定文件夹';
+  b.lastChild.textContent = d ? '里面的资源包自动导入，新放进去的也会自动出现' : a ? '上次绑定的文件夹，点一下重新授权读取' : '选一次，里面的资源包自动导入，之后新放进去的也会自动出现。不能选「下载」文件夹本身，可以选它里面的子文件夹';
+};
+async function watchScan() {
+  const d = watch.dir; if (!d || watch.busy || document.hidden) return;
+  watch.busy = true;
+  try {
+    const byHash = HASH ? Object.fromEntries(Object.entries(HASH.pets).map(([id, [h, size]]) => [h, [id, size]])) : {}, rest = [], pre = []; let n = 0;
+    for await (const h of d.values()) {
+      if (h.kind !== 'file' || watch.seen.has(h.name) || /\.(part|crdownload|download|tmp)$/i.test(h.name)) continue;
+      const f = await h.getFile(), known = byHash[h.name];
+      if (++n % 200 === 0) $('info').textContent = `读取文件夹 ${n}…`;
+      if (Date.now() - f.lastModified < 1500) continue;   // 可能还在写入，下一轮再看
+      watch.seen.add(h.name);
+      // 官方的文件名就是 hash，对得上清单就直接登记，不用打开文件；其余的只收资源包和播放器自己导出的文件，文件夹里别的东西一概不碰
+      if (known && known[1] === f.size) { if (!library.has('pet:' + known[0])) { const x = { kind: 'pet', id: known[0], file: f }; library.set('pet:' + known[0], x); pre.push(x); } }
+      else if (/\.seerpet$/i.test(f.name) || new TextDecoder().decode(await f.slice(0, 7).arrayBuffer()) === 'UnityFS') rest.push(f);
+    }
+    if (watch.dir === d && (pre.length || rest.length)) await addFiles(rest, false, true, pre, !watch.first);   // 刚绑定或刷新后的第一遍是把整个文件夹读进来，不抢当前选中的；之后新放进来的才自动选中
+    watch.first = false;
+  } catch (e) { if (watch.dir === d) { watch.ask = d; watch.dir = null; watchUI(); } }   // 文件夹被移走或权限被收回
+  watch.busy = false;
+}
+async function watchUse(dir) {
+  watch.dir = dir; watch.ask = null; watch.seen.clear(); watch.first = true; watchUI(); $('clear').hidden = false;
+  store('readwrite', s => s.put(dir, 'watch'), 'kv').catch(() => {});
+  await watchScan();
+}
+$('watch').onclick = $('gowatch').onclick = async () => {
+  try {
+    if (watch.dir) {   // 解除绑定：已经导入的留着，刷新后不再自动恢复
+      watch.dir = null; watchUI(); store('readwrite', s => s.delete('watch'), 'kv').catch(() => {});
+      $('info').textContent = '已解除绑定，刷新页面后这个文件夹里的动画不再自动载入';
+    } else if (watch.ask) { if (await watch.ask.requestPermission({ mode: 'read' }) === 'granted') await watchUse(watch.ask); }
+    else await watchUse(await showDirectoryPicker({ id: 'seer', mode: 'read' }));
+  } catch (e) { if (e.name !== 'AbortError') $('info').textContent = `绑定失败：${e.message}`; }
+};
+if (!window.showDirectoryPicker) document.body.classList.add('nowatch');
+else store('readonly', s => s.get('watch'), 'kv').then(async d => { if (!d) return; if (await d.queryPermission({ mode: 'read' }) === 'granted') await watchUse(d); else { watch.ask = d; watchUI(); } }).catch(() => {});
+watchUI(); setInterval(watchScan, 4000);
+
+/* ---------- 地址记住当前状态：预览是 #4766 或 #4766/sa（装扮写成 #cloth:123），对战是 #vs/我方编号/对方编号（空位写 -）。
+   刷新页面或把地址发给别人，打开后回到同一只精灵、同一个模式；目标还没导入时先提示一句，等导入后自动打开 ---------- */
+let link = null;   // 地址指向、但还没导入的目标
+const readLink = () => {
+  const h = location.hash.slice(1), v = h.match(/^vs\/(\d{1,10}|-)\/(\d{1,10}|-)$/), m = h.match(/^(?:(pet|cloth):)?(\d{1,10})(?:\/(\w{1,40}))?$/);
+  return v ? { vs: [v[1], v[2]].map(x => x === '-' ? null : x) } : m && { kind: m[1] || 'pet', id: m[2], key: (m[1] || 'pet') + ':' + m[2], seq: m[3] };
+};
+const linkReady = t => t.vs ? t.vs.every(id => !id || library.has('pet:' + id)) : library.has(t.key);
+function writeLink() {
+  let h;
+  if (state.mode === 'battle') h = 'vs/' + battle.sides.map(s => s.item?.id || '-').join('/');
+  else { const x = state.cur, p = state.player; if (!x || !p) return; h = (x.kind === 'pet' ? '' : x.kind + ':') + x.id + (state.seq ? '/' + p.seqs[state.seq] : ''); }
+  history.replaceState(null, '', '#' + h);
+}
+async function followLink(t = readLink()) {
+  if (!t) return;
+  if (!linkReady(t)) {
+    link = t; const id = t.vs ? t.vs.find(x => x && !library.has('pet:' + x)) : t.id, pet = t.vs || t.kind === 'pet';
+    return void ($('info').textContent = `地址里的 ${pet && petName(id) || id} 还没导入` + (pet && HASH?.pets[id] ? '，可以在左侧搜索它并下载，导入后会自动打开' : ''));
+  }
+  link = null;
+  if (t.vs) {   // 对战：两边按地址摆好再进对战模式
+    const items = t.vs.map(id => id ? library.get('pet:' + id) : null);
+    if (state.mode === 'battle' && items.every((x, i) => x === battle.sides[i].item)) return;
+    try { for (const x of items) if (x) await prepare(x); } catch (e) { return void ($('info').textContent = `解析失败：${e.message}`); }
+    items.forEach((x, i) => x && battle.sides[i].item !== x && battle.assign(x, i));
+    if (state.mode !== 'battle') await setMode('battle'); else writeLink();
+    return;
+  }
+  const item = library.get(t.key);
+  if (state.mode !== 'view') await setMode('view');
+  if (state.cur !== item) await open(item);
+  const k = t.seq ? state.player?.seqs.indexOf(t.seq) : 0;
+  if (state.cur === item && k > 0 && k !== state.seq) pickSeq(k);
+}
+addEventListener('hashchange', () => followLink());
+$('clear').onclick = async () => { await store('readwrite', s => s.clear()).catch(() => {}); await store('readwrite', s => s.clear(), 'kv').catch(() => {}); localStorage.removeItem('seer-names'); location.reload(); };
 store('readonly', s => s.getAll()).then(fs => fs?.length && addFiles(fs, true)).catch(() => {});
 $('files').onchange = e => addFiles([...e.target.files]);
 $('dir').onchange = e => addFiles([...e.target.files]);
@@ -731,12 +1033,12 @@ function pickSeq(i) {
   $('seqs').innerHTML = '';
   p.seqs.forEach((n, k) => { const b = document.createElement('button'); b.textContent = seqName(n); b.title = n; b.className = k === i ? 'on' : ''; b.onclick = () => pickSeq(k); $('seqs').appendChild(b); });
   $('seqs').querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  $('frame').max = p.len(i) - 1; render();
+  $('frame').max = p.len(i) - 1; render(); writeLink();
 }
 function render() {
   const p = state.player; if (!p) return;
   p.draw(state.seq, state.frame);
-  $('frame').value = state.frame;
+  $('frame').value = state.frame; $('frame').style.setProperty('--p', (p.len(state.seq) > 1 ? state.frame / (p.len(state.seq) - 1) * 100 : 0) + '%');
   $('title').textContent = state.title;
   $('count').textContent = `${state.frame + 1} / ${p.len(state.seq)}`;
   $('info').textContent = p.label(state.seq, state.frame);
@@ -755,12 +1057,20 @@ const resetZoom = () => { state.pan = [0, 0]; state.zoom = 1; setZoom(1); };
     const r = st.getBoundingClientRect(), d = devicePixelRatio;
     setZoom(state.zoom * Math.exp(-e.deltaY * .0015), (e.clientX - r.left - r.width / 2) * d, (e.clientY - r.top - r.height / 2) * d);
   }, { passive: false });
-  st.addEventListener('pointerdown', e => { if (!ok(e)) return; drag = [e.clientX, e.clientY]; st.setPointerCapture(e.pointerId); st.classList.add('grab'); });
+  // 单指（或鼠标）拖动平移，双指捏合缩放
+  const pts = new Map(); let pinch = 0;
+  st.addEventListener('pointerdown', e => { if (!ok(e) || e.target.closest('#moves, #petinfo, #hint')) return; pts.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; st.setPointerCapture(e.pointerId); st.classList.add('grab'); });
   st.addEventListener('pointermove', e => {
-    if (!drag) return;
-    state.pan[0] += (e.clientX - drag[0]) * devicePixelRatio; state.pan[1] += (e.clientY - drag[1]) * devicePixelRatio; drag = [e.clientX, e.clientY]; render();
+    const p = pts.get(e.pointerId); if (!p) return;
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 1) { state.pan[0] += (e.clientX - p[0]) * devicePixelRatio; state.pan[1] += (e.clientY - p[1]) * devicePixelRatio; render(); }
+    else if (pts.size === 2) {
+      const [a, b] = [...pts.values()], dist = Math.hypot(a[0] - b[0], a[1] - b[1]), r = st.getBoundingClientRect(), d = devicePixelRatio;
+      if (pinch) setZoom(state.zoom * dist / pinch, ((a[0] + b[0]) / 2 - r.left - r.width / 2) * d, ((a[1] + b[1]) / 2 - r.top - r.height / 2) * d);
+      pinch = dist;
+    }
   });
-  const up = () => { drag = null; st.classList.remove('grab'); };
+  const up = e => { pts.delete(e.pointerId); pinch = 0; if (!pts.size) st.classList.remove('grab'); };
   st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
   st.addEventListener('dblclick', e => ok(e) && resetZoom());
 }
@@ -809,7 +1119,17 @@ async function exportAnim(kind) {
   } catch (e) { alert('导出失败：' + e.message); }
   setPlaying(was);
 }
-$('export').onchange = e => { const k = e.target.value; e.target.value = ''; if (k === 'data') downloadItem(state.cur); else if (k) exportAnim(k); };
+// 弹出菜单（导入、导出）：点按钮开合，点别处或按 Esc 收起
+const closeMenus = () => document.querySelectorAll('.menu > div').forEach(b => b.hidden = true);
+document.querySelectorAll('.menu').forEach(m => { const [btn, box] = m.children; btn.addEventListener('click', e => { e.stopPropagation(); const was = box.hidden; closeMenus(); box.hidden = !was; }); });
+addEventListener('click', closeMenus);
+addEventListener('keydown', e => { if (e.key === 'Escape') closeMenus(); });
+$('export').nextElementSibling.onclick = async e => {
+  const k = e.target.dataset.k; if (!k) return;
+  if (k === 'data') downloadItem(state.cur);
+  else if (k === 'link') { writeLink(); try { await navigator.clipboard.writeText(location.href); $('info').textContent = '链接已复制，对方本地有这只精灵时打开即可定位'; } catch (err) { $('info').textContent = '复制失败，请直接复制地址栏'; } }
+  else exportAnim(k);
+};
 
 /* ---------- 对战：我方在左朝右，对方在右镜像；技能命中特效落在 x≈6 处 ---------- */
 const D = 6, VIEW_W = 14, VIEW_H = 9, CY = 0.5;
@@ -820,15 +1140,15 @@ function effect(moveType, petType) {
   const one = a => { const m = def.map(d => DATA.rel[a]?.[d] ?? 1); return m.length < 2 ? m[0] : m[0] === 2 && m[1] === 2 ? 4 : m.includes(0) ? (m[0] + m[1]) / 4 : (m[0] + m[1]) / 2; };
   return atk.reduce((s, a) => s + one(a), 0) / atk.length;
 }
-// 给一只精灵配技能：有专属动画的技能、隐藏技能，再加上它最后学会的几个技能，最多 8 个；
+// 给一只精灵配技能：有专属动画的技能、第五技能，再加上它最后学会的几个技能，凑满对战栏的 8 格（第五技能的按钮占两格）；
 // 配置表里查不到的精灵，退回到按动作序列生成
 function buildSkills(p, id) {
   const info = petInfo(id), seqs = p.seqs, out = [];
   const add = (m, seq, hidden) => { if (m && seq >= 0 && !out.some(x => x.id === m.id)) out.push({ ...m, seq, hidden, left: m.pp || 5 }); };
   const hid = info?.hidden || [];
   for (const n of seqs) if (n.startsWith('moves_')) add(moveInfo(n.slice(6)), seqs.indexOf(n), hid.includes(+n.slice(6)));   // 专属动画
-  for (const mid of hid) { const m = moveInfo(mid); if (m) add(m, moveSeq(seqs, m), true); }                                  // 隐藏技能
-  for (const mid of (info?.moves || []).slice().reverse()) { if (out.length >= 8) break; const m = moveInfo(mid); if (m) add(m, moveSeq(seqs, m), false); }
+  for (const mid of hid) { const m = moveInfo(mid); if (m) add(m, moveSeq(seqs, m), true); }                                  // 第五技能
+  for (const mid of (info?.moves || []).slice().reverse()) { if (out.reduce((n, x) => n + (x.hidden ? 2 : 1), 0) >= 8) break; const m = moveInfo(mid); if (m) add(m, moveSeq(seqs, m), false); }
   if (!out.length) seqs.forEach((n, k) => {
     if (/^(standby|hited|appear)/.test(n)) return;
     const cat = n.startsWith('attack') ? 0 : n.startsWith('cp') ? 2 : 1;
@@ -860,7 +1180,7 @@ const battle = {
     s.max = st(f.hp, 204); s.skills = buildSkills(s.p, item.id);
     this.enter(s); o.hp = o.max; this.turn = 1; this.ko = false;   // 换人即重开一局
     if (!o.p) this.active = 1 - i;
-    $('info').textContent = ''; this.ui(); renderList();
+    $('info').textContent = ''; this.ui(); renderList(); writeLink();
   },
   cast(i, k) {
     const s = this.sides[i], sk = s.skills[k];
@@ -940,21 +1260,32 @@ const battle = {
       if (src && src.length > 100) { if (ava.getAttribute('src') !== src) ava.src = src; } else ava.removeAttribute('src');
       el.querySelector('b').textContent = (i ? '对方' : '我方') + (s.item ? ` · ${label(s.item)}` : '');
       el.querySelector('s').style.width = (s.p ? s.hp / s.max * 100 : 0) + '%';
-      el.querySelector('small').textContent = s.p ? `${s.hp} / ${s.max}` + (s.info.type ? ` · ${typeName(s.info.type)}` : '') : '点这里，再从列表选精灵';
+      el.querySelector('small').textContent = s.p ? `${s.hp} / ${s.max}` + (s.info.type ? ` · ${typeName(s.info.type)}` : '') : '点这里，再从左侧列表选精灵';
     });
     $('turn').textContent = `第 ${this.turn} 回合`;
-    $('tip').hidden = true;
-    document.querySelectorAll('.skills').forEach((el, i) => {
-      el.innerHTML = '';
-      this.sides[i].skills.forEach((sk, k) => {
-        const b = skillCard(sk, { sub: (sk.cat === 2 ? CAT[2] : `${CAT[sk.cat]} ${sk.power || '—'}`) + ` · PP ${sk.left}/${sk.pp || 5}` });
-        b.disabled = this.busy || sk.left <= 0; b.onclick = () => this.cast(i, k); el.appendChild(b);
+    clearTimeout(tipTimer); $('tip').hidden = true;
+    document.querySelectorAll('.side').forEach((box, i) => {
+      const s = this.sides[i], el = box.querySelector('.skills');
+      document.querySelectorAll('.bhead h4 b')[i].textContent = s.item ? petName(s.item.id) || s.item.id : '';
+      box.querySelector('p')?.remove(); el.innerHTML = ''; el.hidden = !s.skills.length;
+      if (!s.skills.length) box.appendChild(Object.assign(document.createElement('p'), { textContent: '点上方的血条，再从左侧列表选一只精灵' }));
+      s.skills.forEach((sk, k) => {
+        const b = skillCard(sk, { sub: sk.cat === 2 ? CAT[2] : `${CAT[sk.cat]} ${sk.power || '—'}`, pp: `${sk.left}/${sk.pp || 5}` });
+        b.disabled = this.busy || sk.left <= 0; b.classList.toggle('out', sk.left <= 0); b.classList.toggle('big', !!sk.hidden); b.onclick = () => this.cast(i, k); el.appendChild(b);
       });
     });
   },
+  rematch() {   // 重新开始：双方回满重新上场
+    if (this.attacker >= 0) return;
+    this.sides.forEach(s => s.p && this.enter(s)); this.turn = 1; this.ko = false; this.next = 0; this.wait = .6; this.ui();
+  },
 };
-document.querySelectorAll('.hp').forEach((el, i) => el.onclick = () => { battle.active = i; battle.ui(); });
+document.querySelectorAll('.hp').forEach((el, i) => el.onclick = () => { battle.active = i; battle.ui(); renderList(); if (mobile.matches) setTab('list'); });   // 手机上点血条直接去精灵库挑
+// 手机上对战栏一次只显示一方的技能
+const showSide = i => { document.querySelectorAll('.bhead h4').forEach((h, k) => h.classList.toggle('cur', k === i)); document.querySelectorAll('.side').forEach((x, k) => x.classList.toggle('cur', k === i)); };
+document.querySelectorAll('.bhead h4').forEach((h, i) => h.onclick = () => showSide(i)); showSide(0);
 $('auto').onchange = e => { battle.auto = e.target.checked; battle.wait = 0; };
+$('rematch').onclick = () => battle.rematch();
 async function setMode(m) {
   state.mode = m; document.body.classList.toggle('battle', m === 'battle');
   document.querySelectorAll('.mode button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
@@ -969,8 +1300,11 @@ async function setMode(m) {
       if (b?.data) battle.assign(b, 1);
     }
     battle.ui();
-  } else { glBegin(); $('title').textContent = '未选择动画'; render(); }
-  renderList();
+  } else {
+    glBegin(); $('title').textContent = '未选择动画'; render();
+    if (!state.player) { const x = battle.sides.find(s => s.item)?.item; if (x) open(x); }   // 刷新后直接进的对战，回预览时接着看我方那只
+  }
+  renderList(); writeLink();
 }
 document.querySelectorAll('.mode button').forEach(b => b.onclick = () => setMode(b.dataset.m));
 
@@ -1104,10 +1438,20 @@ requestAnimationFrame(function tick(now) {
 });
 const ICON = { play: '<svg viewBox="0 0 16 16"><path d="M4.5 2.5v11l9-5.5z"/></svg>', pause: '<svg viewBox="0 0 16 16"><path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/></svg>' };
 const setPlaying = v => { state.playing = v; $('play').innerHTML = v ? ICON.pause : ICON.play; };
+const syncEmpty = () => document.querySelector('.transport').inert = !state.player;   // 还没有动画时播放条不可用
+// 上下键：在左侧已导入的动画之间切换
+function stepItem(d) {
+  const L = $('list'); let els = [...L.querySelectorAll('.item')].filter(e => e._item), i = els.findIndex(e => e._item === state.cur);
+  if (d > 0 && i === els.length - 1 && listMore) { listMore(); els = [...L.querySelectorAll('.item')].filter(e => e._item); }
+  const e = els[i < 0 ? 0 : i + d]; if (!e) return;
+  link = null; open(e._item); e.scrollIntoView({ block: 'nearest' });
+}
 setPlaying(true);
 $('play').onclick = () => setPlaying(!state.playing);
 addEventListener('keydown', e => {
-  const p = state.player; if (!p || state.mode === 'battle' || e.target.matches('input[type=search],select')) return;
+  if (state.mode === 'battle' || e.target.matches?.('input,select,textarea')) return;
+  if (e.code === 'ArrowUp' || e.code === 'ArrowDown') { e.preventDefault(); return stepItem(e.code === 'ArrowDown' ? 1 : -1); }
+  const p = state.player; if (!p) return;
   if (e.code === 'Space') { e.preventDefault(); setPlaying(!state.playing); }
   else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
     e.preventDefault(); setPlaying(false);
@@ -1118,10 +1462,14 @@ addEventListener('keydown', e => {
   else if (e.key === '0') resetZoom();
 });
 $('frame').oninput = e => { state.frame = +e.target.value; render(); };
-$('speed').onchange = e => state.speed = +e.target.value;
+$('speed').onclick = e => { const all = [.25, .5, 1, 2]; state.speed = all[(all.indexOf(state.speed) + 1) % all.length]; e.currentTarget.textContent = state.speed + '×'; };
+const stepFrame = d => { const p = state.player; if (!p) return; setPlaying(false); const n = p.len(state.seq); state.frame = (state.frame + d + n) % n; render(); };
+$('prev').onclick = () => stepFrame(-1); $('next').onclick = () => stepFrame(1);
 $('mirror').onchange = e => { state.mirror = e.target.checked; render(); };
 $('checker').onchange = e => $('stage').classList.toggle('checker', e.target.checked);
 addEventListener('resize', () => state.mode === 'view' && render());
+syncEmpty(); renderList();   // 还没导入任何资源时也要把「可下载」的入口画出来
+followLink();
 </script>
 </body>
 </html>
