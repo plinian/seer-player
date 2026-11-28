@@ -1,6 +1,6 @@
 // 把 Unity 资源包拆成一个个文件：node tools/unpack.js <资源包目录> <输出目录>
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
-const U = require('../seer_player/unity.js');
+const U = require('../unity.js');
 const [src, out] = process.argv.slice(2);
 if (!src || !out) { console.error('用法：node tools/unpack.js <资源包目录> <输出目录>'); process.exit(1); }
 
