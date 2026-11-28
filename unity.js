@@ -109,20 +109,23 @@
       const pathID = r.i64().toString(), start = ver >= 22 ? Number(r.i64()) : r.u32(), size = r.u32(), type = types[r.i32()];
       objects.set(pathID, { pathID, classID: type.classID, type, start: dataOffset + start, size });
     }
-    const read = obj => {
+    const read = (obj, raw = false) => {
       if (!obj.type.nodes) throw new Error('资源包没有内嵌类型树，无法解析');
       const rr = new Reader(u8, le); rr.p = obj.start;
-      return readValue(rr, obj.type.nodes[0]);
+      rawStrings = raw;
+      try { return readValue(rr, obj.type.nodes[0]); } finally { rawStrings = false; }
     };
     // 只顺序读到某个顶层字段为止（避免为了取名字解析整个大对象）
-    const readField = (obj, name) => {
-      const rr = new Reader(u8, le); rr.p = obj.start;
+    // buf：只含这个对象开头一段数据的缓冲区（peek 用），不传则从整个文件里读
+    const readField = (obj, name, buf) => {
+      const rr = new Reader(buf || u8, le); rr.p = buf ? 0 : obj.start;
       for (const c of obj.type.nodes[0].children) { const v = readValue(rr, c); if (c.name === name) return v; }
     };
     const fieldNames = obj => new Set((obj.type.nodes || []).filter(n => n.level === 1).map(n => n.name));
     return { objects, read, readField, fieldNames };
   }
 
+  let rawStrings = false;   // 为真时字符串字段返回原始字节（TextAsset 里存二进制时用）
   function readValue(r, n) {
     let v;
     switch (n.type) {
@@ -137,7 +140,7 @@
       case 'UInt64': case 'unsigned long long': case 'FileSize': v = r.u64().toString(); break;
       case 'float': v = r.f32(); break;
       case 'double': v = r.f64(); break;
-      case 'string': v = dec.decode(r.bytes(r.i32())); r.align(4); break;
+      case 'string': v = r.bytes(r.i32()); if (!rawStrings) v = dec.decode(v); r.align(4); break;
       case 'TypelessData': v = r.bytes(r.i32()); break;
       case 'map': {
         const arr = n.children[0], pair = arr.children[1];
@@ -216,12 +219,20 @@
 
   // 资源包 → 可播放条目
   function load(u8) {
-    const items = [];
-    for (const node of readBundle(u8)) {
+    const items = [], nodes = readBundle(u8);
+    for (const node of nodes) {
       if (node.path.endsWith('.resS') || node.path.endsWith('.resource')) continue;
       let sf; try { sf = readSerialized(node.data); } catch (e) { continue; }
       const get = ptr => sf.read(sf.objects.get(ptr.m_PathID));
       for (const obj of sf.objects.values()) {
+        if (obj.classID === 83) {                                     // AudioClip：音频数据在同包的 .resource 里
+          const v = sf.read(obj), r = v.m_Resource, res = nodes.find(n => n.path === r.m_Source.split('/').pop());
+          const data = res && res.data.subarray(+r.m_Offset, +r.m_Offset + +r.m_Size), tag = data ? String.fromCharCode(...data.subarray(0, 12)) : '';
+          const mime = tag.slice(4, 8) === 'ftyp' ? 'audio/mp4' : tag.startsWith('OggS') ? 'audio/ogg' : tag.startsWith('RIFF') ? 'audio/wav' : tag.startsWith('ID3') || data?.[0] === 0xff ? 'audio/mpeg' : '';
+          if (!mime) throw new Error(`音频 ${v.m_Name} 是浏览器不能直接播放的格式`);
+          items.push({ kind: 'audio', id: v.m_Name, data, mime });
+          continue;
+        }
         if (obj.classID !== 114) continue;
         const f = sf.fieldNames(obj);
         if (f.has('Sequences')) {                                     // SWF 烘焙精灵
@@ -250,6 +261,54 @@
     return items;
   }
 
-  const api = { load, readBundle, readSerialized, decodeTexture, lz4 };
+  // 快速识别：只读文件头、块表，以及对象表和目标对象开头所在的那几个数据块，不把整个文件读进内存，也不解压整个包。
+  // blob 是 File 或 Blob。返回 [{ kind, id }]；遇到这里处理不了的情况返回 null，调用方再走完整解析
+  async function peek(blob) {
+    const bytes = async (a, b) => new Uint8Array(await blob.slice(a, b).arrayBuffer());
+    let head = await bytes(0, 16384), r = new Reader(head);
+    if (r.cstr() !== 'UnityFS') throw new Error('不是 UnityFS 资源包');
+    const ver = r.u32(); r.cstr(); r.cstr();
+    r.i64(); const csize = r.u32(), usize = r.u32(), flags = r.u32();
+    if (ver >= 7) r.align(16);
+    if (flags & 0x80) return null;                                     // 块表在文件末尾的旧布局
+    const at = r.p;
+    if (at + csize > head.length) head = await bytes(0, at + csize);
+    const info = new Reader(decompress(head.subarray(at, at + csize), usize, flags & 0x3f));
+    info.p = 16;
+    const blocks = Array.from({ length: info.i32() }, () => ({ u: info.u32(), c: info.u32(), f: info.u16() }));
+    const nodes = Array.from({ length: info.i32() }, () => ({ off: Number(info.i64()), size: Number(info.i64()), flags: info.u32(), path: info.cstr() }));
+    let co = at + csize, uo = 0; if (flags & 0x200) co = Math.ceil(co / 16) * 16;
+    for (const b of blocks) { b.co = co; b.uo = uo; co += b.c; uo += b.u; }
+    const read = async (off, len) => {                                  // 按解压后的偏移取数据，只解压覆盖到的块
+      const out = new Uint8Array(len);
+      for (const b of blocks) {
+        if (b.uo + b.u <= off || b.uo >= off + len) continue;
+        b.data ||= decompress(await bytes(b.co, b.co + b.c), b.u, b.f & 0x3f);
+        const from = Math.max(off, b.uo), to = Math.min(off + len, b.uo + b.u);
+        out.set(b.data.subarray(from - b.uo, to - b.uo), from - off);
+      }
+      return out;
+    };
+    const items = [];
+    for (const node of nodes) {
+      if (/\.(resS|resource)$/.test(node.path)) continue;
+      const h = await read(node.off, 48), hv = new DataView(h.buffer);
+      if (hv.getUint32(8) < 22) return null;
+      const meta = Number(hv.getBigInt64(32));                          // 对象数据的起始位置，它之前是类型表和对象表
+      if (meta > node.size) return null;
+      const sf = readSerialized(await read(node.off, meta));
+      for (const obj of sf.objects.values()) {
+        if (obj.classID === 83) { items.push({ kind: 'audio' }); continue; }
+        if (obj.classID !== 114) continue;
+        const f = sf.fieldNames(obj), pet = f.has('Sequences');
+        if (!pet && !f.has('dragonBonesJSON')) continue;
+        const name = sf.readField(obj, pet ? 'm_Name' : 'dataName', await read(node.off + obj.start, Math.min(obj.size, 2048)));
+        items.push({ kind: pet ? 'pet' : 'cloth', id: pet ? name.split('.')[0] : name });
+      }
+    }
+    return items;
+  }
+
+  const api = { load, peek, readBundle, readSerialized, decodeTexture, lz4 };
   if (typeof module !== 'undefined') module.exports = api; else root.Unity = api;
 })(this);

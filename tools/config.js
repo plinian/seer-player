@@ -1,0 +1,210 @@
+// 从赛尔号配置包里提取精灵、皮肤、技能、技能效果、属性和克制关系，生成播放器内置的数据文件 data.js
+// 用法：node tools/config.js <pgame_configs_bytes 资源包> <输出目录>
+//
+// 配置表是游戏自定义的二进制格式，没有字段说明。小表（属性、克制）按结构完整解析；
+// 大表（精灵、技能）字段太多，这里靠每条记录里相对位置固定的几段来定位，提取结果会和表头的记录总数核对：
+//   monsters：[u32 攻击][u32][u32][u32 防御][名称][u32×3][u8 标志][可选：第五技能列表][u32][u32][u32 体力][u32 ID]
+//             [u8 标志][2 字节][u32 数量][技能 ID, 等级, 0, 0]×N [可选列表] … [u32 特攻][u32 特防][u8][u32 速度][u32][u32][u32 属性]
+//   moves   ：[u32 命中][u32][u32][u32 类别][u32][2 字节][u32 ID][u32 PP][8 字节][名称][u32 威力][u32][可选列表×2][u32][u32 属性]
+//   pet_skin：[u32 皮肤 ID][u32][u32 原精灵 ID][名称]，皮肤的对战动画包编号是 1400000 + 皮肤 ID
+const fs = require('fs'), path = require('path');
+const U = require('../unity.js');
+const [src, out] = process.argv.slice(2);
+if (!src || !out) { console.error('用法：node tools/config.js <pgame_configs_bytes> <输出目录>'); process.exit(1); }
+
+const utf8 = new TextDecoder('utf-8', { fatal: true });
+const u32 = (b, p) => p >= 0 && p + 4 <= b.length ? b.readUInt32LE(p) : 0xffffffff;
+// 在 p 处读一个 [u16 长度][UTF-8] 字符串；不是合法的可见文本就返回 null
+function strAt(b, p, max = 90) {
+  if (p + 2 > b.length) return null;
+  const n = b.readUInt16LE(p);
+  if (n < 1 || n > max || p + 2 + n > b.length) return null;
+  let s; try { s = utf8.decode(b.subarray(p + 2, p + 2 + n)); } catch (e) { return null; }
+  return /^[^\x00-\x1f�]+$/.test(s) ? s : null;
+}
+// 顺序读取器，用于结构已知的小表
+const reader = b => { let p = 0; const r = {
+  u8: () => b[p++], u32: () => (p += 4, b.readUInt32LE(p - 4)), f32: () => (p += 4, b.readFloatLE(p - 4)),
+  str: () => { const n = b.readUInt16LE(p); p += 2 + n; return b.toString('utf8', p - n, p); }, skip: n => (p += n, r) }; return r; };
+
+// 可选列表：[u8 标志]，为 1 时后面是 [2 字节][u32 数量][每项 size 字节]
+function optList(b, p, size, read) {
+  if (b[p] !== 1) return { end: p + 1, items: [] };
+  const n = u32(b, p + 3); if (n > 400) return null;
+  return { end: p + 7 + n * size, items: Array.from({ length: n }, (_, i) => read(p + 7 + i * size)) };
+}
+
+function monsters(b, typeIds) {
+  const total = u32(b, 2), rows = [], seen = new Set();
+  for (let p = 6 + 16; p < b.length - 31; p++) {
+    const name = strAt(b, p, 60); if (!name) continue;
+    const e = p + 2 + b.readUInt16LE(p), flag = b[e + 12];
+    if (flag > 1 || u32(b, p - 4) > 100000 || u32(b, p - 16) > 100000) continue;
+    let q = e + 13, extra = [];                        // 部分精灵这里多一段第五技能列表
+    if (flag) { const n = u32(b, q + 2); if (n > 200) continue; extra = Array.from({ length: n }, (_, i) => u32(b, q + 6 + i * 16)); q += 6 + 16 * n + 1; }
+    const hp = u32(b, q + 8), id = u32(b, q + 12);
+    if (id < 1 || hp > 100000 || seen.has(id)) continue;
+    const row = { id, name, hp, atk: u32(b, p - 16), def: u32(b, p - 4), extra };
+    const learn = optList(b, q + 16, 16, o => [u32(b, o), u32(b, o + 4)]);   // [技能 ID, 学会等级]
+    if (learn) {
+      row.moves = learn.items;
+      let t = learn.end + 1;                           // 后面还有一段可选列表：[u8 标志][u32 数量][20 字节×N]
+      if (b[learn.end] === 1) { const n = u32(b, learn.end + 1); t = n > 400 ? -1 : learn.end + 5 + 20 * n; }
+      const type = t < 0 ? 0 : u32(b, t + 31);
+      if (typeIds.has(type) && u32(b, t + 10) < 100000) Object.assign(row, { spa: u32(b, t + 10), spd: u32(b, t + 14), spe: u32(b, t + 19), type });
+    }
+    seen.add(id); rows.push(row); p = q + 15;
+  }
+  return { total, rows };
+}
+
+function skins(b) {
+  const total = u32(b, 2), rows = [], seen = new Set();
+  for (let p = 6 + 12; p < b.length - 2; p++) {
+    const name = strAt(b, p, 80); if (!name) continue;
+    const id = u32(b, p - 12), pet = u32(b, p - 4);
+    if (id < 1 || id > 100000 || pet < 1 || pet > 100000 || seen.has(id)) continue;
+    seen.add(id); rows.push({ id: 1400000 + id, name, pet }); p += 2 + b.readUInt16LE(p);
+  }
+  return { total, rows };
+}
+
+// 技能效果表：… [u32 参数个数][补充说明][u32 ID][触发条件][说明模板][u32][分类标签] …，模板里的 {0} {1}… 用技能自带的参数替换
+function skillEffects(b) {
+  const total = u32(b, 1), rows = [], seen = new Set(), cjk = /[一-鿿]/;
+  for (let p = 5; p < b.length - 14; p++) {
+    const argc = u32(b, p); if (argc > 30) continue;
+    const al = b.readUInt16LE(p + 4), alt = al ? strAt(b, p + 4, 900) : '';   // 部分效果在 ID 前还有一段补充说明
+    if (alt === null) continue;
+    const o = p + 6 + al, id = u32(b, o);
+    if (id < 1 || id > 100000 || seen.has(id)) continue;
+    const cl = b.readUInt16LE(o + 4), cond = cl ? strAt(b, o + 4, 300) : '';
+    if (cond === null) continue;
+    const q = o + 6 + cl, desc = strAt(b, q, 900);
+    if (!desc || !cjk.test(desc)) continue;
+    const e = q + 2 + b.readUInt16LE(q), tag = b.readUInt16LE(e + 4) ? strAt(b, e + 4, 40) : '';
+    if (tag === null) continue;
+    seen.add(id); rows.push({ id, argc, desc, tag, cond }); p = e + 5 + Buffer.byteLength(tag);
+  }
+  return { total, rows };
+}
+// 异常状态说明表：… [说明][u32×3][名称] …
+function statusDes(b) {
+  const total = u32(b, 2), rows = [], cjk = /[一-鿿]/;
+  for (let p = 6; p < b.length - 16; p++) {
+    const desc = strAt(b, p, 900); if (!desc || desc.length < 6 || !cjk.test(desc)) continue;
+    const e = p + 2 + b.readUInt16LE(p), name = strAt(b, e + 12, 40);
+    if (!name) continue;
+    rows.push({ name, desc }); p = e + 13 + Buffer.byteLength(name);
+  }
+  return { total, rows };
+}
+
+// 效果说明表（effectInfo）：… [带图标标记的说明][u32][u32 效果 ID][纯文本说明] …  比 skill_effect 收录得全，说明文字以它为准
+function effectInfo(b) {
+  const total = u32(b, 2), map = {};
+  for (let p = 6; p < b.length - 12; p++) {
+    if (!strAt(b, p, 1500)) continue;
+    const e = p + 2 + b.readUInt16LE(p), id = u32(b, e + 4), plain = strAt(b, e + 8, 1500);
+    if (u32(b, e) > 10 || id < 1 || id > 100000 || !plain || map[id]) continue;
+    map[id] = plain; p = e + 9 + Buffer.byteLength(plain);
+  }
+  return { total, map };
+}
+// 隐藏技能表：[u32 技能 ID][精灵名][技能名][u32 精灵 ID]
+function hideMoves(b) {
+  const r = reader(b).skip(2);
+  return Array.from({ length: r.u32() }, () => { const move = r.u32(); r.str(); r.str(); return { pet: r.u32(), move }; });
+}
+// 特殊隐藏技能表：… [解锁条件][u32][u32 精灵 ID][u32 技能 ID][技能名] …
+function spHideMoves(b) {
+  const total = u32(b, 2), rows = [];
+  for (let p = 6 + 8; p < b.length - 8; p++) {
+    const name = strAt(b, p, 60); if (!name) continue;
+    const pet = u32(b, p - 8), move = u32(b, p - 4);
+    if (pet < 1 || pet > 100000 || move < 10001 || move > 200000) continue;
+    rows.push({ pet, move }); p += 2 + b.readUInt16LE(p);
+  }
+  return { total, rows };
+}
+
+const CATEGORY = { 1: 'phys', 2: 'spec', 4: 'stat' };
+function moves(b, typeIds) {
+  const total = u32(b, 3), rows = [], seen = new Set();
+  for (let p = 7 + 26; p < b.length - 6; p++) {
+    const name = strAt(b, p); if (!name) continue;
+    const id = u32(b, p - 16), pp = u32(b, p - 12), cat = CATEGORY[u32(b, p - 26)], e = p + 2 + b.readUInt16LE(p);
+    if (id < 10001 || pp > 200 || !cat || seen.has(id)) continue;
+    const row = { id, name, cat, power: u32(b, e), pp, acc: u32(b, p - 38) };
+    // 两段可选列表 [u8 标志][u32 数量][i32×N]：技能效果 ID、效果参数（所有效果的参数依次排在一起）
+    const list = q => b[q] !== 1 ? { end: q + 1, items: [] } : u32(b, q + 1) > 400 ? null : { end: q + 5 + 4 * u32(b, q + 1), items: Array.from({ length: u32(b, q + 1) }, (_, i) => b.readInt32LE(q + 5 + i * 4)) };
+    const fx = list(e + 8), args = fx && list(fx.end), l2 = args ? args.end : -1;
+    if (args) { row.fx = fx.items; row.args = args.items; }
+    if (l2 > 0 && typeIds.has(u32(b, l2 + 4))) row.type = u32(b, l2 + 4);
+    seen.add(id); rows.push(row); p = e + 3;
+  }
+  return { total, rows };
+}
+
+// 属性表：[属性组合][中文名][u8][u32 数量][英文名×N][u32 ID][u32 是否双属性]
+function skillTypes(b) {
+  const r = reader(b).skip(2);
+  return Array.from({ length: r.u32() }, () => { r.str(); const cn = r.str(); r.u8(); const en = Array.from({ length: r.u32() }, r.str), id = r.u32(); r.u32(); return { id, cn, en }; });
+}
+// 克制表：每行 [u8][u32 数量][倍率 f32, 防守方属性]×N [攻击方属性]
+function relation(b) {
+  const r = reader(b).skip(2), rel = {};
+  for (let i = 0, n = r.u32(); i < n; i++) { r.u8(); const row = Array.from({ length: r.u32() }, () => [r.f32(), r.str()]); rel[r.str()] = Object.fromEntries(row.map(([m, d]) => [d, m])); }
+  return rel;
+}
+
+const sf = U.readSerialized(U.readBundle(new Uint8Array(fs.readFileSync(src)))[0].data), tables = {};
+for (const o of sf.objects.values()) {
+  if (o.type.nodes[0].type !== 'TextAsset') continue;
+  const name = sf.readField(o, 'm_Name');
+  if (['monsters', 'moves', 'pet_skin', 'skillTypes', 'typesRelation', 'skill_effect', 'effectDes', 'effectInfo', 'hide_moves', 'sp_hide_moves'].includes(name)) tables[name] = Buffer.from(sf.read(o, true).m_Script);
+}
+const types = skillTypes(tables.skillTypes), typeIds = new Set(types.map(t => t.id)), rel = relation(tables.typesRelation);
+const m = monsters(tables.monsters, typeIds), s = moves(tables.moves, typeIds), k = skins(tables.pet_skin);
+const fxTable = skillEffects(tables.skill_effect), status = statusDes(tables.effectDes), info = effectInfo(tables.effectInfo);
+const hidden = hideMoves(tables.hide_moves), spHidden = spHideMoves(tables.sp_hide_moves);
+// 每只精灵的隐藏技能（两张表合并去重）
+const hideOf = {}; for (const h of [...hidden, ...spHidden.rows]) if (!(hideOf[h.pet] ??= []).includes(h.move)) hideOf[h.pet].push(h.move);
+// 效果的参数个数：skill_effect 里有就用它，没有则按说明模板里出现的最大占位符推算
+const fxArgc = Object.fromEntries(fxTable.rows.map(r => [r.id, r.argc])), fxTag = Object.fromEntries(fxTable.rows.map(r => [r.id, r.tag]));
+const fxText = { ...Object.fromEntries(fxTable.rows.map(r => [r.id, r.desc])), ...info.map };
+for (const id in fxText) fxArgc[id] ??= Math.max(-1, ...[...fxText[id].matchAll(/\{(\d+)\}/g)].map(x => +x[1])) + 1;
+const pct = (rows, f) => (rows.filter(f).length / rows.length * 100).toFixed(1) + '%';
+console.log(`属性 ${types.length} 种，克制表 ${Object.keys(rel).length} 行`);
+console.log(`精灵：提取 ${m.rows.length} / 表内 ${m.total}，其中有属性和六项种族值的 ${pct(m.rows, r => r.type)}，有技能列表的 ${pct(m.rows, r => r.moves?.length)}`);
+console.log(`技能：提取 ${s.rows.length} / 表内 ${s.total}，其中有属性的 ${pct(s.rows, r => r.type)}`);
+console.log(`皮肤：提取 ${k.rows.length} / 表内 ${k.total}`);
+console.log(`技能效果：说明 ${Object.keys(info.map).length} / 表内 ${info.total}，参数定义 ${fxTable.rows.length}；带效果的技能 ${pct(s.rows, r => r.fx?.length)}，其中效果都能查到说明的 ${pct(s.rows.filter(r => r.fx?.length), r => r.fx.every(e => fxText[e]))}`);
+console.log(`异常状态说明 ${status.rows.length} / 表内 ${status.total}；隐藏技能 ${hidden.length} 条，特殊隐藏技能 ${spHidden.rows.length} / 表内 ${spHidden.total}，涉及精灵 ${Object.keys(hideOf).length} 只`);
+
+fs.mkdirSync(out, { recursive: true });
+const tname = Object.fromEntries(types.map(t => [t.id, t.cn]));
+const tsv = (rows, cols) => cols.join('\t') + '\n' + rows.map(r => cols.map(c => r[c] ?? '').join('\t')).join('\n') + '\n';
+fs.writeFileSync(path.join(out, 'monsters.tsv'), tsv(m.rows.map(r => ({ ...r, type: tname[r.type], moves: r.moves?.map(x => x[0]).join(',') })), ['id', 'name', 'type', 'hp', 'atk', 'def', 'spa', 'spd', 'spe', 'moves']));
+fs.writeFileSync(path.join(out, 'moves.tsv'), tsv(s.rows.map(r => ({ ...r, type: tname[r.type] })), ['id', 'name', 'cat', 'type', 'power', 'pp', 'acc']));
+fs.writeFileSync(path.join(out, 'skins.tsv'), tsv(k.rows, ['id', 'name', 'pet']));
+
+// 播放器内置数据（放到仓库根目录的 data.js）。用数组而不是对象存每条记录，体积小一半
+//   pets ：ID → [名称, 属性, 体力, 攻击, 防御, 特攻, 特防, 速度, 可学技能 ID（按学会等级从低到高，第五技能在最后）, 隐藏技能 ID（没有则省略）]
+//   skins：动画包编号 → [皮肤名, 原精灵 ID]
+//   moves：ID → [名称, 类别(0 物理 1 特殊 2 属性), 威力, PP, 属性, 命中, 效果 ID 列表, 效果参数列表]（没有效果的技能省略后两项）
+//   fx   ：效果 ID → [参数个数, 分类标签]。效果的说明文字是游戏文案，单独放在 text.js 里，只在本地用，不进仓库
+//   types：属性 ID → [中文名, 英文名…]；rel：攻击方英文名 → { 防守方英文名: 倍率 }，倍率为 1 的省略
+const data = {
+  pets: Object.fromEntries(m.rows.map(r => [r.id, [r.name, r.type || 0, r.hp, r.atk, r.def, r.spa ?? r.atk, r.spd ?? r.def, r.spe ?? 0, [...(r.moves || []).sort((a, b) => a[1] - b[1]).map(x => x[0]), ...r.extra], ...(hideOf[r.id] ? [hideOf[r.id]] : [])]])),
+  skins: Object.fromEntries(k.rows.map(r => [r.id, [r.name, r.pet]])),
+  moves: Object.fromEntries(s.rows.map(r => [r.id, [r.name, ['phys', 'spec', 'stat'].indexOf(r.cat), r.power, r.pp, r.type || 0, r.acc, ...(r.fx?.length ? [r.fx, r.args] : [])]])),
+  types: Object.fromEntries(types.map(t => [t.id, [t.cn, ...t.en]])),
+  fx: Object.fromEntries(Object.keys(fxArgc).map(id => [id, [fxArgc[id], fxTag[id] || '']])),
+  rel: Object.fromEntries(Object.entries(rel).map(([a, row]) => [a, Object.fromEntries(Object.entries(row).filter(([, v]) => v !== 1))])),
+};
+fs.writeFileSync(path.join(out, 'data.js'), `// 由 tools/config.js 从游戏配置表生成，请勿手改\nwindow.SEER_DATA = ${JSON.stringify(data)};\n`);
+// text.js：技能效果的说明模板和异常状态说明（游戏文案，只放本地）。播放器在 downloads/config/text.js 找得到就加载
+const text = { fx: fxText, status: Object.fromEntries(status.rows.map(x => [x.name, x.desc])) };
+fs.writeFileSync(path.join(out, 'text.js'), `// 由 tools/config.js 从游戏配置表生成，游戏文案，请勿分发\nwindow.SEER_TEXT = ${JSON.stringify(text)};\n`);
+console.log(`已写入 ${out}，data.js 收录技能 ${Object.keys(data.moves).length} 个`);
