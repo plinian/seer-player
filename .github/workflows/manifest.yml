@@ -1,9 +1,12 @@
-# 定时从官方地址取最新的资源清单，版本变了就重新生成 hashes.js 并提交。
+# 每周官方更新后从官方地址取最新的资源清单，版本变了就重新生成 hashes.js 并提交。
 # 官方资源没有开跨域，页面里读不到清单，所以由这里代取，页面同源加载 hashes.js。
 name: Update manifest
 on:
   schedule:
-    - cron: '17 */6 * * *'
+    # cron 用 UTC。官方每周更新的清单在周四晚上传（本期是北京时间周四 20:07），所以定在周四 20:09；
+    # 上传时刻每周会有出入，GitHub 的定时任务也常延后几分钟到几十分钟，另加一次每天 04:09 的兜底
+    - cron: '9 12 * * 4'
+    - cron: '9 20 * * *'
   workflow_dispatch:
 permissions:
   contents: write
@@ -17,10 +20,10 @@ jobs:
         run: |
           set -euo pipefail
           BASE=https://newseer.61.com/Assets/WebGL/PetAnimPackage
-          VERSION=$(curl -fsS --retry 3 --max-time 60 "$BASE/PackageManifest_PetAnimPackage.version")
+          VERSION=$(curl -fsS --retry 5 --retry-all-errors --retry-delay 5 --max-time 60 "$BASE/PackageManifest_PetAnimPackage.version")
           [[ $VERSION =~ ^[0-9]{14}$ ]] || { echo "unexpected version: ${VERSION:0:40}"; exit 1; }
           if grep -qF "\"version\":\"$VERSION\"" hashes.js 2>/dev/null; then echo "already at $VERSION"; exit 0; fi
-          curl -fsS --retry 3 --max-time 300 -o "$RUNNER_TEMP/manifest.bytes" "$BASE/PackageManifest_PetAnimPackage_$VERSION.bytes"
+          curl -fsS --retry 5 --retry-all-errors --retry-delay 5 --max-time 300 -o "$RUNNER_TEMP/manifest.bytes" "$BASE/PackageManifest_PetAnimPackage_$VERSION.bytes"
           node tools/manifest.js "$RUNNER_TEMP/manifest.bytes" hashes.js
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
