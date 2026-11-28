@@ -16,11 +16,15 @@ A pure front-end viewer for Seer (赛尔号) Unity AssetBundles. Drop the raw bu
 
 ## 使用
 
+在线使用：<https://plinian.github.io/seer-player/>，把资源包文件或整个文件夹拖进页面即可。文件只在浏览器本地解析，不会上传。
+
+本地运行：
+
 ```bash
-cd seer_player && python3 -m http.server 8765
+python3 -m http.server 8765
 ```
 
-打开 <http://localhost:8765>，把资源包文件或整个文件夹拖进页面。
+然后打开 <http://localhost:8765>。
 
 快捷键：`空格` 播放 / 暂停，`←` `→` 逐帧。
 
@@ -28,8 +32,8 @@ cd seer_player && python3 -m http.server 8765
 
 | 文件 | 说明 |
 |---|---|
-| `seer_player/index.html` | 播放器：界面、渲染、对战、音乐 |
-| `seer_player/unity.js` | Unity AssetBundle 解析器，浏览器和 Node 通用 |
+| `index.html` | 播放器：界面、渲染、对战、音乐 |
+| `unity.js` | Unity AssetBundle 解析器，浏览器和 Node 通用 |
 | `tools/unpack.js` | 把资源包拆成 PNG / JSON 文件，便于查看内容 |
 
 ```bash
