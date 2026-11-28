@@ -9,7 +9,7 @@
   @media (prefers-color-scheme: dark) { :root { --bg:#0c0f17; --panel:#131824; --line:#232a3a; --text:#e6eaf2; --sub:#8490a8; --acc:#5b8cff; --acc-soft:rgba(91,140,255,.18); --hover:rgba(255,255,255,.06); } }
   * { box-sizing:border-box; }
   html { height:100%; overflow:hidden; }
-  body { margin:0; font:14px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--text); display:grid; grid-template-columns:248px minmax(0,1fr); grid-template-rows:minmax(0,1fr); position:fixed; inset:0; }
+  body { margin:0; font:14px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--text); display:grid; grid-template-columns:292px minmax(0,1fr); grid-template-rows:minmax(0,1fr); position:fixed; inset:0; }
   button, input, select { font:inherit; color:inherit; }
   .mono { font-family:ui-monospace,"SF Mono",Menlo,monospace; font-variant-numeric:tabular-nums; }
 
@@ -29,19 +29,24 @@
   #list { flex:1; overflow:auto; margin:0 -4px; padding:0 4px; min-height:0; }
   #list h3 { margin:10px 6px 4px; font-size:11.5px; font-weight:600; color:var(--sub); letter-spacing:.06em; }
   #list h3:first-child { margin-top:0; }
-  .item { display:flex; align-items:center; gap:8px; padding:4px 8px; border-radius:8px; cursor:pointer; }
+  .item { display:flex; align-items:center; gap:10px; padding:5px 8px; border-radius:8px; cursor:pointer; }
   .item:hover { background:var(--hover); }
   .item.on { background:var(--acc-soft); color:var(--acc); font-weight:600; }
   .th { width:36px; height:36px; flex-shrink:0; border-radius:8px; object-fit:contain; background:radial-gradient(circle at 50% 40%, #2a3558, #0d1222); }
-  .item span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .item span { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; line-height:1.3; }   /* 上面名字，下面编号、属性等次要信息 */
+  .item span b { font-weight:500; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow-wrap:anywhere; }   /* 名字长了折成两行，再长才省略，完整名字在悬停提示里 */
+  .item span small { color:var(--sub); font-size:11.5px; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .item.on span b { font-weight:600; } .item.on span small { color:inherit; opacity:.75; }
   .item .dl { margin-left:auto; flex-shrink:0; display:grid; place-items:center; width:26px; height:26px; border:0; border-radius:6px; background:none; color:var(--sub); cursor:pointer; opacity:0; transition:opacity .15s,background .15s,color .15s; }
   .item:hover .dl, .item .dl:focus-visible { opacity:1; } .item .dl:hover { background:var(--acc-soft); color:var(--acc); }
   .item .dl svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
   @media (hover:none) { .item .dl { opacity:.7; } }
   a.item.get { color:inherit; text-decoration:none; padding:7px 8px; }
-  a.item.get i { width:8px; height:22px; margin:0 14px; flex-shrink:0; border-radius:99px; background:var(--line); }
-  a.item.get small { margin-left:auto; flex-shrink:0; color:var(--sub); font-size:11px; }
-  a.item.get svg { width:16px; height:16px; flex-shrink:0; fill:none; stroke:var(--acc); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  a.item.get i { width:5px; height:28px; margin:0 1px; flex-shrink:0; border-radius:99px; background:var(--line); }
+  a.item.get > b { display:inline-flex; align-items:center; gap:3px; flex-shrink:0; padding:3px 9px 3px 7px; border-radius:99px; background:var(--acc-soft); color:var(--acc); font-size:11.5px; font-weight:600; transition:background .15s,color .15s; }
+  a.item.get:hover > b, a.item.get:focus-visible > b { background:var(--acc); color:#fff; }
+  a.item.get svg { width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+  .hint { margin:2px 2px 6px; padding:9px 11px; border:1px dashed var(--acc); border-radius:8px; background:var(--acc-soft); font-size:12.5px; line-height:1.55; } .hint b { color:var(--acc); }
   .empty { color:var(--sub); font-size:12.5px; padding:6px; }
   .tip { color:var(--sub); font-size:11.5px; text-align:center; padding-top:8px; border-top:1px solid var(--line); }
   #clear:not([hidden]) { display:block; margin:0 auto 6px; }
@@ -125,7 +130,8 @@
 
   /* 技能卡片：对战面板和预览技能列表共用 */
   .skills { flex:1; display:flex; gap:6px; min-width:0; overflow-x:auto; scrollbar-width:thin; padding:2px; }
-  .skills.r { flex-direction:row-reverse; }
+  .skills { -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent); mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent); }   /* 放不下时边缘渐隐，提示还能横向滚动 */
+  .skills.r { flex-direction:row-reverse; -webkit-mask-image:linear-gradient(270deg,#000 calc(100% - 32px),transparent); mask-image:linear-gradient(270deg,#000 calc(100% - 32px),transparent); }
   .skill { position:relative; flex-shrink:0; min-width:112px; max-width:170px; padding:6px 10px 6px 16px; border:1px solid var(--line); border-radius:10px; background:var(--bg); color:var(--text); font:inherit; text-align:left; cursor:pointer; transition:border-color .15s,transform .1s,opacity .15s,background .15s; }
   .skill::before { content:""; position:absolute; left:6px; top:8px; bottom:8px; width:4px; border-radius:99px; background:var(--tc, var(--sub)); }
   .skill b { display:block; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -200,7 +206,7 @@
     <label>选择文件夹<input type="file" id="dir" webkitdirectory></label>
   </div>
   <input id="q" type="search" placeholder="搜索名称或 ID" autocomplete="off">
-  <div id="list" class="mono"></div>
+  <div id="list"></div>
   <div class="tip"><button id="clear" hidden>清空已保存的资源</button><kbd>空格</kbd> 播放 / 暂停 · <kbd>←</kbd> <kbd>→</kbd> 逐帧<br>滚轮缩放 · 拖动平移 · 双击还原</div>
 </aside>
 <main>
@@ -481,8 +487,11 @@ const petName = id => names.pets[id] || petInfo(id)?.name;   // 用户拖入的�
 // 搜索：按名称或 ID 匹配，不区分大小写，忽略空格和间隔号；空格分开的多个关键词要同时命中
 const norm = s => String(s || '').toLowerCase().replace(/[\s·・.]/g, '');
 const matcher = q => { const ks = q.split(/\s+/).map(norm).filter(Boolean); return id => { const t = norm(id + (petName(id) || '')); return ks.every(k => t.includes(k)); }; };
+// 列表里的一行：上面名字，下面「#编号 · 大小 · 属性」
+const rowText = (el, id, extra) => { const n = petName(id); el.innerHTML = '<b></b><small></small>'; el.firstChild.textContent = n || id; el.lastChild.textContent = [n && '#' + id, extra, typeName(petInfo(id)?.type)].filter(Boolean).join(' · '); };
 const label = x => petName(x.id) ? `${x.id} ${petName(x.id)}` : x.id;
-const seqName = n => { const id = n.replace(/^moves_/, ''); return names.moves[id] || DATA.moves[id]?.[0] || n; };
+const SEQ = { standby: '待机', appear: '出场', attack: '物攻', sa: '特攻', cp: '属性', hited: '受击' };   // 通用动作的中文名，原名在按钮的悬停提示里
+const seqName = n => { const id = n.replace(/^moves_/, ''); return names.moves[id] || DATA.moves[id]?.[0] || SEQ[n] || n; };
 // 资源包存进 IndexedDB，下次打开自动恢复
 const db = new Promise((ok, no) => { const r = indexedDB.open('seer-player', 1); r.onupgradeneeded = () => r.result.createObjectStore('files'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 db.catch(() => {});
@@ -528,12 +537,12 @@ async function unpackPet(p) {
   }) }));
   return { fps: +p.fps || 24, tex, seqs };
 }
-// 下载到本地：导入的资源包原样存回；没有源文件的打包成 .seerpet
+// 下载到本地：导入的资源包原样存回（.seer）；没有源文件的打包成 .seerpet
 async function downloadItem(item) {
   if (!item) return;
   const nm = petName(item.id), base = nm ? `${nm.replace(/[\\/:*?"<>|]/g, '')}_${item.id}` : `${item.kind}_${item.id}`;   // 文件名：精灵名字_编号
   try {
-    if (item.file) return save(item.file, item.seerpet ? base + '.seerpet' : base);
+    if (item.file) return save(new Blob([item.file], { type: 'application/octet-stream' }), base + (item.seerpet ? '.seerpet' : '.seer'));   // 不带扩展名和类型时浏览器会当成文本存成 .txt
     $('info').textContent = '打包中…'; await new Promise(r => setTimeout(r, 20));
     save(await packPet(item), base + '.seerpet'); $('info').textContent = '';
   } catch (e) { $('info').textContent = `下载失败：${e.message}`; }
@@ -640,17 +649,18 @@ function renderList() {
     const arr = [...library.values()].filter(x => x.kind === kind && hit(x.id)).sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
     if (!arr.length) continue;
     L.insertAdjacentHTML('beforeend', `<h3>${title}（${arr.length}）</h3>`);
-    for (const x of arr) { const e = document.createElement('div'); e.className = (state.mode === 'battle' ? battle.sides.some(s => s.item === x) : x === state.cur) ? 'item on' : 'item'; e.innerHTML = '<img class="th" alt=""><span></span><button class="dl" title="下载到本地（之后可以重新导入）"><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"/></svg></button>'; e.children[1].textContent = label(x); e.lastChild.onclick = ev => { ev.stopPropagation(); downloadItem(x); }; e._item = x; if (x.thumb) e.firstChild.src = x.thumb; else thumbIO.observe(e); e.onclick = () => open(x, e); L.appendChild(e); }
+    for (const x of arr) { const e = document.createElement('div'); e.className = (state.mode === 'battle' ? battle.sides.some(s => s.item === x) : x === state.cur) ? 'item on' : 'item'; e.innerHTML = '<img class="th" alt=""><span></span><button class="dl" title="下载到本地（之后可以重新导入）"><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"/></svg></button>'; rowText(e.children[1], x.id); e.title = label(x); e.lastChild.onclick = ev => { ev.stopPropagation(); downloadItem(x); }; e._item = x; if (x.thumb) e.firstChild.src = x.thumb; else thumbIO.observe(e); e.onclick = () => open(x, e); L.appendChild(e); }
   }
   if (HASH) {   // 还没导入、但清单里有的精灵：给出官方地址的下载链接
     const all = Object.keys(HASH.pets), found = q ? all.filter(id => !library.has('pet:' + id) && hit(id)).sort((a, b) => a - b) : [];
     L.insertAdjacentHTML('beforeend', `<h3>可下载（${q ? found.length : all.length}）</h3>`);
-    if (!q) L.insertAdjacentHTML('beforeend', '<div class="empty">在上面输入名称或 ID，找到后点击下载，再把下载的文件拖进来</div>');
+    if (!q) L.insertAdjacentHTML('beforeend', `<div class="hint">官方有 <b>${all.length}</b> 只精灵可以下载：在上面的搜索框输入名称或 ID，点 <b>下载</b>，再把下载到的文件拖进页面。</div>`);
     for (const id of found.slice(0, 80)) {
       const a = document.createElement('a'); a.className = 'item get'; a.href = petUrl(id); a.target = '_blank'; a.rel = 'noopener noreferrer'; a.download = '';
-      a.title = `从官方地址下载这一只的资源包（${(HASH.pets[id][1] / 1048576).toFixed(1)} MB），文件名是 ${HASH.pets[id][0]}`;
-      a.innerHTML = '<i></i><span></span><small></small><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"/></svg>';
-      a.firstChild.style.background = typeColor(petInfo(id)?.type) || ''; a.children[1].textContent = petName(id) ? `${id} ${petName(id)}` : id; a.children[2].textContent = (HASH.pets[id][1] / 1048576).toFixed(1) + ' MB';
+      a.title = `${petName(id) || id}
+从官方地址下载这一只的资源包（${(HASH.pets[id][1] / 1048576).toFixed(1)} MB），文件名是 ${HASH.pets[id][0]}`;
+      a.innerHTML = '<i></i><span></span><b><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"/></svg>下载</b>';
+      a.firstChild.style.background = typeColor(petInfo(id)?.type) || ''; rowText(a.children[1], id, (HASH.pets[id][1] / 1048576).toFixed(1) + ' MB');
       L.appendChild(a);
     }
     if (found.length > 80) L.insertAdjacentHTML('beforeend', `<div class="empty">还有 ${found.length - 80} 只，请输入更具体的关键词</div>`);
