@@ -1,0 +1,29 @@
+# 定时从官方地址取最新的资源清单，版本变了就重新生成 hashes.js 并提交。
+# 官方资源没有开跨域，页面里读不到清单，所以由这里代取，页面同源加载 hashes.js。
+name: Update manifest
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: manifest
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch latest manifest
+        run: |
+          set -euo pipefail
+          BASE=https://newseer.61.com/Assets/WebGL/PetAnimPackage
+          VERSION=$(curl -fsS --retry 3 --max-time 60 "$BASE/PackageManifest_PetAnimPackage.version")
+          [[ $VERSION =~ ^[0-9]{14}$ ]] || { echo "unexpected version: ${VERSION:0:40}"; exit 1; }
+          if grep -qF "\"version\":\"$VERSION\"" hashes.js 2>/dev/null; then echo "already at $VERSION"; exit 0; fi
+          curl -fsS --retry 3 --max-time 300 -o "$RUNNER_TEMP/manifest.bytes" "$BASE/PackageManifest_PetAnimPackage_$VERSION.bytes"
+          node tools/manifest.js "$RUNNER_TEMP/manifest.bytes" hashes.js
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add hashes.js
+          git commit -m "Update pet manifest to $VERSION"
+          git push

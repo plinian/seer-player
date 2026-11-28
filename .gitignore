@@ -3,3 +3,6 @@ unpacked/
 _samples/
 .claude/
 .DS_Store
+manifest/
+downloads/
+.idea
