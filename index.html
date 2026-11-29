@@ -40,6 +40,10 @@
   .chip:has(input:checked) { border-color:transparent; background:var(--acc-soft); color:var(--acc); font-weight:600; }
   #q { width:100%; padding:7px 10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); outline:none; }
   #q:focus { border-color:var(--acc); box-shadow:0 0 0 3px var(--acc-soft); }
+  .qbox { position:relative; } .qbox i { position:absolute; right:10px; top:50%; width:16px; height:16px; margin-top:-8px; border-radius:50%; border:2px solid var(--line); border-top-color:var(--acc); opacity:0; pointer-events:none; animation:spin .7s linear infinite; }
+  .qbox.busy i { opacity:1; } .qbox.busy #q { padding-right:34px; } .qbox.busy #q::-webkit-search-cancel-button { display:none; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  #list { transition:opacity .12s; } #list.busy { opacity:.45; }
   #list { flex:1; overflow:auto; margin:0 -4px; padding:0 4px; min-height:0; }
   #list h3 { margin:10px 6px 4px; font-size:11.5px; font-weight:600; color:var(--sub); letter-spacing:.06em; }
   #list h3:first-child { margin-top:0; }
@@ -321,7 +325,7 @@
       <hr><p>也可以直接把文件或文件夹拖进页面</p>
     </div></div>
   </div>
-  <input id="q" type="search" placeholder="搜索精灵名称或 ID" autocomplete="off">
+  <div class="qbox"><input id="q" type="search" placeholder="搜索精灵名称或 ID" autocomplete="off" enterkeyhint="search"><i></i></div>
   <div class="filt"><select id="ftype" title="按属性筛选（双属性的精灵含其中之一即可）"><option value="">全部属性</option></select><label class="chip" title="只显示已经导入的动画"><input type="checkbox" id="fmine">只看已导入</label></div>
   <div id="list"></div>
   <div class="tip"><button id="clear" hidden>清空已保存的资源</button><kbd>空格</kbd> 播放 / 暂停 · <kbd>←</kbd> <kbd>→</kbd> 逐帧 · <kbd>↑</kbd> <kbd>↓</kbd> 切换<br>滚轮缩放 · 拖动平移 · 双击还原</div>
@@ -635,7 +639,17 @@ const petName = id => names.pets[id] || petInfo(id)?.name;   // 用户拖入的�
 // 搜索：按名称或 ID 匹配，不区分大小写，忽略空格和间隔号；空格分开的多个关键词要同时命中
 const norm = s => String(s || '').toLowerCase().replace(/[\s·・.]/g, '');
 // 皮肤连同原精灵的名字一起匹配，搜原精灵时它的皮肤也会出来；plain 为真时只按 ID（装扮的编号和精灵重叠，不能套精灵名）
-const matcher = q => { const ks = q.split(/\s+/).map(norm).filter(Boolean); return (id, plain) => { const t = norm(plain ? id : id + (petName(id) || '') + (DATA.pets[DATA.skins[id]?.[1]]?.[0] || '')); return ks.every(k => t.includes(k)); }; };
+// 每只精灵的可搜文本算一次存起来，几千只逐字搜索时才不卡（手机上尤其明显）；名称表变了就清掉重算
+const searchText = new Map();
+const textOf = id => { let t = searchText.get(id); if (t === undefined) searchText.set(id, t = norm(id + (petName(id) || '') + (DATA.pets[DATA.skins[id]?.[1]]?.[0] || ''))); return t; };
+const matcher = q => { const ks = q.split(/\s+/).map(norm).filter(Boolean); return (id, plain) => { const t = plain ? norm(id) : textOf(id); return ks.every(k => t.includes(k)); }; };
+// 可下载精灵的索引：排序和筛选要用的东西都预先算好。清单或名称表变了才重建
+let petIndex = null, petIndexOf = null;
+function downloadIndex() {
+  if (petIndex && petIndexOf === HASH) return petIndex;
+  petIndexOf = HASH;
+  return petIndex = Object.keys(HASH.pets).map(id => { const sk = DATA.skins[id], key = +(sk ? sk[1] : id); return { id, n: +id, key, skin: sk ? 1 : 0, main: key < 5000 && petName(key) ? 1 : 0, types: (DATA.types[petInfo(id)?.type] || []).slice(1) }; });
+}
 const petKey = id => DATA.skins[id]?.[1] ?? id;   // 皮肤归到原精灵名下
 const typeHas = (id, key) => (DATA.types[petInfo(id)?.type] || []).slice(1).includes(key);
 // 列表里的一行：上面名字，下面「#编号 · 大小 · 属性」；皮肤不写编号，写「皮肤」
@@ -862,8 +876,9 @@ function renderList() {
     else for (const id of [...by.keys()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))) { count++; rows.push(() => libRow(by.get(id))); }
   }
   if (HASH && !filt.mine) {   // 还没导入、但清单里有的精灵。不搜索时正式精灵按编号从新到旧排前面，没有名字的和大编号的变体排后面
-    const main = id => id < 5000 && !!petName(id), plain = !q && !filt.type;
-    const found = order(Object.keys(HASH.pets).filter(id => !library.has('pet:' + id) && on(id)), plain ? (a, b) => main(b) - main(a) || b - a : (a, b) => a - b);
+    const plain = !q && !filt.type;
+    const found = downloadIndex().filter(e => !library.has('pet:' + e.id) && hit(e.id) && (!filt.type || e.types.includes(filt.type)))
+      .sort(plain ? (a, b) => b.main - a.main || b.key - a.key || a.skin - b.skin || a.n - b.n : (a, b) => a.key - b.key || a.skin - b.skin || a.n - b.n).map(e => e.id);
     head(`可下载（${found.length}）${plain ? ' · 新的在前' : ''}`);
     if (plain && !library.size) rows.push(() => Object.assign(document.createElement('div'), { className: 'hint', innerHTML: '点 <b>下载</b> 从官方地址取回资源包，再<span class="d">把下载到的文件拖进页面</span><span class="m">点底部弹出的「选择文件」选中它</span>。' }));
     group(found, getRow);
@@ -923,7 +938,7 @@ async function addFiles(files, restored = false, linked = false, pre = [], selec
     }
     catch (e) { errs.push(`${f.name}：${e.message}`); }
   }
-  if (named) { try { localStorage.setItem('seer-names', JSON.stringify(names)); } catch (e) {} if (state.mode === 'battle') battle.ui(); else if (state.cur) { state.title = (state.cur.kind === 'pet' ? '精灵 ' : '装扮 ') + label(state.cur); pickSeq(state.seq); } }
+  if (named) { searchText.clear(); petIndex = null; try { localStorage.setItem('seer-names', JSON.stringify(names)); } catch (e) {} if (state.mode === 'battle') battle.ui(); else if (state.cur) { state.title = (state.cur.kind === 'pet' ? '精灵 ' : '装扮 ') + label(state.cur); pickSeq(state.seq); } }
   // 存进浏览器以便下次自动恢复；一次导入超过 200 MB 就不存了（写入很慢，还会占满浏览器存储）
   const size = keep.reduce((a, f) => a + f.size, 0), saved = !restored && !linked && keep.length && size <= 200 * 1048576;
   if (saved) { store('readwrite', s => { keep.forEach(f => s.put(f, f.name)); }).catch(() => {}); navigator.storage?.persist?.().catch(() => {}); }   // 申请持久存储，免得浏览器（尤其手机）过几天把存下的精灵清掉
@@ -1024,6 +1039,30 @@ async function followLink(t = readLink()) {
   if (state.cur === item && k > 0 && k !== state.seq) pickSeq(k);
 }
 addEventListener('hashchange', () => followLink());
+// 拖放：支持文件和文件夹（递归）
+const walk = entry => new Promise(ok => {
+  if (entry.isFile) return entry.file(f => ok([f]), () => ok([]));
+  const rd = entry.createReader(), all = [];
+  const next = () => rd.readEntries(async es => { if (!es.length) return ok((await Promise.all(all.map(walk))).flat()); all.push(...es); next(); });
+  next();
+});
+addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drag'); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drag'); });
+addEventListener('drop', async e => {
+  e.preventDefault(); document.body.classList.remove('drag');
+  const entries = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry()).filter(Boolean);
+  addFiles((await Promise.all(entries.map(walk))).flat());
+});
+{ // 搜索：防抖 + 转圈。输入法组字期间不搜（拼音字母搜不到东西，还会让列表闪），组完字再搜；
+  // 手机键盘有的不发 input 事件，所以组字结束、按键盘上的「搜索」、点清除、失焦都兜底触发一次
+  const q = $('q'), box = q.parentNode; let t, last = q.value, composing = false;
+  const run = () => { clearTimeout(t); if (composing || q.value === last) return box.classList.remove('busy'), $('list').classList.remove('busy'); box.classList.add('busy'); $('list').classList.add('busy');
+    t = setTimeout(() => requestAnimationFrame(() => setTimeout(() => { last = q.value; $('list').scrollTop = 0; renderList(); box.classList.remove('busy'); $('list').classList.remove('busy'); })), 180); };
+  q.addEventListener('compositionstart', () => composing = true);
+  q.addEventListener('compositionend', () => { composing = false; run(); });
+  for (const ev of ['input', 'search', 'change', 'keyup', 'blur']) q.addEventListener(ev, run);
+  q.addEventListener('keydown', e => { if (e.key === 'Enter') q.blur(); });   // 手机上按「搜索」收起键盘，把结果让出来
+}
 $('clear').onclick = async () => { await store('readwrite', s => s.clear()).catch(() => {}); await store('readwrite', s => s.clear(), 'kv').catch(() => {}); localStorage.removeItem('seer-names'); location.reload(); };
 store('readonly', s => s.getAll()).then(fs => fs?.length && addFiles(fs, true)).catch(() => {});
 $('files').onchange = e => addFiles([...e.target.files]);
