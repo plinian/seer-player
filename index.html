@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>赛尔号动画播放器</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#0c0f17">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
   :root { --bg:#f3f5f9; --panel:#fff; --line:#e3e7ee; --text:#1a2233; --sub:#7a8499; --acc:#2f6bff; --acc-soft:rgba(47,107,255,.12); --hover:rgba(26,34,51,.06); --r:10px; }
   @media (prefers-color-scheme: dark) { :root { --bg:#0c0f17; --panel:#131824; --line:#232a3a; --text:#e6eaf2; --sub:#8490a8; --acc:#5b8cff; --acc-soft:rgba(91,140,255,.18); --hover:rgba(255,255,255,.06); } }
@@ -59,7 +65,14 @@
   .item:hover .dl, .item .dl:focus-visible { opacity:1; } .item .dl:hover { background:var(--acc-soft); color:var(--acc); }
   .item .dl svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
   @media (hover:none) { .item .dl { opacity:.7; } }
-  .item .rm { margin-left:-6px; } .item .rm:hover { background:rgba(239,90,82,.14); color:#e0483f; }   /* 移除导入 */
+  .item .save, .item .rm { margin-left:-6px; }
+  .item .fav.on { opacity:1; color:#f5b301; } .item .fav.on svg, .gfav.on svg { fill:#f5b301; }
+  /* 最近查看：列表顶上一排小图 */
+  .recents { display:flex; gap:4px; padding:0 4px 6px; overflow-x:auto; scrollbar-width:none; } .recents::-webkit-scrollbar { display:none; }
+  .recents button { flex-shrink:0; padding:2px; border:2px solid transparent; border-radius:11px; background:none; cursor:pointer; line-height:0; }
+  .recents button:hover { border-color:var(--line); } .recents button.on { border-color:var(--acc); }
+  .recents .th { width:40px; height:40px; }
+  .item .rm { } .item .rm:hover { background:rgba(239,90,82,.14); color:#e0483f; }   /* 移除导入 */
   /* 对战时：我方蓝、对方红，行尾带阵营标签 */
   .item em { flex-shrink:0; padding:1px 8px; border-radius:99px; font-style:normal; font-size:11px; font-weight:600; color:#fff; background:var(--acc); }
   .item.foe { background:rgba(239,90,82,.14); color:#d9453c; } .item.foe em { background:#ef5a52; }
@@ -81,7 +94,27 @@
   kbd { font:11px ui-monospace,Menlo,monospace; padding:1px 5px; border:1px solid var(--line); border-radius:4px; background:var(--bg); }
 
   /* 主区 */
-  main { display:flex; flex-direction:column; min-width:0; min-height:0; }
+  main { position:relative; display:flex; flex-direction:column; min-width:0; min-height:0; }
+  /* 图鉴：盖在舞台和操作栏上面的大图网格（top 由脚本按顶栏高度设置） */
+  #gallery { position:absolute; left:0; right:0; bottom:0; z-index:8; overflow:auto; padding:0 16px 24px; background:var(--bg); }
+  #gallery[hidden] { display:none; }
+  #gallery header { position:sticky; top:0; z-index:2; display:flex; align-items:center; gap:10px; padding:12px 0 10px; background:var(--bg); }
+  #gallery header b { font-size:15px; } #gcount { margin-right:auto; color:var(--sub); font-size:12.5px; }
+  #gsort { padding:5px 8px; border:1px solid var(--line); border-radius:8px; background:var(--panel); font-size:13px; cursor:pointer; }
+  #ggrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(136px, 1fr)); gap:10px; }
+  .gcard { position:relative; display:flex; flex-direction:column; padding:0 0 9px; border:1px solid var(--line); border-radius:12px; background:var(--panel); overflow:hidden; text-align:left; cursor:pointer; transition:transform .12s,box-shadow .12s,border-color .12s; }
+  .gcard:hover, .gcard:focus-visible { transform:translateY(-2px); border-color:var(--acc); box-shadow:0 6px 18px rgba(0,0,0,.16); outline:none; }
+  .gcard::before { content:""; position:absolute; left:0; top:0; bottom:0; width:4px; z-index:1; background:var(--tc, var(--line)); }
+  .gcard img { width:100%; aspect-ratio:1; object-fit:contain; background:radial-gradient(circle at 50% 42%, #2a3558, #0d1222); }
+  .gcard b { margin:8px 10px 0 13px; font-size:13px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .gcard small { margin:1px 10px 0 13px; color:var(--sub); font-size:11.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .gcard i { position:absolute; right:7px; top:7px; padding:1px 8px; border-radius:99px; font-style:normal; font-size:11.5px; font-weight:600; color:#fff; background:rgba(0,0,0,.55); }
+  .gfav { position:absolute; left:10px; top:7px; z-index:2; display:grid; place-items:center; width:26px; height:26px; border-radius:50%; color:#fff; background:rgba(0,0,0,.5); opacity:0; transition:opacity .15s; }
+  .gcard:hover .gfav, .gfav.on { opacity:1; } .gfav.on { color:#f5b301; }
+  .gfav svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; }
+  @media (hover:none) { .gfav { opacity:.8; } }
+  .gcard.on { border-color:var(--acc); box-shadow:0 0 0 2px var(--acc-soft); }
+  #gempty { padding:70px 20px; text-align:center; color:var(--sub); line-height:1.8; }
   .top { display:flex; align-items:center; gap:14px; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); min-height:54px; }
   #title { font-weight:600; font-size:15px; white-space:nowrap; }
   #seqs { display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; flex:1; }
@@ -138,6 +171,8 @@
   .hp.r u { right:auto; left:10px; } .hp u::after { content:"更换"; }
   .hp:hover u { color:#fff; } .hp.sel u { color:#fff; background:#3d6fe0; border-color:transparent; } .hp.sel u::after { content:"从左侧选一只来替换"; }
   .hp.r s { background:linear-gradient(270deg,#2fcf7f,#9af5c0); }
+  .stg { display:flex; flex-wrap:wrap; gap:4px; margin:5px 0 0; } .stg:empty { display:none; } .hp.r .stg { justify-content:flex-end; }
+  .stg span { padding:0 7px; border-radius:99px; font-size:10.5px; line-height:17px; color:#9af5c0; background:rgba(47,207,127,.24); } .stg span.down { color:#ffb3ad; background:rgba(239,90,82,.26); }
   .hp { border-left:3px solid #5b8cff; } .hp.r { border-left:1.5px solid rgba(255,255,255,.14); border-right:3px solid #ef5a52; }
   .hp.r.sel { border-color:#ff8a82; border-right-color:#ef5a52; box-shadow:0 0 0 3px rgba(239,90,82,.28); } .hp.r.sel u { background:#d9453c; }
   .hp.sel { border-left-color:#5b8cff; }
@@ -224,6 +259,7 @@
   #views button { border:0; background:none; padding:4px 12px; border-radius:7px; font-size:12.5px; color:#aab4cc; cursor:pointer; white-space:nowrap; }
   #views button.on { background:rgba(255,255,255,.18); color:#fff; font-weight:600; }
   body.battle #views, body.noanim #views { display:none; }
+  body.gallery #seqs { visibility:hidden; }
   #moves { top:54px; }
   #poster { position:absolute; inset:0; z-index:4; width:100%; height:100%; padding:14px; object-fit:contain; background:#070910; }
   body:not(.v-alt) #poster, body:not(.v-alt) .pbar, body.v-alt .transport { display:none; }
@@ -232,6 +268,7 @@
   .pbar span { color:var(--sub); margin-right:auto; }
   .pbar button { display:flex; align-items:center; gap:6px; height:34px; padding:0 16px 0 12px; border:0; border-radius:9px; background:var(--acc); color:#fff; font-size:13px; font-weight:600; cursor:pointer; transition:filter .15s; }
   .pbar button:hover { filter:brightness(1.12); }
+  .pbar .ghost { padding:0 14px; border:1px solid var(--line); background:none; color:var(--text); font-weight:500; } .pbar .ghost[hidden] { display:none; }
   .pbar svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 
   /* 预览缩放 */
@@ -281,7 +318,10 @@
   #toast { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); z-index:30; display:flex; align-items:center; gap:8px; width:max-content; max-width:calc(100vw - 24px); padding:9px 9px 9px 16px; border-radius:14px; background:#1a2238; color:#e6eaf2; font-size:13px; line-height:1.45; box-shadow:0 10px 30px rgba(0,0,0,.4); }
   #toast[hidden] { display:none; }
   #toast span { min-width:0; }
-  #tpick { flex-shrink:0; padding:7px 14px; border:0; border-radius:9px; background:#5b8cff; color:#fff; font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap; }
+  #toast .ghost { flex-shrink:0; padding:6px 12px; border:1px solid rgba(255,255,255,.25); border-radius:9px; background:none; color:#e6eaf2; font-size:13px; cursor:pointer; white-space:nowrap; }
+  #toast .danger { background:#e0483f; }
+  #toast span { word-break:break-all; }
+  #toast .act { flex-shrink:0; padding:7px 14px; border:0; border-radius:9px; background:#5b8cff; color:#fff; font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap; }
   #tclose { flex-shrink:0; width:28px; height:28px; border:0; border-radius:8px; background:none; color:#8b96ad; font-size:18px; line-height:1; cursor:pointer; }
   #tabs, .m { display:none; }   /* 只在手机上出现的东西 */
 
@@ -325,6 +365,7 @@
     #turn { position:absolute; left:50%; top:calc(100% + 8px); transform:translateX(-50%); margin:0; }
     .hp.sel u::after { content:"去精灵库选一只"; }
     #toast { bottom:calc(66px + env(safe-area-inset-bottom)); }
+    #gallery { padding:0 10px 16px; } #ggrid { grid-template-columns:repeat(auto-fill, minmax(100px, 1fr)); gap:8px; }
   }
 </style>
 </head>
@@ -337,22 +378,23 @@
       <label><b>选择文件</b><small>一个或多个资源包</small><input type="file" id="files" multiple></label>
       <label><b>选择文件夹</b><small>导入里面所有的资源包</small><input type="file" id="dir" webkitdirectory></label>
       <button id="watch"></button>
+      <button id="install" hidden><b>安装为应用</b><small>放到桌面或主屏幕，全屏打开，断网也能看已导入的精灵</small></button>
       <hr><p>也可以直接把文件或文件夹拖进页面</p>
     </div></div>
   </div>
   <div class="qbox"><input id="q" type="search" placeholder="搜索精灵名称或 ID" autocomplete="off" enterkeyhint="search"><i></i></div>
-  <div class="filt"><select id="ftype" title="按属性筛选（双属性的精灵含其中之一即可）"><option value="">全部属性</option></select><label class="chip" title="只显示已经导入的动画"><input type="checkbox" id="fmine">只看已导入</label></div>
+  <div class="filt"><select id="ftype" title="按属性筛选（双属性的精灵含其中之一即可）"><option value="">全部属性</option></select><label class="chip" title="只显示已经导入的动画"><input type="checkbox" id="fmine">已导入</label><label class="chip" title="只显示收藏的精灵"><input type="checkbox" id="ffav">★ 收藏</label></div>
   <div id="list"></div>
   <div class="tip"><button id="clear" hidden>清空已保存的资源</button><kbd>空格</kbd> 播放 / 暂停 · <kbd>←</kbd> <kbd>→</kbd> 逐帧 · <kbd>↑</kbd> <kbd>↓</kbd> 切换<br>滚轮缩放 · 拖动平移 · 双击还原</div>
 </aside>
 <main>
-  <div class="top"><div id="title">未选择动画</div><div id="seqs"></div><div class="mode"><button data-m="view" class="on">预览</button><button data-m="battle">对战</button></div><button id="bgm" title="背景音乐（也可以拖入 mp3 等音频文件替换）"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5V5.5L7.5 9.5H4z"/><path class="wave" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>音乐</button></div>
+  <div class="top"><div id="title">未选择动画</div><div id="seqs"></div><div class="mode"><button data-m="view" class="on">预览</button><button data-m="battle">对战</button><button data-m="gallery">图鉴</button></div><button id="bgm" title="背景音乐（也可以拖入 mp3 等音频文件替换）"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5V5.5L7.5 9.5H4z"/><path class="wave" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>音乐</button></div>
   <div id="stage">
     <canvas id="gl"></canvas><canvas id="c2d"></canvas>
     <div id="info"></div>
     <div id="petinfo"></div>
     <div id="moves" hidden><header>技能<small></small><button title="关闭">×</button></header><div></div></div>
-    <div id="views"><button data-v="anim" class="on">动画</button><button data-v="poster">海报</button><button data-v="card">资料卡</button></div>
+    <div id="views"><button data-v="anim" class="on">动画</button><button data-v="poster">海报</button><button data-v="card">资料卡</button><button data-v="compare">对比</button></div>
     <canvas id="poster"></canvas>
     <div id="zoom"><button id="zout" title="缩小（-）">−</button><span id="zoomv" class="mono" title="还原（0 或双击画面）">100%</span><button id="zin" title="放大（+）">+</button></div>
     <div id="hud">
@@ -382,12 +424,13 @@
     <label class="tog" title="棋盘背景"><input type="checkbox" id="checker"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M12 3.5v17M3.5 12h17"/><path d="M3.5 3.5H12V12H3.5zM12 12h8.5v8.5H12z" fill="currentColor" opacity=".3" stroke="none"/></svg></label>
     <div class="menu"><button id="export" title="导出当前动作"><svg viewBox="0 0 24 24"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg>导出</button><div hidden><button data-k="webm">WebM 视频</button><button data-k="png">PNG 序列（zip）</button><button data-k="data">精灵数据文件</button><hr><button data-k="link">复制这个动画的链接</button></div></div>
   </div>
-  <div class="pbar"><span></span><button id="psave"><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"/></svg>保存图片</button></div>
+  <div class="pbar"><span></span><button id="pswap" class="ghost" hidden title="左右互换">交换左右</button><button id="psave"><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"/></svg>保存图片</button></div>
   <div class="battlebar">
     <div class="bhead">
       <h4><i></i>我方<b></b></h4>
       <div class="ctl">
         <label class="chip" title="双方轮流随机出招"><input type="checkbox" id="auto">自动对战</label>
+        <label class="chip" title="关掉回合制：点哪个技能就放哪个，不分先后手"><input type="checkbox" id="free">自由出招</label>
         <label class="chip"><input type="checkbox" id="sfx" checked>音效</label>
         <button id="rematch" title="双方体力和 PP 回满，从第 1 回合开始">重新开始</button>
       </div>
@@ -396,12 +439,18 @@
     <div class="side"><div class="skills"></div></div>
     <div class="side r"><div class="skills r"></div></div>
   </div>
+  <div id="gallery" hidden>
+    <header><b>图鉴</b><span id="gcount"></span>
+      <select id="gsort" title="排序"><option value="new">编号 · 新的在前</option><option value="id">编号 · 旧的在前</option><option value="total">种族值总和</option><option value="hp">体力</option><option value="atk">攻击</option><option value="def">防御</option><option value="spa">特攻</option><option value="spd">特防</option><option value="spe">速度</option></select>
+    </header>
+    <div id="ggrid"></div><div id="gempty" hidden></div>
+  </div>
 </main>
 <nav id="tabs">
   <button data-t="list"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>精灵库</button>
   <button data-t="play"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M10 8.5v7l6-3.5z"/></svg>播放</button>
 </nav>
-<div id="toast" hidden><span></span><button id="tpick">选择文件</button><button id="tclose" title="关闭">×</button></div>
+<div id="toast" hidden></div>
 <div id="tip" hidden></div>
 <script src="unity.js"></script>
 <script src="data.js"></script>
@@ -416,7 +465,7 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setTab(
 setTab('list');
 
 const state = { mode:'view', view:'anim', player:null, seq:0, frame:0, playing:true, speed:1, acc:0, mirror:false, zoom:1, pan:[0, 0] };
-try { const v = localStorage.getItem('seer-view'); if (['anim', 'poster', 'card'].includes(v)) state.view = v; } catch (e) {}   // 记住上次用的视图
+try { const v = localStorage.getItem('seer-view'); if (['anim', 'poster', 'card', 'compare'].includes(v)) state.view = v; } catch (e) {}   // 记住上次用的视图
 
 /* ---------- 精灵：Unity SWF 烘焙网格，WebGL + stencil 遮罩 ---------- */
 const gl = $('gl').getContext('webgl', { stencil:true, premultipliedAlpha:false, alpha:true, preserveDrawingBuffer:true });
@@ -630,6 +679,7 @@ function showTip(el, m, lines) {
   if (m.hidden) tip.firstChild.appendChild(Object.assign(document.createElement('u'), { textContent: '第五技能' }));
   tip.children[1].textContent = [moveMeta(m), m.acc ? `命中 ${m.acc}` : '', m.pp ? `PP ${m.pp}` : ''].filter(Boolean).join(' · ');
   for (const t of lines) tip.appendChild(Object.assign(document.createElement('p'), { textContent: t }));
+  if (m.fx?.length) tip.appendChild(Object.assign(document.createElement('p'), { className: 'g', textContent: m.fx.every(id => SIM.has(id)) ? '对战里会按这些效果结算' : m.fx.some(id => SIM.has(id)) ? '对战里只结算其中一部分效果' : '对战里只算伤害，附加效果没有模拟' }));
   if (!lines.length) tip.appendChild(Object.assign(document.createElement('p'), { className: 'g', textContent: m.fx?.length ? '有附加效果（本地没有说明文字）' : '没有附加效果' }));
   const all = lines.join(''), terms = Object.keys(TEXT.status).filter(k => k.length > 1 && all.includes(k)).slice(0, 3);   // 说明里提到的异常状态，附上解释
   for (const k of terms) { const p = document.createElement('p'); p.className = 'g'; p.innerHTML = '<b></b>'; p.firstChild.textContent = k + '：'; p.append(TEXT.status[k]); tip.appendChild(p); }
@@ -775,8 +825,8 @@ async function open(item, el) {
     try { await prepare(item); } catch (e) { return void ($('info').textContent = `${item.id} 解析失败：${e.message}`); }
     return battle.assign(item);
   }
-  state.cur = item;
-  document.querySelectorAll('.item').forEach(e => e.classList.toggle('on', e._item === item));
+  state.cur = item; markViewed(item);
+  document.querySelectorAll('.item, .recents button').forEach(e => e.classList.toggle('on', e._item === item));
   $('info').textContent = '解析中…';
   await new Promise(r => setTimeout(r, 20));
   if (state.mode !== 'view') return;   // 等待期间切到了对战
@@ -799,7 +849,7 @@ async function open(item, el) {
   } catch (e) { $('info').textContent = `${item.id} 解析失败：${e.message}`; }
 }
 // 缩略图：滚动到可见才生成，排队逐个处理。精灵用待机第一帧，画完立刻释放贴图，避免十几张大图同时占显存
-const THUMB = 96;
+const THUMB = 160;   // 列表里显示得小，图鉴里显示得大，按大的生成
 // 一张图里不透明部分的外框
 function alphaBox(c) {
   const W = c.width, H = c.height, d = c.getContext('2d').getImageData(0, 0, W, H).data; let x0 = W, y0 = H, x1 = -1, y1 = -1;
@@ -829,14 +879,17 @@ function snap(x, data = x.data, S = THUMB, tight = false) {
   if (state.mode === 'view') state.player ? render() : glBegin();   // 借用了舞台画布的一角，画完还原
   return c;
 }
-const makeThumb = (x, data) => snap(x, data).toDataURL();
+const makeThumb = (x, data) => snap(x, data).toDataURL('image/webp', .85);   // WebP 带透明又小；不支持的浏览器会自动退回 PNG
+// 缩略图存一份在浏览器里：生成一张要把整个资源包读进来解析，几千只精灵每次打开都重来太慢
+const thumbCache = new Map(), thumbKey = x => `t:${x.kind}:${x.id}:${x.file.size}`, useThumb = x => x.thumb ||= thumbCache.get(thumbKey(x));
 
 /* ---------- 预览的其他视图：海报（名称 + 外观）和资料卡（外观 + 种族值 + 技能）。
    都画在一张 1080×1440 的画布上，所以能原样保存成图片 ---------- */
 const PW = 1600, PH = 900, FONT = '-apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
 // 横版构图：精灵放大压在右侧并出血，左侧是斜切的名称色带；背景是按属性取色的星云、星点和光带。
 // 海报只放名称，资料卡在左侧再排上种族值和技能
-function drawPoster(view, x, art) {
+const TID = Object.fromEntries(Object.entries(DATA.types).filter(([, v]) => v.length === 2).map(([id, v]) => [v[1], id]));   // 单属性的名字 → 属性编号
+function drawPoster(view, x, art, other) {
   const c = $('poster'), g = c.getContext('2d'); c.width = PW; c.height = PH;
   const pet = x.kind === 'pet', info = pet && petInfo(x.id), sk = pet && DATA.skins[x.id], name = pet && petName(x.id) || String(x.id), card = view === 'card';
   const tkeys = (DATA.types[info?.type] || []).slice(1), tnames = (typeName(info?.type) || '').split(' ').filter(Boolean), cols = tkeys.map(k => TYPE_COLOR[k]).filter(Boolean);
@@ -849,6 +902,41 @@ function drawPoster(view, x, art) {
   const pill = (t, px, y, color, h = 44, size = 24, stroke = '') => { g.font = `600 ${size}px ${FONT}`; const w = g.measureText(t).width + h * .9; g.beginPath(); g.roundRect(px, y, w, h, h / 2); if (stroke) { g.strokeStyle = stroke; g.lineWidth = 2; g.stroke(); } else { g.fillStyle = color; g.fill(); } g.fillStyle = '#fff'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(t, px + h * .45, y + h / 2 + 1); g.textBaseline = 'alphabetic'; return w; };
   const types = (px, y, h, size) => { tnames.forEach((t, i) => px += pill(t, px, y, TYPE_COLOR[tkeys[i]] || '#5b6a8a', h, size) + 10); return px; };
   const blob = (bx, by, r, col, a) => { const rg = g.createRadialGradient(bx, by, 0, bx, by, r); rg.addColorStop(0, col + a); rg.addColorStop(1, col + '00'); g.fillStyle = rg; g.fillRect(0, 0, PW, PH); };
+  if (view === 'compare') {   // 对比：左右各一只，中间逐项比种族值，下面是属性互相克制的倍率
+    const b = other?.x, bi = b && petInfo(b.id), bkeys = (DATA.types[bi?.type] || []).slice(1), bnames = (typeName(bi?.type) || '').split(' ').filter(Boolean), d1 = TYPE_COLOR[bkeys[0]] || '#ef5a52', bname = b ? petName(b.id) || String(b.id) : '';
+    g.fillStyle = '#070a17'; g.fillRect(0, 0, PW, PH); blob(330, 440, 640, c1, '5c'); if (b) blob(1270, 440, 640, d1, '5c');
+    g.save(); g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 150; i++) { const sx = rnd() * PW, sy = rnd() * PH, r = .5 + rnd() * rnd() * 2.4; g.globalAlpha = .15 + rnd() * .6; g.fillStyle = '#fff'; g.beginPath(); g.arc(sx, sy, r, 0, 7); g.fill(); } g.restore(); g.globalAlpha = 1;
+    g.drawImage(art, 20, 170, 620, 620);
+    if (b) { g.save(); g.translate(1580, 170); g.scale(-1, 1); g.drawImage(other.art, 0, 0, 620, 620); g.restore(); }   // 右边那只翻过来，面对面
+    const top = g.createLinearGradient(0, 0, 0, 190); top.addColorStop(0, '#070a17e6'); top.addColorStop(1, '#070a1700'); g.fillStyle = top; g.fillRect(0, 0, PW, 190);
+    g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 14;
+    text(name, 64, 100, { size: 54, weight: 800, max: 600 }); if (b) text(bname, PW - 64, 100, { size: 54, weight: 800, max: 600, align: 'right' });
+    g.shadowBlur = 0; g.shadowColor = 'transparent';
+    types(64, 122, 40, 22);
+    if (b) { let px = PW - 64; g.font = `600 22px ${FONT}`; for (let i = bnames.length - 1; i >= 0; i--) { const w = g.measureText(bnames[i]).width + 36; pill(bnames[i], px - w, 122, TYPE_COLOR[bkeys[i]] || '#5b6a8a', 40, 22); px -= w + 10; } }
+    text('VS', PW / 2, 112, { size: 60, weight: 900, italic: true, align: 'center', color: 'rgba(255,255,255,.9)' });
+    g.fillStyle = 'rgba(6,9,22,.74)'; g.beginPath(); g.roundRect(540, 176, 520, 640, 26); g.fill(); g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 2; g.stroke();
+    if (!b) { text('再导入一只精灵，', PW / 2, 470, { size: 26, align: 'center', color: 'rgba(255,255,255,.65)' }); text('或在左侧列表点一只作为对比对象', PW / 2, 510, { size: 26, align: 'center', color: 'rgba(255,255,255,.65)' }); return; }
+    [['体力', 'hp'], ['攻击', 'atk'], ['防御', 'def'], ['特攻', 'spa'], ['特防', 'spd'], ['速度', 'spe'], ['总和', 'total']].forEach(([k, key], i) => {
+      const va = statOf(x.id, key), vb = statOf(b.id, key), y = 250 + i * 62 + (key === 'total' ? 12 : 0), ref = key === 'total' ? 800 : 180, hi = 'rgba(255,255,255,1)', lo = 'rgba(255,255,255,.5)';
+      if (key === 'total') { g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(580, y - 42, 440, 2); }
+      text(k, PW / 2, y, { size: 24, align: 'center', color: 'rgba(255,255,255,.62)' });
+      text(va < 0 ? '—' : String(va), 748, y + 2, { size: 30, weight: va >= vb ? 800 : 500, align: 'right', color: va >= vb ? hi : lo });
+      text(vb < 0 ? '—' : String(vb), 852, y + 2, { size: 30, weight: vb >= va ? 800 : 500, color: vb >= va ? hi : lo });
+      const wa = Math.max(0, Math.min(1, va / ref)) * 92, wb = Math.max(0, Math.min(1, vb / ref)) * 92;
+      g.fillStyle = 'rgba(255,255,255,.1)'; g.beginPath(); g.roundRect(580, y - 18, 92, 12, 6); g.roundRect(928, y - 18, 92, 12, 6); g.fill();
+      g.globalAlpha = va >= vb ? 1 : .55; g.fillStyle = c1; g.beginPath(); g.roundRect(672 - wa, y - 18, wa, 12, 6); g.fill();
+      g.globalAlpha = vb >= va ? 1 : .55; g.fillStyle = d1; g.beginPath(); g.roundRect(928, y - 18, wb, 12, 6); g.fill(); g.globalAlpha = 1;
+    });
+    // 属性克制：各自的属性打对方是几倍
+    const mul = (keys, names, target) => keys.length && target ? names.map((n, i) => `${n} ×${effect(TID[keys[i]], target)}`).join('　') : '没有属性数据';
+    g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(580, 706, 440, 2);
+    text('属性克制', PW / 2, 742, { size: 22, align: 'center', color: 'rgba(255,255,255,.62)' });
+    text('左打右　' + mul(tkeys, tnames, bi?.type), PW / 2, 774, { size: 22, align: 'center', max: 460 });
+    text('右打左　' + mul(bkeys, bnames, info?.type), PW / 2, 804, { size: 22, align: 'center', max: 460 });
+    text('seer-player · 非官方同人工具', PW - 64, PH - 40, { size: 20, color: 'rgba(255,255,255,.4)', align: 'right', space: 1 });
+    return;
+  }
   const ax = card ? 1140 : 1070, ay = 455, as = card ? 900 : 1000;   // 精灵的中心和边长
 
   // 背景：深色底 + 属性色星云 + 星点 + 斜向光带 + 精灵身后的光环
@@ -910,11 +998,10 @@ function drawPoster(view, x, art) {
     }
     if (!ms.length) text('没有技能数据', L + 306, 740, { size: 26, color: 'rgba(255,255,255,.5)', align: 'center' });
   }
-  // 角标和边线
-  g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 3; [[40, 40, 1, 1], [PW - 40, 40, -1, 1], [40, PH - 40, 1, -1], [PW - 40, PH - 40, -1, -1]].forEach(([px, py, dx, dy]) => { g.beginPath(); g.moveTo(px + 34 * dx, py); g.lineTo(px, py); g.lineTo(px, py + 34 * dy); g.stroke(); });
   text('seer-player · 非官方同人工具', PW - 64, PH - 54, { size: 20, color: 'rgba(255,255,255,.4)', align: 'right', space: 1 });
 }
 // 按当前视图刷新舞台：动画视图什么都不用画；海报和资料卡要先取一张大图
+const VIEW_NAME = { poster: '海报', card: '资料卡', compare: '对比' };
 async function syncView() {
   const x = state.cur, alt = state.mode === 'view' && state.view !== 'anim' && !!state.player && !!x;
   document.body.classList.toggle('v-alt', alt);
@@ -923,13 +1010,21 @@ async function syncView() {
   try {
     await prepare(x);
     if (state.art?.item !== x) state.art = { item: x, img: snap(x, x.data, 1280, true) };   // 大图只留当前这一只的
+    let other = null;
+    if (state.view === 'compare') {   // 对比对象：用户点过的那只，没有就取最近看过的另一只
+      let b = state.cmp; if (!b || b === x || library.get(keyOf(b)) !== b) b = viewed.map(k => library.get(k)).find(y => y && y !== x && y.kind === 'pet') || [...library.values()].find(y => y !== x && y.kind === 'pet');
+      state.cmp = b || null;
+      if (b) { await prepare(b); if (state.art2?.item !== b) state.art2 = { item: b, img: snap(b, b.data, 1024, true) }; other = { x: b, art: state.art2.img }; }
+    }
     if (state.cur !== x || state.view === 'anim') return;
-    drawPoster(state.view, x, state.art.img);
-    document.querySelector('.pbar span').textContent = `${state.view === 'poster' ? '海报' : '资料卡'} · ${PW} × ${PH}`;
+    drawPoster(state.view, x, state.art.img, other);
+    $('pswap').hidden = !(state.view === 'compare' && state.cmp);
+    document.querySelector('.pbar span').textContent = state.view === 'compare' ? '对比 · 在左侧列表点一只精灵，换右边的对比对象' : `${VIEW_NAME[state.view]} · ${PW} × ${PH}`;
   } catch (e) { $('info').textContent = `生成失败：${e.message}`; }
 }
 document.querySelectorAll('#views button').forEach(b => b.onclick = () => { state.view = b.dataset.v; try { localStorage.setItem('seer-view', state.view); } catch (e) {} syncView(); });
-$('psave').onclick = () => { const x = state.cur; if (x) $('poster').toBlob(b => save(b, `${(x.kind === 'pet' && petName(x.id) || x.kind).replace(/[\\/:*?"<>|]/g, '')}_${x.id}_${state.view === 'poster' ? '海报' : '资料卡'}.png`)); };
+$('psave').onclick = () => { const x = state.cur; if (x) $('poster').toBlob(b => save(b, `${(x.kind === 'pet' && petName(x.id) || x.kind).replace(/[\\/:*?"<>|]/g, '')}_${x.id}_${VIEW_NAME[state.view]}.png`)); };
+$('pswap').onclick = () => { const a = state.cur, b = state.cmp; if (a && b) { state.cmp = a; open(b); } };
 const thumbQ = []; let thumbBusy = false;
 function thumbPump() {
   if (thumbBusy) return;
@@ -938,15 +1033,23 @@ function thumbPump() {
   if (x.thumb || !el.isConnected) { if (x.thumb) el.firstChild.src = x.thumb; return thumbPump(); }
   thumbBusy = true;
   setTimeout(async () => {   // 缩略图用的数据画完就丢，不占内存
-    try { x.thumb = makeThumb(x, x.data || await loadData(x)); if (el.isConnected) el.firstChild.src = x.thumb; } catch (e) { x.thumb = 'data:,'; }
+    try { x.thumb = makeThumb(x, x.data || await loadData(x)); if (el.isConnected) el.firstChild.src = x.thumb; store('readwrite', st => st.put(x.thumb, thumbKey(x)), 'kv').catch(() => {}); } catch (e) { x.thumb = 'data:,'; }
     thumbBusy = false; thumbPump();
   }, 30);
 }
+store('readonly', st => { const r = st.openCursor(IDBKeyRange.bound('t:', 't:\uffff')); r.onsuccess = () => { const c = r.result; if (c) { thumbCache.set(c.key, c.value); c.continue(); } }; }, 'kv').catch(() => {});
 const thumbIO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { thumbIO.unobserve(e.target); thumbQ.push(e.target); thumbPump(); } }), { root: $('list'), rootMargin: '120px' });
 let listMore = null;   // 列表还有没画出来的行时，调用它再追加一批
 $('list').onscroll = e => { const L = e.currentTarget; if (listMore && L.scrollTop + L.clientHeight > L.scrollHeight - 300) listMore(); };
 // 筛选：属性（双属性的精灵含其中之一即可）和「只看已导入」
-const filt = { type: '', mine: false };
+const filt = { type: '', mine: false, fav: false };
+// 收藏和最近查看：只记编号，存在 localStorage
+const keyOf = x => x.kind + ':' + x.id, loadKeys = k => { try { const v = JSON.parse(localStorage.getItem(k)); return Array.isArray(v) ? v.filter(t => typeof t === 'string') : []; } catch (e) { return []; } }, saveKeys = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const favs = new Set(loadKeys('seer-fav')); let viewed = loadKeys('seer-viewed');
+const toggleFav = x => { const k = keyOf(x); favs.has(k) ? favs.delete(k) : favs.add(k); saveKeys('seer-fav', [...favs]); renderList(); };
+const markViewed = x => { const k = keyOf(x); viewed = [k, ...viewed.filter(y => y !== k)].slice(0, 12); saveKeys('seer-viewed', viewed); };
+const STAR = '<svg viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.6 9.7l5.8-.8z"/></svg>';
+$('ffav').onchange = e => { filt.fav = e.target.checked; $('list').scrollTop = 0; renderList(); };
 for (const v of Object.values(DATA.types)) if (v.length === 2) $('ftype').add(new Option(v[0], v[1]));
 $('ftype').onchange = e => { filt.type = e.target.value; $('list').scrollTop = 0; renderList(); };
 $('fmine').onchange = e => { filt.mine = e.target.checked; $('list').scrollTop = 0; renderList(); };
@@ -954,10 +1057,15 @@ const DL = '<svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"
 function libRow(x) {   // 已导入的一行
   const vs = state.mode === 'battle', me = vs && battle.sides[0].item === x, foe = vs && battle.sides[1].item === x;
   const e = document.createElement('div'); e.className = 'item' + (vs ? (me ? ' on me' : '') + (foe ? ' on foe' : '') : x === state.cur ? ' on' : '');
-  e.innerHTML = `<img class="th" alt=""><span></span>${me || foe ? `<em>${me && foe ? '双方' : me ? '我方' : '对方'}</em>` : ''}<button class="dl" title="下载到本地（之后可以重新导入）">${DL}</button><button class="dl rm" title="从列表里移除（不会删除你电脑上的文件）"><svg viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>`;
-  rowText(e.children[1], x.id, '', x.kind === 'cloth'); e.title = label(x);
-  e.querySelector('.dl').onclick = ev => { ev.stopPropagation(); downloadItem(x); }; e.lastChild.onclick = ev => { ev.stopPropagation(); removeItem(x); };
-  e._item = x; if (x.thumb) e.firstChild.src = x.thumb; else thumbIO.observe(e); e.onclick = () => { link = null; open(x); };   // 用户自己选了别的，就不再等地址里那只
+  e.innerHTML = `<img class="th" alt=""><span></span>${me || foe ? `<em>${me && foe ? '双方' : me ? '我方' : '对方'}</em>` : ''}<button class="dl fav${favs.has(keyOf(x)) ? ' on' : ''}" title="收藏 / 取消收藏">${STAR}</button><button class="dl save" title="下载到本地（之后可以重新导入）">${DL}</button><button class="dl rm" title="从列表里移除（不会删除你电脑上的文件）"><svg viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>`;
+  rowText(e.children[1], x.id, '', x.kind === 'cloth'); e.title = `${label(x)}\n本地文件：${fileLabel(x)}`;
+  e.querySelector('.fav').onclick = ev => { ev.stopPropagation(); toggleFav(x); };
+  e.querySelector('.save').onclick = ev => { ev.stopPropagation(); downloadItem(x); }; e.lastChild.onclick = ev => { ev.stopPropagation(); removeItem(x); };
+  e._item = x; if (useThumb(x)) e.firstChild.src = x.thumb; else thumbIO.observe(e); e.onclick = () => {   // 用户自己选了别的，就不再等地址里那只
+    link = null;
+    if (state.mode === 'view' && state.view === 'compare' && state.player && x.kind === 'pet' && state.cur && x !== state.cur) { state.cmp = x; setTab('play'); return syncView(); }   // 对比视图里点列表是换对比对象
+    open(x);
+  };
   return e;
 }
 // 移除一个已导入的动画：从列表和浏览器存储里去掉，正在看或正在对战的也一并撤下。不动用户磁盘上的文件
@@ -980,7 +1088,15 @@ function removeItem(x) {
   }
   syncEmpty(); syncView(); if (state.mode === 'battle') { battle.ui(); writeLink(); }
   renderList(); $('clear').hidden = !library.size && !watch.dir; $('hint').style.display = library.size ? 'none' : '';
-  $('info').textContent = `已移除 ${label(x)}` + (watch.dir ? '（如果它在绑定的文件夹里，刷新页面后会重新出现）' : '');
+  // 告诉用户它对应哪个本地文件，方便去删；绑定文件夹里的可以直接替他删（要再点一次确认，删了找不回来）
+  const fname = x.file.name, shared = [...library.values()].some(y => y.file === x.file), acts = [{ label: '复制文件名', ghost: true, fn: b => navigator.clipboard?.writeText(fname).then(() => b.textContent = '已复制', () => b.textContent = '复制失败') }];
+  const dir = watch.dir;
+  if (inWatch(x) && !shared) acts.push({ label: '删除本地文件', danger: true, fn: async b => {
+    if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = '确认删除？删了找不回'; return; }
+    try { if (await dir.requestPermission({ mode: 'readwrite' }) !== 'granted') throw new Error('没有拿到写入这个文件夹的权限'); await dir.removeEntry(fname); toast(`已删除本地文件 ${dir.name}/${fname}`); }
+    catch (e) { toast(`删除失败：${e.message}`); }
+  } });
+  toast(`已从列表移除「${x.kind !== 'cloth' && petName(x.id) || x.id}」。本地文件：${fileLabel(x)}` + (inWatch(x) ? shared ? '（这个文件里还有别的动画，没有一起删）' : '，不删的话刷新后会重新出现' : '。浏览器不知道它在哪个文件夹，可以按文件名在访达 / 资源管理器里搜'), acts);
 }
 function getRow(id) {   // 还没导入的一行：官方地址的下载链接
   const mb = (HASH.pets[id][1] / 1048576).toFixed(1) + ' MB', a = document.createElement('a'); a.className = 'item get'; a.href = petUrl(id); a.target = '_blank'; a.rel = 'noopener noreferrer'; a.download = '';
@@ -1002,14 +1118,18 @@ function renderList() {
     const foe = battle.active === 1;
     rows.push(() => Object.assign(document.createElement('div'), { className: foe ? 'hint foe' : 'hint', innerHTML: `点一只精灵，换上 <b>${foe ? '对方' : '我方'}</b>。要换另一方，先点舞台上它的血条。` }));
   }
+  if (!q && !filt.type && !filt.fav && state.mode === 'view') {   // 最近查看的几只，方便来回切
+    const xs = viewed.map(k => library.get(k)).filter(Boolean).slice(0, 6);
+    if (xs.length > 1) { head('最近查看'); rows.push(() => { const box = Object.assign(document.createElement('div'), { className: 'recents' }); for (const x of xs) { const b = document.createElement('button'); b.className = x === state.cur ? 'on' : ''; b.innerHTML = '<img class="th" alt="">'; b.title = label(x); b._item = x; if (useThumb(x)) b.firstChild.src = x.thumb; else thumbIO.observe(b); b.onclick = () => { link = null; open(x); }; box.appendChild(b); } return box; }); }
+  }
   for (const [kind, title] of [['pet', '已导入 · 精灵'], ['cloth', '已导入 · 装扮']]) {
-    const pet = kind === 'pet', by = new Map([...library.values()].filter(x => x.kind === kind && (pet ? on(x.id) : hit(x.id, true) && !filt.type)).map(x => [x.id, x]));
+    const pet = kind === 'pet', by = new Map([...library.values()].filter(x => x.kind === kind && (!filt.fav || favs.has(keyOf(x))) && (pet ? on(x.id) : hit(x.id, true) && !filt.type)).map(x => [x.id, x]));
     if (!by.size) continue;
     head(`${title}（${by.size}）`);
     if (pet) group(order([...by.keys()], (a, b) => a - b), id => libRow(by.get(id)));
     else for (const id of [...by.keys()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))) { count++; rows.push(() => libRow(by.get(id))); }
   }
-  if (HASH && !filt.mine) {   // 还没导入、但清单里有的精灵。不搜索时正式精灵按编号从新到旧排前面，没有名字的和大编号的变体排后面
+  if (HASH && !filt.mine && !filt.fav) {   // 还没导入、但清单里有的精灵。不搜索时正式精灵按编号从新到旧排前面，没有名字的和大编号的变体排后面
     const plain = !q && !filt.type;
     const found = downloadIndex().filter(e => !library.has('pet:' + e.id) && hit(e.id) && (!filt.type || e.types.includes(filt.type)))
       .sort(plain ? (a, b) => b.main - a.main || b.key - a.key || a.skin - b.skin || a.n - b.n : (a, b) => a.key - b.key || a.skin - b.skin || a.n - b.n).map(e => e.id);
@@ -1028,18 +1148,67 @@ function renderList() {
   grow();
   while (listMore && L.scrollHeight < top + L.clientHeight) grow();   // 重画后回到原来的滚动位置
   L.scrollTop = top;
+  renderGallery();
 }
+
+/* ---------- 图鉴：把已导入的精灵排成大图网格，按编号或种族值排序；搜索和属性筛选沿用左侧的 ---------- */
+const GSTAT = { total: '总和', hp: '体力', atk: '攻击', def: '防御', spa: '特攻', spd: '特防', spe: '速度' };
+const statOf = (id, k) => { const f = petInfo(id); return !f ? -1 : k === 'total' ? f.hp + f.atk + f.def + f.spa + f.spd + f.spe : f[k] ?? -1; };
+const galleryIO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { galleryIO.unobserve(e.target); thumbQ.push(e.target); thumbPump(); } }), { root: $('gallery'), rootMargin: '300px' });
+let galleryMore = null;
+$('gallery').onscroll = e => { const G = e.currentTarget; if (galleryMore && G.scrollTop + G.clientHeight > G.scrollHeight - 500) galleryMore(); };
+try { const v = localStorage.getItem('seer-gsort'); if (v && [...$('gsort').options].some(o => o.value === v)) $('gsort').value = v; } catch (e) {}
+$('gsort').onchange = e => { try { localStorage.setItem('seer-gsort', e.target.value); } catch (err) {} $('gallery').scrollTop = 0; renderGallery(); };
+function galleryCard(x, key) {
+  const e = document.createElement('button'), byStat = key in GSTAT, v = statOf(x.id, byStat ? key : 'total');
+  e.className = x === state.cur ? 'gcard on' : 'gcard'; e.style.setProperty('--tc', typeColor(petInfo(x.id)?.type) || '');
+  e.innerHTML = `<img alt=""><b></b><small></small><span class="gfav${favs.has(keyOf(x)) ? ' on' : ''}" title="收藏 / 取消收藏">${STAR}</span>` + (v >= 0 ? '<i></i>' : '');
+  e.querySelector('.gfav').onclick = ev => { ev.stopPropagation(); const top = $('gallery').scrollTop; toggleFav(x); $('gallery').scrollTop = top; };
+  e.children[1].textContent = petName(x.id) || x.id; e.children[2].textContent = [DATA.skins[x.id] ? '皮肤' : '#' + x.id, typeName(petInfo(x.id)?.type)].filter(Boolean).join(' · ');
+  if (v >= 0) e.lastChild.textContent = (byStat && key !== 'total' ? GSTAT[key] + ' ' : '') + v;   // 右上角：按哪项排序就显示哪项，否则显示总和
+  e.title = label(x); e._item = x; if (useThumb(x)) e.firstChild.src = x.thumb; else galleryIO.observe(e);
+  e.onclick = async () => { showGallery(false); if (state.mode !== 'view') await setMode('view'); link = null; open(x); };
+  return e;
+}
+function renderGallery() {
+  if (!state.gallery) return;
+  const G = $('ggrid'), q = $('q').value.trim(), hit = matcher(q), key = $('gsort').value, pets = [...library.values()].filter(x => x.kind === 'pet');
+  const items = pets.filter(x => hit(x.id) && (!filt.type || typeHas(x.id, filt.type)) && (!filt.fav || favs.has(keyOf(x))));
+  const byId = (a, b) => petKey(a.id) - petKey(b.id) || !!DATA.skins[a.id] - !!DATA.skins[b.id] || a.id - b.id;   // 皮肤跟在原精灵后面
+  items.sort(key === 'id' ? byId : key === 'new' ? (a, b) => petKey(b.id) - petKey(a.id) || byId(a, b) : (a, b) => statOf(b.id, key) - statOf(a.id, key) || byId(a, b));
+  G.innerHTML = ''; $('gcount').textContent = `${items.length} 只` + (items.length < pets.length ? ` / 共 ${pets.length} 只` : '');
+  $('gempty').hidden = items.length > 0; $('gempty').textContent = pets.length ? '没有匹配的精灵，试试清空左侧的搜索或属性筛选' : '还没有导入精灵。在左侧挑一只下载并导入，就会出现在这里';
+  let n = 0;
+  const grow = () => { const f = document.createDocumentFragment(); for (const x of items.slice(n, n += 90)) f.appendChild(galleryCard(x, key)); G.appendChild(f); galleryMore = n < items.length ? grow : null; };
+  grow();
+}
+function showGallery(v) {
+  if (v === !!state.gallery && !v) return;
+  state.gallery = v; document.body.classList.toggle('gallery', v); $('gallery').hidden = !v;
+  document.querySelectorAll('.mode button').forEach(b => b.classList.toggle('on', b.dataset.m === (v ? 'gallery' : state.mode)));
+  if (v) { $('gallery').style.top = document.querySelector('.top').offsetHeight + 'px'; setTab('play'); $('tip').hidden = true; $('title').textContent = '图鉴'; renderGallery(); }
+  else $('title').textContent = state.mode === 'battle' ? '对战模式' : state.player ? state.title : '未选择动画';
+  writeLink();
+}
+addEventListener('resize', () => { if (state.gallery) $('gallery').style.top = document.querySelector('.top').offsetHeight + 'px'; });
 // 空状态里的引导：把焦点带到搜索框并闪一下，告诉用户下载入口在哪
 function focusSearch(v) { const q = $('q'); setTab('list'); if (v != null) { q.value = v; $('list').scrollTop = 0; renderList(); } q.focus(); q.classList.remove('flash'); void q.offsetWidth; q.classList.add('flash'); }
 $('gosearch').onclick = () => focusSearch();
 document.querySelectorAll('#hint .eg').forEach(b => b.onclick = () => focusSearch(b.textContent));
 // 点了下载之后的提示条：页面拿不到下载的文件，得让用户选回来；手机上没有拖拽，这一步尤其需要指路
 function askPick(id) {
-  $('toast').firstElementChild.textContent = `「${petName(id) || id}」下载好后，${mobile.matches ? '点右边选中它' : '把它拖进页面，或点右边选中它'}`;
-  $('toast').hidden = false;
+  toast(`「${petName(id) || id}」下载好后，${mobile.matches ? '点右边选中它' : '把它拖进页面，或点右边选中它'}`, [{ label: '选择文件', fn: () => $('files').click() }]);
 }
-$('tpick').onclick = () => $('files').click();
-$('tclose').onclick = () => $('toast').hidden = true;
+// 页面底部的提示条：一句话加几个按钮
+function toast(text, acts = []) {
+  const t = $('toast'); t.innerHTML = '<span></span>'; t.firstChild.textContent = text;
+  for (const a of acts) { const b = document.createElement('button'); b.textContent = a.label; b.className = a.ghost ? 'ghost' : a.danger ? 'act danger' : 'act'; b.onclick = () => a.fn(b); t.appendChild(b); }
+  t.appendChild(Object.assign(document.createElement('button'), { id: 'tclose', textContent: '×', title: '关闭', onclick: () => t.hidden = true }));
+  t.hidden = false;
+}
+// 一个已导入的动画对应磁盘上的哪个文件。浏览器不会告诉网页完整路径，只知道文件名；绑定文件夹里的还知道文件夹名
+const inWatch = x => !!watch.dir && watch.files.has(x.file);
+const fileLabel = x => inWatch(x) ? `${watch.dir.name}/${x.file.name}` : x.file.webkitRelativePath || x.file.name;
 // linked：来自绑定的文件夹，不往浏览器里再存一份；pre：调用前已经登记进列表的条目；select：导入后自动选中新来的第一只
 async function addFiles(files, restored = false, linked = false, pre = [], select = true) {
   const errs = [], before = library.size - pre.length, keep = [], had = new Set(library.keys());
@@ -1076,7 +1245,7 @@ async function addFiles(files, restored = false, linked = false, pre = [], selec
   // 存进浏览器以便下次自动恢复；一次导入超过 200 MB 就不存了（写入很慢，还会占满浏览器存储）
   const size = keep.reduce((a, f) => a + f.size, 0), saved = !restored && !linked && keep.length && size <= 200 * 1048576;
   if (saved) { store('readwrite', s => { keep.forEach(f => s.put(f, f.name)); }).catch(() => {}); navigator.storage?.persist?.().catch(() => {}); }   // 申请持久存储，免得浏览器（尤其手机）过几天把存下的精灵清掉
-  if (library.size > before) $('toast').hidden = true;
+  if (library.size > before && !restored) $('toast').hidden = true;
   const linkHit = link && linkReady(link);   // 地址指向的动画刚好导入齐了
   renderList(); $('clear').hidden = !library.size && !watch.dir;
   $('hint').style.display = library.size ? 'none' : '';
@@ -1089,7 +1258,7 @@ async function addFiles(files, restored = false, linked = false, pre = [], selec
 
 /* ---------- 绑定文件夹：选一次，里面的资源包自动导入，之后新放进去的也会自动出现；文件留在原处，不往浏览器里存。
    只有 Chrome 系浏览器支持。浏览器不允许直接选「下载」「桌面」这类系统文件夹本身，要选里面的子文件夹 ---------- */
-const watch = { dir: null, ask: null, seen: new Set(), busy: false };
+const watch = { dir: null, ask: null, seen: new Set(), busy: false, files: new WeakSet() };   // files：从绑定文件夹里读到的文件
 const watchUI = () => {
   const b = $('watch'), d = watch.dir, a = watch.ask, im = $('import');
   b.className = im.className = d ? 'on' : a ? 'ask' : '';
@@ -1106,7 +1275,7 @@ async function watchScan() {
     const byHash = HASH ? Object.fromEntries(Object.entries(HASH.pets).map(([id, [h, size]]) => [h, [id, size]])) : {}, rest = [], pre = []; let n = 0;
     for await (const h of d.values()) {
       if (h.kind !== 'file' || watch.seen.has(h.name) || /\.(part|crdownload|download|tmp)$/i.test(h.name)) continue;
-      const f = await h.getFile(), known = byHash[h.name];
+      const f = await h.getFile(), known = byHash[h.name]; watch.files.add(f);
       if (++n % 200 === 0) $('info').textContent = `读取文件夹 ${n}…`;
       if (Date.now() - f.lastModified < 1500) continue;   // 可能还在写入，下一轮再看
       watch.seen.add(h.name);
@@ -1141,11 +1310,13 @@ watchUI(); setInterval(watchScan, 4000);
    刷新页面或把地址发给别人，打开后回到同一只精灵、同一个模式；目标还没导入时先提示一句，等导入后自动打开 ---------- */
 let link = null;   // 地址指向、但还没导入的目标
 const readLink = () => {
+  if (location.hash === '#gallery') return { gallery: true };
   const h = location.hash.slice(1), v = h.match(/^vs\/(\d{1,10}|-)\/(\d{1,10}|-)$/), m = h.match(/^(?:(pet|cloth):)?(\d{1,10})(?:\/(\w{1,40}))?$/);
   return v ? { vs: [v[1], v[2]].map(x => x === '-' ? null : x) } : m && { kind: m[1] || 'pet', id: m[2], key: (m[1] || 'pet') + ':' + m[2], seq: m[3] };
 };
-const linkReady = t => t.vs ? t.vs.every(id => !id || library.has('pet:' + id)) : library.has(t.key);
+const linkReady = t => t.gallery ? true : t.vs ? t.vs.every(id => !id || library.has('pet:' + id)) : library.has(t.key);
 function writeLink() {
+  if (state.gallery) return void history.replaceState(null, '', '#gallery');
   let h;
   if (state.mode === 'battle') h = 'vs/' + battle.sides.map(s => s.item?.id || '-').join('/');
   else { const x = state.cur, p = state.player; if (!x || !p) return; h = (x.kind === 'pet' ? '' : x.kind + ':') + x.id + (state.seq ? '/' + p.seqs[state.seq] : ''); }
@@ -1153,6 +1324,8 @@ function writeLink() {
 }
 async function followLink(t = readLink()) {
   if (!t) return;
+  if (t.gallery) { link = null; return showGallery(true); }
+  showGallery(false);
   if (!linkReady(t)) {
     link = t; const id = t.vs ? t.vs.find(x => x && !library.has('pet:' + x)) : t.id, pet = t.vs || t.kind === 'pet';
     return void ($('info').textContent = `地址里的 ${pet && petName(id) || id} 还没导入` + (pet && HASH?.pets[id] ? '，可以在左侧搜索它并下载，导入后会自动打开' : ''));
@@ -1212,7 +1385,7 @@ function render() {
   const p = state.player; if (!p) return;
   p.draw(state.seq, state.frame);
   $('frame').value = state.frame; $('frame').style.setProperty('--p', (p.len(state.seq) > 1 ? state.frame / (p.len(state.seq) - 1) * 100 : 0) + '%');
-  $('title').textContent = state.title;
+  if (!state.gallery) $('title').textContent = state.title;
   $('count').textContent = `${state.frame + 1} / ${p.len(state.seq)}`;
   $('info').textContent = p.label(state.seq, state.frame);
 }
@@ -1329,17 +1502,24 @@ function buildSkills(p, id) {
   });
   return out;
 }
-const mkSide = () => ({ item: null, p: null, seq: 0, frame: 0, acc: 0, hp: 0, max: 0, flash: 0, alpha: 1, info: null, skills: [], cur: null });
+const mkSide = () => ({ item: null, p: null, seq: 0, frame: 0, acc: 0, hp: 0, max: 0, flash: 0, alpha: 1, info: null, skills: [], cur: null, stage: [0, 0, 0, 0, 0, 0], miss: false });
+/* 对战里结算的技能效果（按出现次数挑的最常见的几种，其余只显示说明）：
+   4 / 5：一定概率改变自己 / 对手某项能力的等级；585：直接改变自己六项能力的等级；3：解除自己的能力下降；33：消除对手的能力提升；
+   1：造成伤害的一半回复给自己；2：对手体力不到一半时威力翻倍。
+   能力等级 −6 ~ +6，对应的倍率是 (2 + n) / 2 或 2 / (2 − n)，顺序同 STAT：攻击、防御、特攻、特防、速度、命中 */
+const SIM = new Set([1, 2, 3, 4, 5, 33, 585]), STAT_S = ['攻击', '防御', '特攻', '特防', '速度', '命中'];
+const stageMul = n => n >= 0 ? (2 + n) / 2 : 2 / (2 - n);
+const parseFx = m => { let i = 0; return (m.fx || []).map(id => { const n = DATA.fx[id]?.[0] || 0, args = (m.args || []).slice(i, i + n); i += n; return { id, args }; }); };
 const battle = {
-  sides: [mkSide(), mkSide()], active: 0, turn: 1, attacker: -1, auto: false, next: 0, wait: 0, ko: false,
+  sides: [mkSide(), mkSide()], active: 0, turn: 1, attacker: -1, auto: false, next: 0, wait: 0, ko: false, free: false, queue: [], pending: 0,
   get ready() { return this.sides.every(s => s.p); },
-  get busy() { return !this.ready || this.attacker >= 0; },
+  get busy() { return !this.ready || this.attacker >= 0 || this.queue.length > 0 || this.pending > 0; },
   idx: (s, name) => Math.max(0, s.p.seqs.indexOf(name)),
   // 上场：有 appear 动作就播，没有则从白色剪影淡入；体力和 PP 回满
   enter(s) {
     const a = s.p.seqs.indexOf('appear');
     s.skills.forEach(k => k.left = k.pp || 5);
-    Object.assign(s, { frame: 0, acc: 0, hp: s.max, alpha: 0, seq: a >= 0 ? a : this.idx(s, 'standby'), flash: a >= 0 ? 0 : 1.6 });
+    Object.assign(s, { stage: [0, 0, 0, 0, 0, 0], miss: false, frame: 0, acc: 0, hp: s.max, alpha: 0, seq: a >= 0 ? a : this.idx(s, 'standby'), flash: a >= 0 ? 0 : 1.6 });
   },
   assign(item, i = this.active) {
     if (item.kind !== 'pet') return void ($('info').textContent = '对战模式只能选择精灵');
@@ -1349,38 +1529,68 @@ const battle = {
     catch (e) { return void ($('info').textContent = `${item.id} 解析失败：${e.message}`); }
     // 100 级能力值：体力 = 种族值 × 2 + 204，其余 = 种族值 × 2 + 99；查不到数据的精灵按种族值 100 算
     const f = petInfo(item.id) || {}, st = (v, add) => (v || 100) * 2 + add;
-    s.info = { type: f.type || 0, atk: st(f.atk, 99), def: st(f.def, 99), spa: st(f.spa, 99), spd: st(f.spd, 99) };
+    s.info = { type: f.type || 0, atk: st(f.atk, 99), def: st(f.def, 99), spa: st(f.spa, 99), spd: st(f.spd, 99), spe: st(f.spe, 99) };
     s.max = st(f.hp, 204); s.skills = buildSkills(s.p, item.id);
-    this.enter(s); o.hp = o.max; this.turn = 1; this.ko = false;   // 换人即重开一局
+    this.enter(s); o.hp = o.max; o.stage = [0, 0, 0, 0, 0, 0]; this.turn = 1; this.ko = false; this.queue = []; this.pending = 0;   // 换人即重开一局
     if (!o.p) this.active = 1 - i;
     $('info').textContent = ''; this.ui(); renderList(); writeLink();
   },
+  // 点了第 i 方的第 k 个技能。回合制下另一方随机选一个，速度快的先出手；「自由出招」时点哪个放哪个
   cast(i, k) {
     const s = this.sides[i], sk = s.skills[k];
     if (this.busy || !sk || sk.left <= 0) return;
+    if (this.free) return this.act(i, k);
+    const o = this.sides[1 - i], opts = o.skills.map((_, n) => n).filter(n => o.skills[n].left > 0), spd = j => this.sides[j].info.spe * stageMul(this.sides[j].stage[4]);
+    const mine = [i, k], theirs = opts.length ? [1 - i, opts[Math.random() * opts.length | 0]] : null;
+    this.queue = !theirs ? [mine] : spd(i) > spd(1 - i) || (spd(i) === spd(1 - i) && Math.random() < .5) ? [mine, theirs] : [theirs, mine];
+    this.advance();
+  },
+  advance() { const a = this.queue.shift(); if (a) this.act(a[0], a[1]); },
+  act(i, k) {
+    const s = this.sides[i], sk = s.skills[k];
     sk.left--; s.cur = sk; Object.assign(s, { seq: sk.seq, frame: 0, acc: 0 }); this.attacker = i;
+    s.miss = sk.cat !== 2 && sk.acc > 0 && sk.acc < 100 && Math.random() * 100 >= sk.acc * stageMul(s.stage[5]);   // 命中率在出手时就定下来
     sfx.play('cast'); this.banner(i, sk.name); this.ui();
   },
-  // 出招方 i 的动画走到 action_hit 帧：属性技能作用于自己（回复体力），其余按伤害公式打对方
+  // 出招方 i 的动画走到 action_hit 帧：先算伤害，再结算附加效果
   hit(i) {
-    const a = this.sides[i], sk = a.cur, self = sk.cat === 2, j = self ? i : 1 - i, t = this.sides[j];
-    let n, text;
-    if (self) { n = Math.round(a.max * (.12 + Math.random() * .1)); text = `+${n}`; }
-    else {
-      const eff = effect(sk.type, t.info.type), crit = Math.random() < 1 / 16, stab = sk.type && sk.type === a.info.type ? 1.5 : 1;
-      const A = sk.cat ? a.info.spa : a.info.atk, Df = sk.cat ? t.info.spd : t.info.def;
-      n = eff ? Math.max(1, Math.round((42 * (sk.power || 60) * A / Df / 50 + 2) * stab * eff * (crit ? 1.5 : 1) * (.85 + Math.random() * .15))) : 0;
-      text = !eff ? '无效' : (crit ? '暴击 ' : '') + (eff > 1 ? '克制 ' : eff < 1 ? '微弱 ' : '') + `-${n}`;
+    const a = this.sides[i], sk = a.cur, self = sk.cat === 2, t = this.sides[1 - i], fx = parseFx(sk);
+    if (a.miss) { a.miss = false; this.float(1 - i, '未命中'); return this.ui(); }
+    let eff = 1;
+    if (!self) {
+      eff = effect(sk.type, t.info.type);
+      const crit = Math.random() < 1 / 16, stab = sk.type && sk.type === a.info.type ? 1.5 : 1;
+      const A = (sk.cat ? a.info.spa : a.info.atk) * stageMul(a.stage[sk.cat ? 2 : 0]), Df = (sk.cat ? t.info.spd : t.info.def) * stageMul(t.stage[sk.cat ? 3 : 1]);
+      const power = (sk.power || 60) * (fx.some(f => f.id === 2) && t.hp < t.max / 2 ? 2 : 1);
+      const n = eff ? Math.max(1, Math.round((42 * power * A / Df / 50 + 2) * stab * eff * (crit ? 1.5 : 1) * (.85 + Math.random() * .15))) : 0;
+      t.hp = Math.max(0, t.hp - n);
+      if (n) {
+        const h = t.p.seqs.indexOf('hited');
+        if (h >= 0) Object.assign(t, { seq: h, frame: 0, acc: 0 });
+        t.flash = 1; this.shake(sk.cat ? 13 : 7);   // 受击闪白 + 震屏
+        if (!t.hp) this.ko = true;
+        if (fx.some(f => f.id === 1)) { const back = Math.min(a.max - a.hp, Math.round(n / 2)); if (back > 0) { a.hp += back; setTimeout(() => this.float(i, `+${back}`, true), 260); } }
+      }
+      sfx.play(sk.cat ? 'blast' : 'hit'); if (!t.hp) sfx.play('ko');
+      this.float(1 - i, !t.hp ? '击败！' : !eff ? '无效' : (crit ? '暴击 ' : '') + (eff > 1 ? '克制 ' : eff < 1 ? '微弱 ' : '') + `-${n}`);
     }
-    t.hp = Math.max(0, Math.min(t.max, t.hp + (self ? n : -n)));
-    if (!self && n) {
-      const h = t.p.seqs.indexOf('hited');
-      if (h >= 0) Object.assign(t, { seq: h, frame: 0, acc: 0 });
-      t.flash = 1; this.shake(sk.cat ? 13 : 7);   // 受击闪白 + 震屏
-      if (!t.hp) this.ko = true;
+    // 附加效果。打不中属性免疫的对手时，针对对手的效果也不生效
+    const notes = [[], []]; let known = false;
+    const bump = (j, st, lv) => { const sd = this.sides[j], was = sd.stage[st]; sd.stage[st] = Math.max(-6, Math.min(6, was + lv)); if (sd.stage[st] !== was) notes[j].push([`${STAT_S[st]} ${lv > 0 ? '+' : ''}${lv}`, lv > 0]); };
+    for (const f of fx) {
+      if (!SIM.has(f.id)) continue;
+      known = true;
+      if (f.id === 4 || f.id === 5) { const [st, chance, lv] = f.args, j = f.id === 4 ? i : 1 - i; if (st >= 0 && st < 6 && lv && (j === i || eff) && Math.random() * 100 < chance) bump(j, st, lv); }
+      else if (f.id === 585) f.args.forEach((lv, st) => { if (lv && st < 6) bump(i, st, lv); });
+      else if (f.id === 3 && a.stage.some(v => v < 0)) { a.stage = a.stage.map(v => Math.max(0, v)); notes[i].push(['解除弱化', true]); }
+      else if (f.id === 33 && eff && t.stage.some(v => v > 0)) { t.stage = t.stage.map(v => Math.min(0, v)); notes[1 - i].push(['强化被消除', false]); }
     }
-    sfx.play(self ? 'heal' : sk.cat ? 'blast' : 'hit'); if (!self && !t.hp) sfx.play('ko');
-    this.float(j, !self && !t.hp ? '击败！' : text, self); this.ui();
+    if (self) {   // 属性技能：有认识的效果就按效果来，否则沿用老办法回一点体力
+      if (!known) { const n = Math.min(a.max - a.hp, Math.round(a.max * (.12 + Math.random() * .1))); a.hp += n; this.float(i, `+${n}`, true); }
+      sfx.play('heal');
+    }
+    notes.forEach((ns, j) => ns.forEach(([tx, good], n) => setTimeout(() => this.float(j, tx, good), 320 + 300 * n)));   // 一条一条飘，不叠在一起
+    this.ui();
   },
   shake(px) {
     const r = () => (Math.random() * 2 - 1) * px;
@@ -1407,13 +1617,16 @@ const battle = {
         if (++s.frame < s.p.len(s.seq)) { if (i === this.attacker && s.p.labels(s.seq, s.frame).includes('action_hit')) this.hit(i); continue; }
         s.seq = this.idx(s, 'standby'); s.frame = 0;   // 任何动作播完都回到待机
         if (i !== this.attacker) continue;
-        this.attacker = -1; this.turn++; this.next = 1 - i; this.wait = .5;   // 出招结束：回合 +1，换对方
-        if (this.ko) { this.ko = false; this.turn = 1; this.sides.forEach(x => { x.hp = x.max; x.skills.forEach(k => k.left = k.pp || 5); }); }   // 有一方倒下则回满重开
+        this.attacker = -1; this.wait = .5;
+        if (this.ko) { this.ko = false; this.turn = 1; this.queue = []; this.sides.forEach(x => { x.hp = x.max; x.stage = [0, 0, 0, 0, 0, 0]; x.skills.forEach(k => k.left = k.pp || 5); }); }   // 有一方倒下则回满重开
+        else if (this.queue.length) this.pending = .45;   // 这一回合另一方还没出手，稍等一下接着来
+        else { this.turn++; this.next = 1 - i; }          // 双方都出过手（或自由出招）：回合 +1
         if (!s.skills.some(k => k.left > 0)) s.skills.forEach(k => k.left = k.pp || 5);   // PP 全部用完就回满
         this.ui();
       }
     });
-    if (this.auto && this.ready && this.attacker < 0 && (this.wait -= dt) <= 0) {
+    if (this.pending > 0 && this.attacker < 0 && (this.pending -= dt) <= 0) { this.pending = 0; this.advance(); }
+    if (this.auto && this.ready && !this.busy && (this.wait -= dt) <= 0) {
       const sk = this.sides[this.next].skills, opts = sk.map((_, k) => k).filter(k => sk[k].left > 0);
       if (opts.length) this.cast(this.next, opts[Math.random() * opts.length | 0]);
     }
@@ -1433,6 +1646,8 @@ const battle = {
       if (src && src.length > 100) { if (ava.getAttribute('src') !== src) ava.src = src; } else ava.removeAttribute('src');
       el.querySelector('b').textContent = (i ? '对方' : '我方') + (s.item ? ` · ${label(s.item)}` : '');
       el.querySelector('s').style.width = (s.p ? s.hp / s.max * 100 : 0) + '%';
+      let stg = el.querySelector('.stg'); if (!stg) el.querySelector('div').appendChild(stg = Object.assign(document.createElement('p'), { className: 'stg' }));   // 能力等级
+      stg.innerHTML = ''; s.stage.forEach((v, k) => { if (v) stg.appendChild(Object.assign(document.createElement('span'), { className: v > 0 ? '' : 'down', textContent: `${STAT_S[k]}${v > 0 ? '+' : ''}${v}` })); });
       el.querySelector('small').textContent = s.p ? `${s.hp} / ${s.max}` + (s.info.type ? ` · ${typeName(s.info.type)}` : '') : '点这里，再从左侧列表选精灵';
     });
     $('turn').textContent = `第 ${this.turn} 回合`;
@@ -1450,7 +1665,7 @@ const battle = {
   },
   rematch() {   // 重新开始：双方回满重新上场
     if (this.attacker >= 0) return;
-    this.sides.forEach(s => s.p && this.enter(s)); this.turn = 1; this.ko = false; this.next = 0; this.wait = .6; this.ui();
+    this.sides.forEach(s => s.p && this.enter(s)); this.turn = 1; this.ko = false; this.next = 0; this.wait = .6; this.queue = []; this.pending = 0; this.ui();
   },
 };
 document.querySelectorAll('.hp').forEach((el, i) => el.onclick = () => { battle.active = i; battle.ui(); renderList(); if (mobile.matches) setTab('list'); });   // 手机上点血条直接去精灵库挑
@@ -1459,6 +1674,7 @@ const showSide = i => { document.querySelectorAll('.bhead h4').forEach((h, k) =>
 document.querySelectorAll('.bhead h4').forEach((h, i) => h.onclick = () => showSide(i)); showSide(0);
 $('auto').onchange = e => { battle.auto = e.target.checked; battle.wait = 0; };
 $('rematch').onclick = () => battle.rematch();
+$('free').onchange = e => battle.free = e.target.checked;
 async function setMode(m) {
   state.mode = m; document.body.classList.toggle('battle', m === 'battle');
   document.querySelectorAll('.mode button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
@@ -1479,70 +1695,118 @@ async function setMode(m) {
   }
   renderList(); writeLink(); syncView();
 }
-document.querySelectorAll('.mode button').forEach(b => b.onclick = () => setMode(b.dataset.m));
+document.querySelectorAll('.mode button').forEach(b => b.onclick = () => { if (b.dataset.m === 'gallery') return showGallery(true); showGallery(false); setMode(b.dataset.m); });
 
-/* ---------- 背景音乐：WebAudio 实时合成的原创循环：预览是舒缓版，对战切换成快节奏战斗曲；拖入音频文件可替换 ---------- */
+/* ---------- 背景音乐：WebAudio 实时合成的原创循环，两套编曲，各 16 小节；拖入音频文件可替换。
+   预览：96 拍，Am F C G | Am F Dm E。前 4 小节只有铺底、低音和旋律，之后依次加入分解和弦、鼓、高音点缀
+   对战：150 拍。A 段 Am F G Am | Am F G E，四拍底鼓 + 军鼓 + 十六分低音 + 切分和弦 + 方波主旋律；
+         B 段 F G Am Am | F G E E，鼓减半、琶音铺开、旋律拉长，最后一小节军鼓滚奏接回 A 段 ---------- */
 const music = {
-  ctx: null, out: null, on: false, step: 0, t: 0, timer: 0, el: null,
-  chords: [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]],   // 每小节一个和弦（MIDI 音高）
-  lead: { 0: 76, 6: 74, 8: 72, 12: 69, 16: 72, 22: 74, 24: 76, 28: 72, 32: 79, 38: 76, 40: 72, 44: 67, 48: 74, 54: 71, 56: 67, 60: 71 },
-  note(n, t, dur, type, vol, cutoff) {
-    const c = this.ctx, o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter();
-    o.type = type; o.frequency.value = 440 * 2 ** ((n - 69) / 12); f.frequency.value = cutoff;
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(.001, t + dur);
-    o.connect(f).connect(g).connect(this.out); o.start(t); o.stop(t + dur + .02);
+  ctx: null, out: null, echo: null, on: false, step: 0, t: 0, timer: 0, el: null, mode: '',
+  // 一个音。send：送进回声的量；pan：左右；det：叠一个失谐的让声音变厚；atk：起音时间
+  note(n, t, dur, type, vol, cutoff, { send = 0, pan = 0, det = 0, atk = .012 } = {}) {
+    const c = this.ctx, g = c.createGain(), f = c.createBiquadFilter(); f.frequency.value = cutoff;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(det ? vol * .62 : vol, t + atk); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    for (const d of det ? [-det, det] : [0]) { const o = c.createOscillator(); o.type = type; o.frequency.value = 440 * 2 ** ((n - 69) / 12); o.detune.value = d; o.connect(f); o.start(t); o.stop(t + dur + .03); }
+    f.connect(g); let tail = g;
+    if (pan) { const p = c.createStereoPanner(); p.pan.value = pan; g.connect(p); tail = p; }
+    tail.connect(this.out);
+    if (send) { const sg = c.createGain(); sg.gain.value = send; tail.connect(sg); sg.connect(this.echo); }
   },
-  kick(t) {
+  kick(t, vol = .5) {
     const c = this.ctx, o = c.createOscillator(), g = c.createGain();
     o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + .12);
-    g.gain.setValueAtTime(.5, t); g.gain.exponentialRampToValueAtTime(.001, t + .2);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + .2);
     o.connect(g).connect(this.out); o.start(t); o.stop(t + .22);
   },
-  hat(t, vol = .07) {
+  // 噪声类打击乐：type / freq 决定音色，dur 决定长短
+  hit(t, vol, type, freq, dur, pan = 0, q = .7) {
     const c = this.ctx, b = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter();
-    b.buffer = this.noise; f.type = 'highpass'; f.frequency.value = 7000;
-    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + .05);
-    b.connect(f).connect(g).connect(this.out); b.start(t); b.stop(t + .06);
+    b.buffer = this.noise; f.type = type; f.frequency.value = freq; f.Q.value = q;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    b.connect(f).connect(g); let tail = g;
+    if (pan) { const p = c.createStereoPanner(); p.pan.value = pan; g.connect(p); tail = p; }
+    tail.connect(this.out); b.start(t); b.stop(t + dur + .02);
   },
-  // 对战曲：A 小调 150 拍，8 小节（Am F G Am | Am F G E），四拍底鼓 + 军鼓 + 十六分低音 + 切分和弦 + 方波主旋律
-  roots: [45, 41, 43, 45, 45, 41, 43, 40],
-  riff: (() => {
-    const a = { 0: 76, 3: 76, 6: 81, 8: 79, 10: 76, 12: 74, 14: 76 }, f = { 0: 72, 3: 72, 6: 77, 8: 76, 10: 72, 12: 69, 14: 72 },
-      g = { 0: 74, 3: 74, 6: 79, 8: 83, 10: 81, 12: 79, 14: 74 }, hold = { 0: 76, 4: 81, 8: 88, 12: 81 }, e = { 0: 76, 2: 80, 4: 83, 6: 88, 8: 86, 10: 83, 12: 80, 14: 83 };
-    return [a, f, g, hold, a, f, g, e];
-  })(),
-  snare(t) {
-    const c = this.ctx, b = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter();
-    b.buffer = this.noise; f.type = 'bandpass'; f.frequency.value = 1900; f.Q.value = .7;
-    g.gain.setValueAtTime(.32, t); g.gain.exponentialRampToValueAtTime(.001, t + .14);
-    b.connect(f).connect(g).connect(this.out); b.start(t); b.stop(t + .16);
+  hat(t, vol = .07, open = false) { this.hit(t, vol, 'highpass', 7000, open ? .22 : .05, .15); },
+  snare(t, vol = .32) { this.hit(t, vol, 'bandpass', 1900, .14); },
+  clap(t, vol = .14) { this.hit(t, vol, 'bandpass', 1300, .09, -.1, 1.2); this.hit(t + .012, vol * .7, 'bandpass', 1500, .08, .1, 1.2); },
+  crash(t, vol = .11) { this.hit(t, vol, 'highpass', 5200, 1.1); },
+
+  // 预览
+  calm: {
+    chords: [[57, 60, 64], [53, 57, 60], [55, 60, 64], [55, 59, 62], [57, 60, 64], [53, 57, 60], [57, 62, 65], [56, 59, 64]],
+    roots: [45, 41, 48, 43, 45, 41, 50, 40],
+    lead: [{ 0: 76, 6: 74, 8: 72, 12: 69 }, { 0: 72, 6: 74, 8: 76, 12: 72 }, { 0: 79, 6: 76, 8: 72, 12: 67 }, { 0: 74, 6: 71, 8: 67, 12: 71 },
+           { 0: 76, 4: 81, 8: 84, 12: 81 }, { 0: 77, 6: 76, 8: 72, 12: 69 }, { 0: 74, 4: 77, 8: 81, 12: 77 }, { 0: 76, 4: 80, 8: 83, 14: 80 }],
+  },
+  playCalm(bar, s, t, spb) {
+    const k = bar % 8, ch = this.calm.chords[k], root = this.calm.roots[k], m = this.calm.lead[k][s], B = bar >= 8;
+    if (s === 0) { ch.forEach(n => this.note(n, t, spb * 16, 'sawtooth', .034, 850, { det: 7, atk: .25 })); if (bar === 8) this.crash(t, .06); }   // 铺底和弦，慢慢起来
+    const bn = s % 8 === 0 ? root : s % 8 === 6 ? root + 7 : s === 12 ? root + 12 : 0;                                                           // 低音：根音、五度、高八度来回走
+    if (bn) this.note(bn - 12, t, spb * (s % 8 ? 1.6 : 3.2), 'triangle', .22, 520);
+    if (bar >= 2 && s % 2 === 0) this.note(ch[[0, 1, 2, 1][(s >> 1) % 4]] + 12, t, spb * 1.5, 'square', .03, 1500, { pan: s % 4 ? .35 : -.35 });  // 分解和弦，左右交替
+    if (m) { this.note(m, t, spb * 5, 'triangle', .11, 2600, { send: .3 }); if (B) this.note(m + 12, t, spb * 3, 'sine', .03, 4000, { send: .4 }); }   // 主旋律；后半段叠一层高八度
+    if (bar >= 4) {                                                                                                                                // 轻一点的鼓
+      if (s === 0 || s === 10 || (B && s === 7)) this.kick(t, .3);
+      if (s === 4 || s === 12) this.clap(t, B ? .13 : .09);
+      if (s % 2 === 0) this.hat(t, s % 4 ? .03 : .018); else if (B && s % 4 === 3) this.hat(t, .012);
+    }
+    if (B && s % 4 === 2) this.note(ch[(s >> 2) % 3] + 24, t, spb * 1.2, 'sine', .028, 5000, { pan: s % 8 === 2 ? .5 : -.5, send: .45 });       // 后半段的高音点缀
+    if (k === 7 && s >= 12) this.clap(t, .05 + (s - 12) * .025);                                                                                  // 句尾带一下
+  },
+
+  // 对战
+  fight: {
+    rootsA: [45, 41, 43, 45, 45, 41, 43, 40], rootsB: [41, 43, 45, 45, 41, 43, 40, 40], third: { 45: 3, 41: 4, 43: 4, 40: 4 },   // 各和弦的三度：小三度 3，大三度 4
+    riffA: (() => {
+      const a = { 0: 76, 3: 76, 6: 81, 8: 79, 10: 76, 12: 74, 14: 76 }, f = { 0: 72, 3: 72, 6: 77, 8: 76, 10: 72, 12: 69, 14: 72 },
+        g = { 0: 74, 3: 74, 6: 79, 8: 83, 10: 81, 12: 79, 14: 74 }, hold = { 0: 76, 4: 81, 8: 88, 12: 81 }, e = { 0: 76, 2: 80, 4: 83, 6: 88, 8: 86, 10: 83, 12: 80, 14: 83 };
+      return [a, f, g, hold, a, f, g, e];
+    })(),
+    riffB: [{ 0: 81, 8: 84, 12: 81 }, { 0: 83, 8: 86, 12: 83 }, { 0: 84, 6: 88, 8: 84, 12: 81 }, { 0: 88, 8: 84, 12: 81, 14: 79 },
+            { 0: 81, 4: 84, 8: 89, 12: 84 }, { 0: 83, 4: 86, 8: 91, 12: 86 }, { 0: 88, 4: 86, 8: 83, 12: 80 }, { 0: 76, 2: 80, 4: 83, 6: 88, 8: 92, 10: 88, 12: 86, 14: 83 }],
+  },
+  playFight(bar, s, t, spb) {
+    const F = this.fight, k = bar % 8, B = bar >= 8, root = (B ? F.rootsB : F.rootsA)[k], m = (B ? F.riffB : F.riffA)[k][s];
+    if (s === 0 && k === 0) this.crash(t, .12);                                                       // 每段开头一声镲
+    if (!B) {
+      if (s % 4 === 0) this.kick(t);
+      if (s % 8 === 4) this.snare(t);
+      this.hat(t, s % 2 ? .025 : .06, s % 4 === 2 && k % 2 === 1);                                    // 隔一小节在反拍上开镲
+      this.note(root + (s % 4 === 2 ? 12 : 0), t, spb * .9, 'sawtooth', .17, 650);                    // 十六分低音
+      if ([0, 3, 6, 10, 12].includes(s)) [12, 19, 24].forEach(d => this.note(root + d, t, spb * 2, 'sawtooth', .045, 2200, { det: 6 }));   // 切分强力和弦
+      if (m) { this.note(m, t, spb * 2.4, 'square', .06, 3200, { send: .22 }); this.note(m - 12, t, spb * 2.4, 'triangle', .07, 2000); }   // 主旋律
+      if (k === 3 && s >= 14) this.snare(t, .2);                                                      // 四小节一个小过门
+      if (k === 7 && s >= 12) this.snare(t);                                                          // 句尾滚奏
+      return;
+    }
+    // B 段：鼓减半，低音走八分，琶音铺开，旋律拉长
+    if (s === 0 || s === 6 || s === 10) this.kick(t);
+    if (s === 8) this.snare(t);
+    if (s % 2 === 0) this.hat(t, s % 4 === 2 ? .05 : .03, s % 4 === 2);
+    if (s % 2 === 0) this.note(root + (s % 8 === 4 ? 12 : 0), t, spb * 1.8, 'sawtooth', .18, 600);
+    const tones = [12, 12 + F.third[root], 19, 24, 19, 12 + F.third[root]];
+    this.note(root + tones[s % 6] + 12, t, spb * 1.1, 'square', .03, 2600, { pan: s % 2 ? .45 : -.45, send: .25 });   // 十六分琶音，左右交替
+    if (s === 0) [12, 12 + F.third[root], 19].forEach(d => this.note(root + d, t, spb * 16, 'sawtooth', .04, 1400, { det: 8, atk: .08 }));  // 长和弦垫底
+    if (m) { this.note(m, t, spb * 6, 'square', .055, 3400, { send: .35 }); this.note(m - 12, t, spb * 6, 'triangle', .065, 2200); }
+    if (k === 7 && s >= 8) this.snare(t, .14 + (s - 8) * .025);                                       // 越来越响的滚奏，接回 A 段
   },
   tick() {   // 提前 0.15 秒把接下来的十六分音符排进时间线
-    const fight = state.mode === 'battle', spb = 60 / (fight ? 150 : 92) / 4;
+    const fight = state.mode === 'battle', mode = fight ? 'fight' : 'calm', spb = 60 / (fight ? 150 : 96) / 4;
+    if (this.mode !== mode) { this.mode = mode; this.step = 0; this.echo.delayTime.setTargetAtTime(spb * 3, this.ctx.currentTime, .05); }   // 换曲子从头开始；回声跟着速度走（附点八分）
     for (; this.t < this.ctx.currentTime + .15; this.t += spb, this.step++) {
-      const s = this.step % 16, t = this.t;
-      if (fight) {
-        const bar = (this.step >> 4) % 8, root = this.roots[bar], m = this.riff[bar][s];
-        if (s % 4 === 0) this.kick(t);
-        if (s % 8 === 4) this.snare(t);
-        this.hat(t, s % 2 ? .025 : .06);
-        this.note(root + (s % 4 === 2 ? 12 : 0), t, spb * .9, 'sawtooth', .17, 650);                                   // 十六分低音
-        if ([0, 3, 6, 10, 12].includes(s)) [12, 19, 24].forEach(d => this.note(root + d, t, spb * 2, 'sawtooth', .045, 2200)); // 切分强力和弦
-        if (m) { this.note(m, t, spb * 2.4, 'square', .06, 3200); this.note(m - 12, t, spb * 2.4, 'triangle', .07, 2000); }     // 主旋律
-        if (bar === 7 && s >= 12) this.snare(t);                                                                       // 句尾滚奏
-        continue;
-      }
-      const ch = this.chords[(this.step >> 4) % 4], m = this.lead[this.step % 64];
-      if (s === 0) ch.forEach(n => this.note(n, t, spb * 16, 'sawtooth', .03, 900));           // 铺底和弦
-      if (s % 4 === 0) this.note(ch[0] - 24, t, spb * 2, 'triangle', .2, 500);                 // 低音
-      if (s % 2 === 0) this.note(ch[[0, 1, 2, 1][(s >> 1) % 4]] + 12, t, spb * 1.5, 'square', .035, 1600); // 分解和弦
-      if (m) this.note(m, t, spb * 5, 'triangle', .11, 2600);                                  // 主旋律
+      const bar = (this.step >> 4) % 16, s = this.step % 16;
+      fight ? this.playFight(bar, s, this.t, spb) : this.playCalm(bar, s, this.t, spb);
     }
   },
-  init() {   // 音乐和音效共用一个 AudioContext
+  init() {   // 音乐和音效共用一个 AudioContext。总线：out → 压缩器 → 输出；echo 是带反馈的回声，送进去的声音会多绕几圈
     if (!this.ctx) {
-      const c = this.ctx = new AudioContext(); this.out = c.createGain(); this.out.gain.value = .5; this.out.connect(c.destination);
-      this.noise = c.createBuffer(1, c.sampleRate * .5, c.sampleRate);
+      const c = this.ctx = new AudioContext(), comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.connect(c.destination);
+      this.out = c.createGain(); this.out.gain.value = .5; this.out.connect(comp);
+      const fb = c.createGain(), lp = c.createBiquadFilter(); fb.gain.value = .34; lp.frequency.value = 2600;
+      this.echo = c.createDelay(1); this.echo.delayTime.value = .3; this.echo.connect(lp); lp.connect(fb); fb.connect(this.echo); lp.connect(this.out);
+      this.noise = c.createBuffer(1, c.sampleRate * 1.2, c.sampleRate);
       this.noise.getChannelData(0).forEach((_, i, a) => a[i] = Math.random() * 2 - 1);
     }
     if (this.ctx.state === 'suspended') this.ctx.resume();
@@ -1602,7 +1866,8 @@ $('sfx').onchange = e => sfx.on = e.target.checked;
 let last = performance.now();
 requestAnimationFrame(function tick(now) {
   const p = state.player;
-  if (state.mode === 'battle') battle.step(Math.min(.1, (now - last) / 1000));
+  if (state.gallery) {}   // 图鉴盖着舞台，动画和对战都先停着
+  else if (state.mode === 'battle') battle.step(Math.min(.1, (now - last) / 1000));
   else if (p && state.playing && !document.body.classList.contains('v-alt')) {   // 海报、资料卡盖住了动画，不用白跑
     state.acc += (now - last) / 1000 * p.fps * state.speed;
     if (state.acc >= 1) { state.frame = (state.frame + Math.floor(state.acc)) % p.len(state.seq); state.acc %= 1; render(); }
@@ -1622,7 +1887,7 @@ function stepItem(d) {
 setPlaying(true);
 $('play').onclick = () => setPlaying(!state.playing);
 addEventListener('keydown', e => {
-  if (state.mode === 'battle' || e.target.matches?.('input,select,textarea')) return;
+  if (state.gallery || state.mode === 'battle' || e.target.matches?.('input,select,textarea')) return;
   if (e.code === 'ArrowUp' || e.code === 'ArrowDown') { e.preventDefault(); return stepItem(e.code === 'ArrowDown' ? 1 : -1); }
   const p = state.player; if (!p) return;
   if (e.code === 'Space') { e.preventDefault(); setPlaying(!state.playing); }
@@ -1641,6 +1906,13 @@ $('prev').onclick = () => stepFrame(-1); $('next').onclick = () => stepFrame(1);
 $('mirror').onchange = e => { state.mirror = e.target.checked; render(); };
 $('checker').onchange = e => $('stage').classList.toggle('checker', e.target.checked);
 addEventListener('resize', () => state.mode === 'view' && render());
+// 可安装：注册离线脚本（只在 https 或本机地址下可用，直接双击打开文件时跳过）；浏览器允许安装时，在「导入」菜单里露出入口
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+{ let ask = null;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; $('install').hidden = false; });
+  addEventListener('appinstalled', () => { ask = null; $('install').hidden = true; });
+  $('install').onclick = () => { ask?.prompt(); ask = null; $('install').hidden = true; };
+}
 syncEmpty(); renderList();   // 还没导入任何资源时也要把「可下载」的入口画出来
 followLink();
 </script>
