@@ -7,96 +7,112 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<meta name="theme-color" content="#0c0f17">
+<meta name="theme-color" content="#0f1422">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
-  :root { --bg:#f3f5f9; --panel:#fff; --line:#e3e7ee; --text:#1a2233; --sub:#7a8499; --acc:#2f6bff; --acc-soft:rgba(47,107,255,.12); --hover:rgba(26,34,51,.06); --r:10px; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#0c0f17; --panel:#131824; --line:#232a3a; --text:#e6eaf2; --sub:#8490a8; --acc:#5b8cff; --acc-soft:rgba(91,140,255,.18); --hover:rgba(255,255,255,.06); } }
+  /* 整个界面固定深色，和舞台、操作栏连成一体，不跟随系统的浅色 / 深色 */
+  :root { color-scheme:dark; --bg:#090c15; --panel:#0f1422; --panel2:#171d30; --line:#212a40; --text:#e8ecf5; --sub:#8791aa; --acc:#5b8cff; --acc2:#3f6bff; --acc-soft:rgba(91,140,255,.16); --hover:rgba(255,255,255,.06); --r:10px; }
   * { box-sizing:border-box; }
   html { height:100%; overflow:hidden; }
-  body { margin:0; font:14px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--text); display:grid; grid-template-columns:292px minmax(0,1fr); grid-template-rows:minmax(0,1fr); position:fixed; inset:0; }
+  body { margin:0; font:14px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--text); display:grid; grid-template-columns:var(--side, 304px) minmax(0,1fr); grid-template-rows:minmax(0,1fr); position:fixed; inset:0; }
   button, input, select { font:inherit; color:inherit; }
   .mono { font-family:ui-monospace,"SF Mono",Menlo,monospace; font-variant-numeric:tabular-nums; }
 
-  /* 侧栏 */
-  aside { display:flex; flex-direction:column; gap:12px; padding:16px 12px 10px; background:var(--panel); border-right:1px solid var(--line); min-height:0; }
-  .brand { display:flex; align-items:center; gap:10px; padding:0 4px; }
-  .brand svg { width:34px; height:34px; flex-shrink:0; }
-  .brand b { display:block; font-size:15px; letter-spacing:.02em; }
-  .brand small { color:var(--sub); font-size:11.5px; }
-  /* 导入：侧栏右上角一个按钮，点开是三种方式；绑定了文件夹时按钮换成浅色 */
-  .brand > div:first-of-type { flex:1; min-width:0; } .brand small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  #import { display:flex; align-items:center; gap:4px; max-width:112px; padding:6px 12px 6px 9px; border:1px solid transparent; border-radius:8px; background:var(--acc); color:#fff; font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap; transition:filter .15s; }
-  #import:hover { filter:brightness(1.1); }
+  /* ---------- 侧栏 ---------- */
+  aside { position:relative; display:flex; flex-direction:column; gap:10px; padding:14px 12px 10px; min-height:0; min-width:0; background:linear-gradient(180deg, #121829, #0c111e); border-right:1px solid var(--line); }
+  /* 侧栏右边缘的拖拽条：拖动调宽度，双击还原 */
+  #grip { position:absolute; top:0; bottom:0; right:-4px; width:8px; z-index:9; cursor:col-resize; touch-action:none; }
+  #grip::after { content:""; position:absolute; top:0; bottom:0; left:3px; width:2px; background:var(--acc); opacity:0; transition:opacity .15s; }
+  #grip:hover::after, body.sizing #grip::after { opacity:.9; }
+  body.sizing { cursor:col-resize; user-select:none; } body.sizing iframe, body.sizing canvas { pointer-events:none; }
+  .brand { display:flex; align-items:center; gap:10px; padding:2px 4px 4px; }
+  .brand svg { width:32px; height:32px; flex-shrink:0; filter:drop-shadow(0 2px 8px rgba(91,140,255,.45)); }
+  .brand > div:first-of-type { flex:1; min-width:0; }
+  .brand b { display:block; font-size:15.5px; letter-spacing:.03em; }
+  .brand small { display:block; color:var(--sub); font-size:11.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  /* 导入按钮和它的菜单；绑定了文件夹时按钮换成浅色 */
+  #import { display:flex; align-items:center; gap:4px; max-width:112px; padding:7px 13px 7px 10px; border:1px solid transparent; border-radius:10px; background:linear-gradient(135deg, #6f9bff, var(--acc2)); color:#fff; font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap; box-shadow:0 4px 14px rgba(63,107,255,.35); transition:filter .15s,transform .1s; }
+  #import:hover { filter:brightness(1.12); } #import:active { transform:scale(.97); }
   #import span { overflow:hidden; text-overflow:ellipsis; }
   #import svg { width:15px; height:15px; flex-shrink:0; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; }
-  #import.on { background:var(--acc-soft); color:var(--acc); } #import.ask { background:none; border-color:var(--acc); color:var(--acc); }
-  .menu.down > div { top:calc(100% + 8px); bottom:auto; min-width:232px; }
-  .menu > div label { display:block; padding:7px 10px; border-radius:6px; font-size:13px; cursor:pointer; } .menu > div label:hover { background:var(--hover); }
+  #import.on { background:var(--acc-soft); color:var(--acc); box-shadow:none; } #import.ask { background:none; border-color:var(--acc); color:var(--acc); box-shadow:none; }
+  .menu.down > div { top:calc(100% + 8px); bottom:auto; min-width:236px; }
+  .menu > div label { display:block; padding:7px 10px; border-radius:8px; font-size:13px; cursor:pointer; } .menu > div label:hover { background:var(--hover); }
   .menu > div small { display:block; margin-top:1px; color:var(--sub); font-size:11.5px; font-weight:400; white-space:normal; line-height:1.45; }
   .menu > div p { margin:4px 10px 5px; color:var(--sub); font-size:11.5px; }
   .menu input[type=file] { display:none; }
   #watch.on b, #watch.ask b { color:var(--acc); }
   body.nowatch #watch, body.nowatch #gowatch, body.nowatch .orwatch { display:none; }
-  .filt { display:flex; gap:8px; margin-top:-4px; }
-  .filt select { flex:1; min-width:0; padding:5px 6px; border:1px solid var(--line); border-radius:8px; background:var(--bg); font-size:12.5px; cursor:pointer; }
-  .chip { display:flex; align-items:center; flex-shrink:0; padding:5px 10px; border:1px solid var(--line); border-radius:8px; font-size:12.5px; color:var(--sub); cursor:pointer; user-select:none; transition:background .15s,border-color .15s,color .15s; }
-  .chip:hover { background:var(--hover); } .chip input { display:none; }
-  .chip:has(input:checked) { border-color:transparent; background:var(--acc-soft); color:var(--acc); font-weight:600; }
-  #q { width:100%; padding:7px 10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); outline:none; }
+  /* 搜索框：左边一个放大镜，搜索中右边转圈 */
+  .qbox { position:relative; }
+  #q { width:100%; height:38px; padding:0 12px 0 36px; border:1px solid transparent; border-radius:12px; outline:none; transition:border-color .15s,box-shadow .15s;
+    background:var(--panel2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238791aa' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4.5 4.5'/%3E%3C/svg%3E") no-repeat 11px center / 17px; }
+  #q::placeholder { color:var(--sub); }
   #q:focus { border-color:var(--acc); box-shadow:0 0 0 3px var(--acc-soft); }
-  .qbox { position:relative; } .qbox i { position:absolute; right:10px; top:50%; width:16px; height:16px; margin-top:-8px; border-radius:50%; border:2px solid var(--line); border-top-color:var(--acc); opacity:0; pointer-events:none; animation:spin .7s linear infinite; }
+  .qbox i { position:absolute; right:11px; top:50%; width:16px; height:16px; margin-top:-8px; border-radius:50%; border:2px solid var(--line); border-top-color:var(--acc); opacity:0; pointer-events:none; animation:spin .7s linear infinite; }
   .qbox.busy i { opacity:1; } .qbox.busy #q { padding-right:34px; } .qbox.busy #q::-webkit-search-cancel-button { display:none; }
   @keyframes spin { to { transform:rotate(360deg); } }
-  #list { transition:opacity .12s; } #list.busy { opacity:.45; }
-  #list { flex:1; overflow:auto; margin:0 -4px; padding:0 4px; min-height:0; }
-  #list h3 { margin:10px 6px 4px; font-size:11.5px; font-weight:600; color:var(--sub); letter-spacing:.06em; }
-  #list h3:first-child { margin-top:0; }
-  .item { display:flex; align-items:center; gap:10px; padding:5px 8px; border-radius:8px; cursor:pointer; }
+  /* 筛选：一排胶囊 */
+  .filt { display:flex; gap:6px; }
+  .filt select { flex:1; min-width:0; height:30px; padding:0 8px; border:1px solid transparent; border-radius:99px; background:var(--panel2); font-size:12.5px; cursor:pointer; outline:none; }
+  .filt select:focus-visible { border-color:var(--acc); }
+  .chip { display:flex; align-items:center; flex-shrink:0; height:30px; padding:0 11px; border:1px solid transparent; border-radius:99px; background:var(--panel2); font-size:12.5px; color:var(--sub); cursor:pointer; user-select:none; transition:background .15s,color .15s; }
+  .chip:hover { color:var(--text); } .chip input { display:none; }
+  .chip:has(input:checked) { background:var(--acc-soft); color:var(--acc); font-weight:600; }
+  /* 列表 */
+  #list { flex:1; overflow:auto; margin:0 -6px; padding:2px 6px 0; min-height:0; transition:opacity .12s; scrollbar-width:thin; scrollbar-color:#2a3350 transparent; } #list.busy { opacity:.45; }
+  #list h3 { display:flex; align-items:center; gap:8px; margin:12px 4px 6px; font-size:11.5px; font-weight:600; color:var(--sub); letter-spacing:.08em; white-space:nowrap; }
+  #list h3::after { content:""; flex:1; height:1px; background:var(--line); }   /* 标题后面拉一条线 */
+  #list h3:first-child { margin-top:2px; }
+  .item { position:relative; display:flex; align-items:center; gap:10px; padding:6px 8px; border-radius:12px; cursor:pointer; transition:background .12s; }
   .item:hover { background:var(--hover); }
-  .item.on { background:var(--acc-soft); color:var(--acc); font-weight:600; }
-  .th { width:36px; height:36px; flex-shrink:0; border-radius:8px; object-fit:contain; background:radial-gradient(circle at 50% 40%, #2a3558, #0d1222); }
+  .item.on { background:linear-gradient(90deg, rgba(91,140,255,.26), rgba(91,140,255,.07)); box-shadow:inset 3px 0 0 var(--acc); }   /* 选中：左边一道亮条 */
+  .th { width:40px; height:40px; flex-shrink:0; border-radius:10px; object-fit:contain; background:radial-gradient(circle at 50% 40%, #2c3960, #0d1222); box-shadow:inset 0 0 0 1px rgba(255,255,255,.07); }
   .item span { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; line-height:1.3; }   /* 上面名字，下面编号、属性等次要信息 */
   .item span b { font-weight:500; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow-wrap:anywhere; }   /* 名字长了折成两行，再长才省略，完整名字在悬停提示里 */
   .item span small { color:var(--sub); font-size:11.5px; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .item.on span b { font-weight:600; } .item.on span small { color:inherit; opacity:.75; }
-  .item .dl { margin-left:auto; flex-shrink:0; display:grid; place-items:center; width:26px; height:26px; border:0; border-radius:6px; background:none; color:var(--sub); cursor:pointer; opacity:0; transition:opacity .15s,background .15s,color .15s; }
-  .item:hover .dl, .item .dl:focus-visible { opacity:1; } .item .dl:hover { background:var(--acc-soft); color:var(--acc); }
+  .item.on span b { font-weight:600; color:#fff; } .item.on span small { color:#a9c2ff; }
+  /* 行尾的小按钮：收藏、下载、移除，悬停才出现（已收藏的星标常显） */
+  /* 它们浮在行的右端，不占名字的位置；出现时垫一块底色盖住下面的字 */
+  .item .dl { position:absolute; top:50%; right:6px; margin-top:-13px; display:grid; place-items:center; width:26px; height:26px; border:0; border-radius:7px; background:#1c2338; color:var(--sub); cursor:pointer; opacity:0; pointer-events:none; transition:opacity .15s,background .15s,color .15s,right .15s; }
+  .item .save { right:34px; } .item .fav { right:62px; }
+  .item:hover .dl, .item .dl:focus-visible { opacity:1; pointer-events:auto; box-shadow:0 0 0 3px #1c2338; } .item .dl:hover { background:#27304b; color:#fff; }
+  .item:not(:hover) .fav.on { right:6px; background:none; }   /* 收藏过的星标平时停在最右边 */
+  .item:has(.fav.on) span { padding-right:24px; } .item:has(em) .fav.on { display:none; }
   .item .dl svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
-  @media (hover:none) { .item .dl { opacity:.7; } }
-  .item .save, .item .rm { margin-left:-6px; }
+  @media (hover:none) { .item .dl { position:static; margin:0 0 0 -6px; opacity:.7; pointer-events:auto; background:none; box-shadow:none !important; } .item .fav { margin-left:auto; } .item:has(.fav.on) span { padding-right:0; } }   /* 触屏没有悬停，按钮照旧排在行里 */
   .item .fav.on { opacity:1; color:#f5b301; } .item .fav.on svg, .gfav.on svg { fill:#f5b301; }
+  .item .rm:hover { background:#4a2530; color:#ff8a80; }
   /* 最近查看：列表顶上一排小图 */
-  .recents { display:flex; gap:4px; padding:0 4px 6px; overflow-x:auto; scrollbar-width:none; } .recents::-webkit-scrollbar { display:none; }
-  .recents button { flex-shrink:0; padding:2px; border:2px solid transparent; border-radius:11px; background:none; cursor:pointer; line-height:0; }
+  .recents { display:flex; gap:4px; padding:0 2px 4px; overflow-x:auto; scrollbar-width:none; } .recents::-webkit-scrollbar { display:none; }
+  .recents button { flex-shrink:0; padding:2px; border:2px solid transparent; border-radius:13px; background:none; cursor:pointer; line-height:0; transition:border-color .12s; }
   .recents button:hover { border-color:var(--line); } .recents button.on { border-color:var(--acc); }
-  .recents .th { width:40px; height:40px; }
-  .item .rm { } .item .rm:hover { background:rgba(239,90,82,.14); color:#e0483f; }   /* 移除导入 */
   /* 对战时：我方蓝、对方红，行尾带阵营标签 */
   .item em { flex-shrink:0; padding:1px 8px; border-radius:99px; font-style:normal; font-size:11px; font-weight:600; color:#fff; background:var(--acc); }
-  .item.foe { background:rgba(239,90,82,.14); color:#d9453c; } .item.foe em { background:#ef5a52; }
-  .item.me.foe { background:linear-gradient(90deg, var(--acc-soft), rgba(239,90,82,.14)); color:inherit; } .item.me.foe em { background:linear-gradient(90deg, var(--acc), #ef5a52); }
-  .hint.foe { border-color:#ef5a52; background:rgba(239,90,82,.1); } .hint.foe b { color:#d9453c; }
+  .item.foe { background:linear-gradient(90deg, rgba(239,90,82,.26), rgba(239,90,82,.07)); box-shadow:inset 3px 0 0 #ef5a52; } .item.foe span small { color:#ffb3ad; } .item.foe em { background:#ef5a52; }
+  .item.me.foe { background:linear-gradient(90deg, rgba(91,140,255,.26), rgba(239,90,82,.2)); box-shadow:inset 3px 0 0 var(--acc); } .item.me.foe em { background:linear-gradient(90deg, var(--acc), #ef5a52); }
   .item.sub { position:relative; margin-left:18px; }   /* 皮肤缩进挂在原精灵下面 */
   .item.sub::before { content:""; position:absolute; left:-10px; top:-4px; height:calc(50% + 4px); width:8px; border-left:1.5px solid var(--line); border-bottom:1.5px solid var(--line); border-radius:0 0 0 6px; }
+  /* 还没导入的行：左边一条属性色，右边是下载按钮 */
   a.item.get { color:inherit; text-decoration:none; padding:7px 8px; }
-  a.item.get i { width:5px; height:28px; margin:0 1px; flex-shrink:0; border-radius:99px; background:var(--line); }
-  a.item.get > b { display:inline-flex; align-items:center; gap:3px; flex-shrink:0; padding:3px 9px 3px 7px; border-radius:99px; background:var(--acc-soft); color:var(--acc); font-size:11.5px; font-weight:600; transition:background .15s,color .15s; }
-  a.item.get:hover > b, a.item.get:focus-visible > b { background:var(--acc); color:#fff; }
+  a.item.get i { width:5px; height:30px; margin:0 1px; flex-shrink:0; border-radius:99px; background:var(--line); }
+  a.item.get > b { display:inline-flex; align-items:center; gap:3px; flex-shrink:0; padding:3px 10px 3px 8px; border:1px solid rgba(91,140,255,.4); border-radius:99px; color:#9db9ff; font-size:11.5px; font-weight:600; transition:background .15s,color .15s,border-color .15s; }
+  a.item.get:hover > b, a.item.get:focus-visible > b { background:var(--acc); border-color:var(--acc); color:#fff; }
   a.item.get svg { width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
-  .hint { margin:2px 2px 6px; padding:9px 11px; border:1px dashed var(--acc); border-radius:8px; background:var(--acc-soft); font-size:12.5px; line-height:1.55; } .hint b { color:var(--acc); }
-  .empty { color:var(--sub); font-size:12.5px; padding:6px; }
-  .tip { color:var(--sub); font-size:11.5px; text-align:center; padding-top:8px; border-top:1px solid var(--line); }
-  #clear:not([hidden]) { display:block; margin:0 auto 6px; }
+  .hint { margin:2px 2px 6px; padding:9px 12px; border-radius:12px; background:var(--acc-soft); box-shadow:inset 3px 0 0 var(--acc); font-size:12.5px; line-height:1.55; } .hint b { color:#9db9ff; }
+  .hint.foe { background:rgba(239,90,82,.14); box-shadow:inset 3px 0 0 #ef5a52; } .hint.foe b { color:#ff9c94; }
+  .empty { color:var(--sub); font-size:12.5px; padding:6px; text-align:center; }
+  .tip { color:var(--sub); font-size:11px; text-align:center; padding-top:8px; border-top:1px solid var(--line); line-height:1.7; }
+  #clear:not([hidden]) { display:block; margin:0 auto 4px; }
   #clear { border:0; background:none; padding:0; cursor:pointer; color:var(--sub); font-size:11.5px; text-decoration:underline; }
   #clear:hover { color:var(--acc); }
-  kbd { font:11px ui-monospace,Menlo,monospace; padding:1px 5px; border:1px solid var(--line); border-radius:4px; background:var(--bg); }
+  kbd { font:10.5px ui-monospace,Menlo,monospace; padding:1px 5px; border:1px solid var(--line); border-radius:5px; background:var(--panel2); }
 
   /* 主区 */
   main { position:relative; display:flex; flex-direction:column; min-width:0; min-height:0; }
   /* 图鉴：盖在舞台和操作栏上面的大图网格（top 由脚本按顶栏高度设置） */
-  #gallery { position:absolute; left:0; right:0; bottom:0; z-index:8; overflow:auto; padding:0 16px 24px; background:var(--bg); }
+  #gallery { scrollbar-width:thin; scrollbar-color:#2a3350 transparent; position:absolute; left:0; right:0; bottom:0; z-index:8; overflow:auto; padding:0 16px 24px; background:var(--bg); }
   #gallery[hidden] { display:none; }
   #gallery header { position:sticky; top:0; z-index:2; display:flex; align-items:center; gap:10px; padding:12px 0 10px; background:var(--bg); }
   #gallery header b { font-size:15px; } #gcount { margin-right:auto; color:var(--sub); font-size:12.5px; }
@@ -115,13 +131,14 @@
   @media (hover:none) { .gfav { opacity:.8; } }
   .gcard.on { border-color:var(--acc); box-shadow:0 0 0 2px var(--acc-soft); }
   #gempty { padding:70px 20px; text-align:center; color:var(--sub); line-height:1.8; }
-  .top { display:flex; align-items:center; gap:14px; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); min-height:54px; }
-  #title { font-weight:600; font-size:15px; white-space:nowrap; }
-  #seqs { display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; flex:1; }
+  /* ---------- 顶栏：标题、动作、模式切换、音乐 ---------- */
+  .top { display:flex; align-items:center; gap:14px; padding:10px 16px; min-height:58px; background:linear-gradient(180deg, #121829, #0e1321); border-bottom:1px solid var(--line); }
+  #title { font-weight:700; font-size:16px; letter-spacing:.02em; white-space:nowrap; }
+  #seqs { display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; flex:1; padding:2px 24px 2px 0; -webkit-mask-image:linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image:linear-gradient(90deg, #000 calc(100% - 28px), transparent); }   /* 放不下时右端渐隐，可以横向滑 */
   #seqs::-webkit-scrollbar { display:none; }
-  #seqs button { border:0; background:var(--hover); padding:5px 12px; border-radius:99px; cursor:pointer; white-space:nowrap; font-size:13px; transition:background .15s,color .15s; }
-  #seqs button:hover { background:var(--acc-soft); color:var(--acc); }
-  #seqs button.on { background:var(--acc); color:#fff; }
+  #seqs button { border:1px solid transparent; background:var(--panel2); padding:5px 13px; border-radius:99px; cursor:pointer; white-space:nowrap; font-size:13px; color:#c3cbde; transition:background .15s,color .15s,border-color .15s; }
+  #seqs button:hover { border-color:rgba(91,140,255,.5); color:#fff; }
+  #seqs button.on { background:linear-gradient(135deg, #6f9bff, var(--acc2)); color:#fff; font-weight:600; box-shadow:0 3px 10px rgba(63,107,255,.35); }
 
   #stage { flex:1; position:relative; min-height:240px; overflow:hidden;
     background:radial-gradient(ellipse at 50% 42%, #212c4d 0%, #0d1222 62%, #070910 100%); }
@@ -152,9 +169,10 @@
   body.drag #stage { box-shadow:inset 0 0 0 3px var(--acc); }
 
   /* 模式切换 + 对战 */
-  .mode { display:flex; margin-left:auto; flex-shrink:0; padding:3px; border-radius:9px; background:var(--hover); }
-  .mode button { border:0; background:none; padding:4px 14px; border-radius:6px; cursor:pointer; font-size:13px; color:var(--sub); }
-  .mode button.on { background:var(--panel); color:var(--text); font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,.18); }
+  .mode { display:flex; margin-left:auto; flex-shrink:0; padding:3px; border:1px solid var(--line); border-radius:11px; background:#0b0f1a; }
+  .mode button { border:0; background:none; padding:5px 15px; border-radius:8px; cursor:pointer; font-size:13px; color:var(--sub); transition:color .15s,background .15s; }
+  .mode button:hover { color:var(--text); }
+  .mode button.on { background:var(--panel2); color:#fff; font-weight:600; box-shadow:0 1px 0 rgba(255,255,255,.08) inset, 0 2px 8px rgba(0,0,0,.4); }
   body.battle .transport, body.battle #seqs, body:not(.battle) #hud, body:not(.battle) .battlebar { display:none; }
   #hud { position:absolute; inset:12px 12px auto; display:flex; align-items:flex-start; gap:10px; z-index:2; }
   .hp { flex:1; min-width:0; max-width:300px; padding:8px 12px; border-radius:12px; cursor:pointer; color:#fff; background:rgba(10,14,26,.62); backdrop-filter:blur(8px); border:1.5px solid rgba(255,255,255,.14); transition:border-color .15s,box-shadow .15s; }
@@ -208,8 +226,23 @@
   .banner.r { animation-name:banner-r; }
   @keyframes banner-r { 0% { opacity:0; transform:translateX(60px) scaleY(.4); } 12% { opacity:1; transform:none; } 75% { opacity:1; transform:translateX(-12px); } 100% { opacity:0; transform:translateX(-70px); } }
 
-  #bgm { display:flex; align-items:center; gap:5px; height:32px; padding:0 11px 0 8px; flex-shrink:0; border:1px solid var(--line); border-radius:8px; background:none; cursor:pointer; font-size:13px; color:var(--text); transition:background .15s,color .15s,border-color .15s; }
-  #bgm:hover { background:var(--hover); }
+  /* 属性克制表：一个弹窗，上面是双属性计算，下面是完整的表 */
+  #chartbtn { height:34px; padding:0 12px; flex-shrink:0; border:1px solid var(--line); border-radius:11px; background:#0b0f1a; font-size:13px; cursor:pointer; transition:background .15s; } #chartbtn:hover { background:var(--panel2); }
+  #chart { position:fixed; inset:0; z-index:40; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(4,6,12,.72); backdrop-filter:blur(4px); } #chart[hidden] { display:none; }
+  #chart > div { display:flex; flex-direction:column; min-height:0; max-width:100%; max-height:100%; overflow:hidden; border:1px solid #2a3350; border-radius:16px; background:#111626; box-shadow:0 20px 60px rgba(0,0,0,.6); }
+  #chart header { display:flex; align-items:baseline; gap:10px; padding:14px 18px 10px; } #chart header b { font-size:16px; } #chart header small { color:var(--sub); font-size:12px; margin-right:auto; }
+  #chart header button { border:0; background:none; color:var(--sub); font-size:22px; line-height:1; cursor:pointer; }
+  .calc { flex-shrink:0; display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:0 18px 12px; font-size:13px; color:var(--sub); }
+  .calc select { height:30px; padding:0 8px; border:1px solid transparent; border-radius:99px; background:var(--panel2); color:var(--text); font-size:13px; cursor:pointer; }
+  #calcout { flex-basis:100%; display:flex; flex-direction:column; gap:5px; } #calcout div { display:flex; flex-wrap:wrap; align-items:center; gap:5px; }
+  #calcout b { min-width:42px; font-size:13px; color:var(--text); } #calcout span, #chartgrid .h i { display:inline-block; padding:1px 8px; border-radius:99px; font-size:12px; font-style:normal; color:#fff; white-space:nowrap; }
+  #chartwrap { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; padding:0 18px 18px; scrollbar-width:thin; scrollbar-color:#2a3350 transparent; }
+  #chartgrid { display:grid; grid-template-columns:54px repeat(26, 25px); gap:1px; width:max-content; font-size:11.5px; }
+  #chartgrid > * { display:grid; place-items:center; height:25px; border-radius:4px; background:rgba(255,255,255,.035); }
+  #chartgrid .h { background:none; } #chartgrid .col { height:54px; } #chartgrid .col i { writing-mode:vertical-rl; padding:6px 1px; }
+  #chartgrid .x2 { background:#1f6b46; color:#b9f6d4; font-weight:700; } #chartgrid .xh { background:#6b2b2b; color:#ffc2bd; } #chartgrid .x0 { background:#30374a; color:#9aa5bd; }
+  #bgm { display:flex; align-items:center; gap:5px; height:34px; padding:0 12px 0 9px; flex-shrink:0; border:1px solid var(--line); border-radius:11px; background:#0b0f1a; cursor:pointer; font-size:13px; color:var(--text); transition:background .15s,color .15s,border-color .15s; }
+  #bgm:hover { background:var(--panel2); }
   #bgm.on { border-color:transparent; background:var(--acc-soft); color:var(--acc); font-weight:600; }
   #bgm svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
   #bgm:not(.on) .wave, #bgm.on .off { display:none; }
@@ -225,6 +258,7 @@
   .skills .skill { min-width:0; max-width:none; padding:6px 9px 6px 15px; }
   .skills .skill span { display:flex; justify-content:space-between; gap:6px; overflow:hidden; }
   .skills .skill span i { flex-shrink:0; font-style:normal; font-variant-numeric:tabular-nums; }
+  .skills .skill span em { min-width:0; overflow:hidden; text-overflow:ellipsis; font-style:normal; }
   .skills .skill b u { position:absolute; top:-7px; right:7px; margin:0; padding:0 6px; line-height:14px; color:#f5c542; background:#3a3014; border:1px solid rgba(245,197,66,.35); }   /* 「第五」角标挂在卡片右上角，不占名字的位置 */
   /* 第五技能：占两格、排在最前，金色描边，名字放大 */
   .skills .skill.big { grid-column:span 2; order:-1; border-color:rgba(245,197,66,.55); background:linear-gradient(120deg, rgba(245,197,66,.2), rgba(245,197,66,.04) 70%), var(--bg); box-shadow:0 0 14px rgba(245,197,66,.12); }
@@ -252,6 +286,12 @@
   #moves header button { margin-left:auto; border:0; background:none; color:var(--sub); font-size:18px; line-height:1; cursor:pointer; }
   #moves > div { flex:1; overflow:auto; padding:8px; display:flex; flex-direction:column; gap:6px; }
   #moves .skill { max-width:none; }
+  /* 预览顶上的进化链和皮肤：点一下跳过去；还没导入的是虚线 */
+  #petinfo .links { display:flex; flex-wrap:wrap; align-items:center; gap:3px 5px; margin-top:3px; }
+  #petinfo .links em { font-style:normal; font-size:11px; opacity:.6; }
+  #petinfo .lnk { margin:0; padding:1px 9px; background:rgba(255,255,255,.14); }
+  #petinfo .lnk:hover { background:rgba(255,255,255,.26); } #petinfo .lnk.cur { background:var(--acc); }
+  #petinfo .lnk.off { background:none; box-shadow:inset 0 0 0 1px rgba(255,255,255,.4); opacity:.8; }
   #petinfo button { pointer-events:auto; margin-left:2px; border:0; padding:1px 10px; border-radius:99px; font:inherit; font-size:12px; color:#fff; background:var(--acc); cursor:pointer; }
 
   /* 预览的视图切换（动画 / 海报 / 资料卡）和海报画布 */
@@ -306,7 +346,7 @@
   #export { display:flex; align-items:center; gap:5px; height:32px; padding:0 12px 0 9px; border:1px solid var(--line); border-radius:8px; background:none; font-size:13px; cursor:pointer; transition:background .15s; }
   #export:hover { background:var(--hover); }
   #export svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
-  .menu > div { position:absolute; right:0; bottom:calc(100% + 8px); z-index:10; min-width:168px; padding:5px; border:1px solid var(--line); border-radius:10px; background:var(--panel); box-shadow:0 8px 28px rgba(0,0,0,.28); }
+  .menu > div { position:absolute; right:0; bottom:calc(100% + 8px); z-index:10; min-width:168px; padding:6px; border:1px solid #2a3350; border-radius:12px; background:#161c2e; box-shadow:0 12px 34px rgba(0,0,0,.55); }
   .menu > div[hidden] { display:none; }
   .menu > div button { display:block; width:100%; padding:7px 10px; border:0; border-radius:6px; background:none; text-align:left; font-size:13px; cursor:pointer; white-space:nowrap; }
   .menu > div b { font-weight:500; }
@@ -345,6 +385,7 @@
     .mode { margin-left:0; }
     #bgm { padding:0 8px; gap:0; font-size:0; }
     #seqs { order:3; flex:none; width:100%; }
+    #grip { display:none; }
     #seqs:empty { display:none; }
     #petinfo { left:8px; top:8px; max-width:calc(100% - 16px); font-size:11.5px; }
     #hint { padding:12px; } #hint > div { padding:18px; } #hint .orwatch { display:none; }   /* 手机上基本用不了绑定文件夹，引导里不提 */
@@ -365,12 +406,14 @@
     #turn { position:absolute; left:50%; top:calc(100% + 8px); transform:translateX(-50%); margin:0; }
     .hp.sel u::after { content:"去精灵库选一只"; }
     #toast { bottom:calc(66px + env(safe-area-inset-bottom)); }
+    #chartbtn { padding:0 9px; } #chart { padding:8px; }
     #gallery { padding:0 10px 16px; } #ggrid { grid-template-columns:repeat(auto-fill, minmax(100px, 1fr)); gap:8px; }
   }
 </style>
 </head>
 <body>
 <aside>
+  <div id="grip" title="拖动调整宽度，双击还原"></div>
   <div class="brand">
     <svg viewBox="0 0 34 34"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#6ea0ff"/><stop offset="1" stop-color="#2f4bd8"/></linearGradient></defs><circle cx="17" cy="17" r="10" fill="url(#lg)"/><ellipse cx="17" cy="17" rx="16" ry="5.2" fill="none" stroke="#8fb4ff" stroke-width="1.6" transform="rotate(-22 17 17)"/><circle cx="13.5" cy="13.5" r="2.6" fill="#fff" opacity=".35"/></svg>
     <div><b>赛尔号动画播放器</b><small>Unity 资源包播放</small></div>
@@ -388,7 +431,7 @@
   <div class="tip"><button id="clear" hidden>清空已保存的资源</button><kbd>空格</kbd> 播放 / 暂停 · <kbd>←</kbd> <kbd>→</kbd> 逐帧 · <kbd>↑</kbd> <kbd>↓</kbd> 切换<br>滚轮缩放 · 拖动平移 · 双击还原</div>
 </aside>
 <main>
-  <div class="top"><div id="title">未选择动画</div><div id="seqs"></div><div class="mode"><button data-m="view" class="on">预览</button><button data-m="battle">对战</button><button data-m="gallery">图鉴</button></div><button id="bgm" title="背景音乐（也可以拖入 mp3 等音频文件替换）"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5V5.5L7.5 9.5H4z"/><path class="wave" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>音乐</button></div>
+  <div class="top"><div id="title">未选择动画</div><div id="seqs"></div><div class="mode"><button data-m="view" class="on">预览</button><button data-m="battle">对战</button><button data-m="gallery">图鉴</button></div><button id="chartbtn" title="属性克制表">克制</button><button id="bgm" title="背景音乐（也可以拖入 mp3 等音频文件替换）"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5V5.5L7.5 9.5H4z"/><path class="wave" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>音乐</button></div>
   <div id="stage">
     <canvas id="gl"></canvas><canvas id="c2d"></canvas>
     <div id="info"></div>
@@ -451,6 +494,11 @@
   <button data-t="play"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M10 8.5v7l6-3.5z"/></svg>播放</button>
 </nav>
 <div id="toast" hidden></div>
+<div id="chart" hidden><div>
+  <header><b>属性克制表</b><small>行是攻击方，列是防守方；空白是 1 倍</small><button id="chartx" title="关闭">×</button></header>
+  <div class="calc">防守方的属性<select id="cdef1"></select><select id="cdef2"></select><div id="calcout"></div></div>
+  <div id="chartwrap"><div id="chartgrid"></div></div>
+</div></div>
 <div id="tip" hidden></div>
 <script src="unity.js"></script>
 <script src="data.js"></script>
@@ -639,7 +687,8 @@ function petInfo(id) {   // 皮肤沿用原精灵的数值和技能
   const sk = DATA.skins[id], p = DATA.pets[sk ? sk[1] : id];
   return p && { name: sk ? sk[0] : p[0], type: p[1], hp: p[2], atk: p[3], def: p[4], spa: p[5], spd: p[6], spe: p[7], moves: p[8], hidden: p[9] || [] };
 }
-const moveInfo = id => { const m = DATA.moves[id]; return m && { id: +id, name: names.moves[id] || m[0], cat: m[1], power: m[2], pp: m[3], type: m[4], acc: m[5], fx: m[6] || [], args: m[7] || [] }; };
+const moveInfo = id => { const m = DATA.moves[id]; return m && { id: +id, name: names.moves[id] || m[0], cat: m[1], power: m[2], pp: m[3], type: m[4], acc: m[5], fx: m[6] || [], args: m[7] || [], pri: DATA.pri?.[id] || 0 }; };
+const priText = m => m.pri ? `先制 ${m.pri > 0 ? '+' : ''}${m.pri}` : '';
 // 技能效果说明：把技能自带的参数填进说明模板。说明文字在本地的 text.js 里，没有它时只能给出效果的分类标签
 const TEXT = window.SEER_TEXT || { fx: {}, status: {} };
 const STAT = ['攻击', '防御', '特攻', '特防', '速度', '命中'];
@@ -664,7 +713,7 @@ function skillCard(m, { detail = false, sub = '', pp = '' } = {}) {
   b.innerHTML = '<b></b><span></span>'; b.firstChild.textContent = m.name;
   if (m.hidden) b.firstChild.appendChild(Object.assign(document.createElement('u'), { textContent: '第五' }));
   b.lastChild.textContent = sub || moveMeta(m);
-  if (pp) b.lastChild.appendChild(Object.assign(document.createElement('i'), { textContent: pp }));   // 对战里右侧显示剩余 PP
+  if (pp) { b.lastChild.textContent = ''; b.lastChild.append(Object.assign(document.createElement('em'), { textContent: sub || moveMeta(m) }), Object.assign(document.createElement('i'), { textContent: pp })); }   // 对战里右侧显示剩余 PP；位置不够时省略的是左边的类别和威力，PP 始终完整
   const lines = moveDesc(m);
   if (detail) for (const t of lines) b.appendChild(Object.assign(document.createElement('p'), { textContent: t }));
   else {   // 悬停片刻才出浮层；点下去出招时立刻收起，出招动画期间也不再弹出，免得挡住战斗
@@ -677,7 +726,7 @@ function skillCard(m, { detail = false, sub = '', pp = '' } = {}) {
 function showTip(el, m, lines) {
   const tip = $('tip'); tip.innerHTML = '<h4></h4><div class="meta"></div>'; tip.firstChild.textContent = m.name;
   if (m.hidden) tip.firstChild.appendChild(Object.assign(document.createElement('u'), { textContent: '第五技能' }));
-  tip.children[1].textContent = [moveMeta(m), m.acc ? `命中 ${m.acc}` : '', m.pp ? `PP ${m.pp}` : ''].filter(Boolean).join(' · ');
+  tip.children[1].textContent = [moveMeta(m), m.acc ? `命中 ${m.acc}` : '', m.pp ? `PP ${m.pp}` : '', priText(m)].filter(Boolean).join(' · ');
   for (const t of lines) tip.appendChild(Object.assign(document.createElement('p'), { textContent: t }));
   if (m.fx?.length) tip.appendChild(Object.assign(document.createElement('p'), { className: 'g', textContent: m.fx.every(id => SIM.has(id)) ? '对战里会按这些效果结算' : m.fx.some(id => SIM.has(id)) ? '对战里只结算其中一部分效果' : '对战里只算伤害，附加效果没有模拟' }));
   if (!lines.length) tip.appendChild(Object.assign(document.createElement('p'), { className: 'g', textContent: m.fx?.length ? '有附加效果（本地没有说明文字）' : '没有附加效果' }));
@@ -697,7 +746,7 @@ function renderMoves(info) {
   const ms = ids.map(id => { const m = moveInfo(id); return m && { ...m, hidden: info.hidden.includes(id) }; }).filter(Boolean);
   box.querySelector('small').textContent = ms.length ? `${ms.length} 个，点击播放动画` : '';
   for (const m of ms) {
-    const k = moveSeq(state.player.seqs, m), b = skillCard(m, { detail: true, sub: [moveMeta(m), m.acc ? `命中 ${m.acc}` : '', `PP ${m.pp}`].filter(Boolean).join(' · ') });
+    const k = moveSeq(state.player.seqs, m), b = skillCard(m, { detail: true, sub: [moveMeta(m), m.acc ? `命中 ${m.acc}` : '', `PP ${m.pp}`, priText(m)].filter(Boolean).join(' · ') });
     b.disabled = k < 0; b.onclick = () => { pickSeq(k); setPlaying(true); }; list.appendChild(b);
   }
   if (!ms.length) box.hidden = true;
@@ -844,9 +893,32 @@ async function open(item, el) {
     }
     const count = renderMoves(pi || null);
     if (count) { const b = Object.assign(document.createElement('button'), { textContent: `技能 ${count}` }); b.onclick = () => { $('moves').hidden = !$('moves').hidden; state.movesOpen = !$('moves').hidden; }; box.appendChild(b); $('moves').hidden = !state.movesOpen; }
+    renderLinks(item, box);
     state.title = (item.kind === 'pet' ? '精灵 ' : '装扮 ') + label(item);
     pickSeq(0); syncView();
   } catch (e) { $('info').textContent = `${item.id} 解析失败：${e.message}`; }
+}
+// 进化链和皮肤：从数据里把同一条进化线、同一只精灵的各个皮肤串起来
+const SKINS_OF = {}, EVO_FROM = {};
+for (const [sid, v] of Object.entries(DATA.skins)) (SKINS_OF[v[1]] ??= []).push(sid);
+for (const [id, v] of Object.entries(DATA.evo || {})) EVO_FROM[v[0]] ??= id;
+function evoChain(id) {
+  let root = String(id), g = 0; while (EVO_FROM[root] && g++ < 10) root = String(EVO_FROM[root]);
+  const out = [root]; g = 0; while (DATA.evo?.[out.at(-1)] && g++ < 10) out.push(String(DATA.evo[out.at(-1)][0]));
+  return out;
+}
+function renderLinks(item, box) {
+  if (item.kind !== 'pet') return;
+  const base = String(petKey(item.id)), chain = evoChain(base), skins = SKINS_OF[base] || [];
+  const btn = (id, text) => {   // 已导入的直接切过去；没导入的去左侧把它搜出来
+    const x = library.get('pet:' + id), b = Object.assign(document.createElement('button'), { className: 'lnk' + (String(id) === item.id ? ' cur' : '') + (x ? '' : ' off'), textContent: text });
+    b.title = x ? '点击查看' : HASH?.pets[id] ? '还没导入，点击去精灵库里找到它下载' : '还没导入';
+    b.onclick = () => { if (x) { link = null; open(x); } else focusSearch(String(id)); };
+    return b;
+  };
+  const row = (label, nodes) => { const d = Object.assign(document.createElement('div'), { className: 'links' }); d.append(Object.assign(document.createElement('i'), { textContent: label }), ...nodes); box.appendChild(d); };
+  if (chain.length > 1) row('进化', chain.flatMap((id, k) => [...(k ? [Object.assign(document.createElement('em'), { textContent: `Lv.${DATA.evo[chain[k - 1]][1]} →` })] : []), btn(id, petName(id) || id)]));
+  if (skins.length) row('皮肤', [btn(base, '原版'), ...skins.map(sid => btn(sid, DATA.skins[sid][0]))]);
 }
 // 缩略图：滚动到可见才生成，排队逐个处理。精灵用待机第一帧，画完立刻释放贴图，避免十几张大图同时占显存
 const THUMB = 160;   // 列表里显示得小，图鉴里显示得大，按大的生成
@@ -1093,7 +1165,7 @@ function removeItem(x) {
   const dir = watch.dir;
   if (inWatch(x) && !shared) acts.push({ label: '删除本地文件', danger: true, fn: async b => {
     if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = '确认删除？删了找不回'; return; }
-    try { if (await dir.requestPermission({ mode: 'readwrite' }) !== 'granted') throw new Error('没有拿到写入这个文件夹的权限'); await dir.removeEntry(fname); toast(`已删除本地文件 ${dir.name}/${fname}`); }
+    try { if (await dir.requestPermission({ mode: 'readwrite' }) !== 'granted') throw new Error('没有拿到写入这个文件夹的权限'); await (x.file._parent || dir).removeEntry(fname); toast(`已删除本地文件 ${dir.name}/${x.file._rel || fname}`); }
     catch (e) { toast(`删除失败：${e.message}`); }
   } });
   toast(`已从列表移除「${x.kind !== 'cloth' && petName(x.id) || x.id}」。本地文件：${fileLabel(x)}` + (inWatch(x) ? shared ? '（这个文件里还有别的动画，没有一起删）' : '，不删的话刷新后会重新出现' : '。浏览器不知道它在哪个文件夹，可以按文件名在访达 / 资源管理器里搜'), acts);
@@ -1208,7 +1280,14 @@ function toast(text, acts = []) {
 }
 // 一个已导入的动画对应磁盘上的哪个文件。浏览器不会告诉网页完整路径，只知道文件名；绑定文件夹里的还知道文件夹名
 const inWatch = x => !!watch.dir && watch.files.has(x.file);
-const fileLabel = x => inWatch(x) ? `${watch.dir.name}/${x.file.name}` : x.file.webkitRelativePath || x.file.name;
+const fileLabel = x => inWatch(x) ? `${watch.dir.name}/${x.file._rel || x.file.name}` : x.file.webkitRelativePath || x.file._rel || x.file.name;
+// 绑定的文件夹连同子文件夹一起找（最多往下 4 层），带出每个文件的相对路径和它所在的文件夹
+async function* walkDir(dir, prefix = '', depth = 0) {
+  for await (const h of dir.values()) {
+    if (h.kind === 'file') yield { h, parent: dir, rel: prefix + h.name };
+    else if (depth < 4 && !h.name.startsWith('.')) yield* walkDir(h, prefix + h.name + '/', depth + 1);
+  }
+}
 // linked：来自绑定的文件夹，不往浏览器里再存一份；pre：调用前已经登记进列表的条目；select：导入后自动选中新来的第一只
 async function addFiles(files, restored = false, linked = false, pre = [], select = true) {
   const errs = [], before = library.size - pre.length, keep = [], had = new Set(library.keys());
@@ -1273,12 +1352,12 @@ async function watchScan() {
   watch.busy = true;
   try {
     const byHash = HASH ? Object.fromEntries(Object.entries(HASH.pets).map(([id, [h, size]]) => [h, [id, size]])) : {}, rest = [], pre = []; let n = 0;
-    for await (const h of d.values()) {
-      if (h.kind !== 'file' || watch.seen.has(h.name) || /\.(part|crdownload|download|tmp)$/i.test(h.name)) continue;
-      const f = await h.getFile(), known = byHash[h.name]; watch.files.add(f);
+    for await (const { h, parent, rel } of walkDir(d)) {
+      if (watch.seen.has(rel) || /\.(part|crdownload|download|tmp)$/i.test(h.name)) continue;
+      const f = await h.getFile(), known = byHash[h.name]; watch.files.add(f); f._rel = rel; f._parent = parent;
       if (++n % 200 === 0) $('info').textContent = `读取文件夹 ${n}…`;
       if (Date.now() - f.lastModified < 1500) continue;   // 可能还在写入，下一轮再看
-      watch.seen.add(h.name);
+      watch.seen.add(rel);
       // 官方的文件名就是 hash，对得上清单就直接登记，不用打开文件；其余的只收资源包和播放器自己导出的文件，文件夹里别的东西一概不碰
       if (known && known[1] === f.size) { if (!library.has('pet:' + known[0])) { const x = { kind: 'pet', id: known[0], file: f }; library.set('pet:' + known[0], x); pre.push(x); } }
       else if (/\.seerpet$/i.test(f.name) || new TextDecoder().decode(await f.slice(0, 7).arrayBuffer()) === 'UnityFS') rest.push(f);
@@ -1348,7 +1427,7 @@ async function followLink(t = readLink()) {
 addEventListener('hashchange', () => followLink());
 // 拖放：支持文件和文件夹（递归）
 const walk = entry => new Promise(ok => {
-  if (entry.isFile) return entry.file(f => ok([f]), () => ok([]));
+  if (entry.isFile) return entry.file(f => { f._rel = entry.fullPath.replace(/^\//, ''); ok([f]); }, () => ok([]));   // 拖进来的文件夹：记下相对路径，之后好告诉用户它在哪
   const rd = entry.createReader(), all = [];
   const next = () => rd.readEntries(async es => { if (!es.length) return ok((await Promise.all(all.map(walk))).flat()); all.push(...es); next(); });
   next();
@@ -1502,24 +1581,32 @@ function buildSkills(p, id) {
   });
   return out;
 }
-const mkSide = () => ({ item: null, p: null, seq: 0, frame: 0, acc: 0, hp: 0, max: 0, flash: 0, alpha: 1, info: null, skills: [], cur: null, stage: [0, 0, 0, 0, 0, 0], miss: false });
+const mkSide = () => ({ item: null, p: null, seq: 0, frame: 0, acc: 0, hp: 0, max: 0, flash: 0, alpha: 1, info: null, skills: [], cur: null, stage: [0, 0, 0, 0, 0, 0], miss: false, status: null, buffs: newBuffs() });
 /* 对战里结算的技能效果（按出现次数挑的最常见的几种，其余只显示说明）：
    4 / 5：一定概率改变自己 / 对手某项能力的等级；585：直接改变自己六项能力的等级；3：解除自己的能力下降；33：消除对手的能力提升；
    1：造成伤害的一半回复给自己；2：对手体力不到一半时威力翻倍。
    能力等级 −6 ~ +6，对应的倍率是 (2 + n) / 2 或 2 / (2 − n)，顺序同 STAT：攻击、防御、特攻、特防、速度、命中 */
-const SIM = new Set([1, 2, 3, 4, 5, 33, 585]), STAT_S = ['攻击', '防御', '特攻', '特防', '速度', '命中'];
+const SIM = new Set([1, 2, 3, 4, 5, 33, 585, 10, 11, 12, 14, 15, 16, 20, 22, 47, 48, 57, 58, 191, 843]), STAT_S = ['攻击', '防御', '特攻', '特防', '速度', '命中'];
+/* 异常状态和回合类效果（第二批）：
+   10 / 11 / 12 / 14 / 15 / 16：一定概率让对手麻痹、中毒、烧伤、冻伤、害怕、睡眠；22 / 20：让对手 / 自己疲惫若干回合
+   麻痹、害怕、睡眠、疲惫是控制类，这回合不能行动（睡眠被打到会醒）；中毒、烧伤、冻伤每到对手行动时掉最大体力的 1/8，烧伤还让攻击威力减半
+   游戏的说明里没有写持续几回合，这里统一按控制类 2 回合、其余 3 回合算；同一时间只带一种异常
+   843：之后 N 回合自己的技能先制 +M；48 / 191：N 回合内免疫异常（191 还会反弹给对方）；47：N 回合内免疫能力下降；58：之后 N 回合必定暴击；57：N 回合内每回合回复最大体力的 1/M */
+const AILMENT = { 10: '麻痹', 11: '中毒', 12: '烧伤', 14: '冻伤', 15: '害怕', 16: '睡眠' }, CTL = new Set(['麻痹', '害怕', '睡眠', '疲惫']), DOT = new Set(['中毒', '烧伤', '冻伤']);
+const newBuffs = () => ({ pri: 0, priLv: 0, immune: 0, reflect: false, noDown: 0, crit: 0, regen: 0, regenDiv: 8 });   // 各项是剩余回合数
+const resetSide = x => Object.assign(x, { stage: [0, 0, 0, 0, 0, 0], miss: false, status: null, buffs: newBuffs() });
 const stageMul = n => n >= 0 ? (2 + n) / 2 : 2 / (2 - n);
 const parseFx = m => { let i = 0; return (m.fx || []).map(id => { const n = DATA.fx[id]?.[0] || 0, args = (m.args || []).slice(i, i + n); i += n; return { id, args }; }); };
 const battle = {
-  sides: [mkSide(), mkSide()], active: 0, turn: 1, attacker: -1, auto: false, next: 0, wait: 0, ko: false, free: false, queue: [], pending: 0,
+  sides: [mkSide(), mkSide()], active: 0, turn: 1, attacker: -1, auto: false, next: 0, wait: 0, ko: false, free: false, queue: [], pending: 0, skipT: 0, skipSide: 0,
   get ready() { return this.sides.every(s => s.p); },
-  get busy() { return !this.ready || this.attacker >= 0 || this.queue.length > 0 || this.pending > 0; },
+  get busy() { return !this.ready || this.attacker >= 0 || this.queue.length > 0 || this.pending > 0 || this.skipT > 0; },
   idx: (s, name) => Math.max(0, s.p.seqs.indexOf(name)),
   // 上场：有 appear 动作就播，没有则从白色剪影淡入；体力和 PP 回满
   enter(s) {
     const a = s.p.seqs.indexOf('appear');
     s.skills.forEach(k => k.left = k.pp || 5);
-    Object.assign(s, { stage: [0, 0, 0, 0, 0, 0], miss: false, frame: 0, acc: 0, hp: s.max, alpha: 0, seq: a >= 0 ? a : this.idx(s, 'standby'), flash: a >= 0 ? 0 : 1.6 });
+    resetSide(s); Object.assign(s, { frame: 0, acc: 0, hp: s.max, alpha: 0, seq: a >= 0 ? a : this.idx(s, 'standby'), flash: a >= 0 ? 0 : 1.6 });
   },
   assign(item, i = this.active) {
     if (item.kind !== 'pet') return void ($('info').textContent = '对战模式只能选择精灵');
@@ -1531,37 +1618,57 @@ const battle = {
     const f = petInfo(item.id) || {}, st = (v, add) => (v || 100) * 2 + add;
     s.info = { type: f.type || 0, atk: st(f.atk, 99), def: st(f.def, 99), spa: st(f.spa, 99), spd: st(f.spd, 99), spe: st(f.spe, 99) };
     s.max = st(f.hp, 204); s.skills = buildSkills(s.p, item.id);
-    this.enter(s); o.hp = o.max; o.stage = [0, 0, 0, 0, 0, 0]; this.turn = 1; this.ko = false; this.queue = []; this.pending = 0;   // 换人即重开一局
+    this.enter(s); o.hp = o.max; resetSide(o); this.turn = 1; this.ko = false; this.queue = []; this.pending = 0;   // 换人即重开一局
     if (!o.p) this.active = 1 - i;
     $('info').textContent = ''; this.ui(); renderList(); writeLink();
   },
-  // 点了第 i 方的第 k 个技能。回合制下另一方随机选一个，速度快的先出手；「自由出招」时点哪个放哪个
+  // 点了第 i 方的第 k 个技能。回合制下另一方随机选一个，先比先制等级，再比速度；「自由出招」时点哪个放哪个
   cast(i, k) {
     const s = this.sides[i], sk = s.skills[k];
     if (this.busy || !sk || sk.left <= 0) return;
     if (this.free) return this.act(i, k);
     const o = this.sides[1 - i], opts = o.skills.map((_, n) => n).filter(n => o.skills[n].left > 0), spd = j => this.sides[j].info.spe * stageMul(this.sides[j].stage[4]);
+    const prio = ([j, n]) => (this.sides[j].skills[n].pri || 0) + (this.sides[j].buffs.pri > 0 ? this.sides[j].buffs.priLv : 0);
     const mine = [i, k], theirs = opts.length ? [1 - i, opts[Math.random() * opts.length | 0]] : null;
-    this.queue = !theirs ? [mine] : spd(i) > spd(1 - i) || (spd(i) === spd(1 - i) && Math.random() < .5) ? [mine, theirs] : [theirs, mine];
+    const first = !theirs || (prio(mine) !== prio(theirs) ? prio(mine) > prio(theirs) : spd(i) !== spd(1 - i) ? spd(i) > spd(1 - i) : Math.random() < .5);
+    this.queue = !theirs ? [mine] : first ? [mine, theirs] : [theirs, mine];
     this.advance();
   },
   advance() { const a = this.queue.shift(); if (a) this.act(a[0], a[1]); },
   act(i, k) {
-    const s = this.sides[i], sk = s.skills[k];
+    const s = this.sides[i], o = this.sides[1 - i], sk = s.skills[k];
+    if (o.status && DOT.has(o.status.name)) {   // 对手身上的持续伤害，在我方行动开始时结算
+      const n = Math.min(o.hp, Math.round(o.max / 8)); o.hp -= n; this.float(1 - i, `${o.status.name} -${n}`);
+      if (!o.hp) { this.ko = true; sfx.play('ko'); return this.idle(i); }
+    }
+    if (s.status && CTL.has(s.status.name)) { this.float(i, `${s.status.name}，无法行动`); return this.idle(i); }   // 控制类异常：这回合动不了
+    if (s.buffs.regen > 0) { const n = Math.min(s.max - s.hp, Math.round(s.max / s.buffs.regenDiv)); if (n > 0) { s.hp += n; this.float(i, `+${n}`, true); } }
     sk.left--; s.cur = sk; Object.assign(s, { seq: sk.seq, frame: 0, acc: 0 }); this.attacker = i;
     s.miss = sk.cat !== 2 && sk.acc > 0 && sk.acc < 100 && Math.random() * 100 >= sk.acc * stageMul(s.stage[5]);   // 命中率在出手时就定下来
-    sfx.play('cast'); this.banner(i, sk.name); this.ui();
+    this.banner(i, sk.name); this.ui();
+  },
+  idle(i) { this.skipSide = i; this.skipT = .9; this.ui(); },   // 这回合没有出招动画：停一下再往下走
+  finish(i) {   // 第 i 方的行动结束：自己的异常和各种持续效果过掉一回合，再决定接下来轮到谁
+    const s = this.sides[i];
+    this.attacker = -1; this.wait = .5;
+    if (s.status && --s.status.turns <= 0) { this.float(i, `${s.status.name}解除`, true); s.status = null; }
+    for (const k of ['pri', 'immune', 'noDown', 'crit', 'regen']) if (s.buffs[k] > 0) s.buffs[k]--;
+    if (this.ko) { this.ko = false; this.turn = 1; this.queue = []; this.sides.forEach(x => { x.hp = x.max; resetSide(x); x.skills.forEach(k => k.left = k.pp || 5); }); }   // 有一方倒下则回满重开
+    else if (this.queue.length) this.pending = .45;   // 这一回合另一方还没出手，稍等一下接着来
+    else { this.turn++; this.next = 1 - i; }          // 双方都出过手（或自由出招）：回合 +1
+    if (!s.skills.some(k => k.left > 0)) s.skills.forEach(k => k.left = k.pp || 5);   // PP 全部用完就回满
+    this.ui();
   },
   // 出招方 i 的动画走到 action_hit 帧：先算伤害，再结算附加效果
   hit(i) {
     const a = this.sides[i], sk = a.cur, self = sk.cat === 2, t = this.sides[1 - i], fx = parseFx(sk);
     if (a.miss) { a.miss = false; this.float(1 - i, '未命中'); return this.ui(); }
-    let eff = 1;
+    const notes = [[], []]; let eff = 1, known = false;   // notes：每一方头上要依次飘的字
     if (!self) {
       eff = effect(sk.type, t.info.type);
-      const crit = Math.random() < 1 / 16, stab = sk.type && sk.type === a.info.type ? 1.5 : 1;
+      const crit = a.buffs.crit > 0 || Math.random() < 1 / 16, stab = sk.type && sk.type === a.info.type ? 1.5 : 1;
       const A = (sk.cat ? a.info.spa : a.info.atk) * stageMul(a.stage[sk.cat ? 2 : 0]), Df = (sk.cat ? t.info.spd : t.info.def) * stageMul(t.stage[sk.cat ? 3 : 1]);
-      const power = (sk.power || 60) * (fx.some(f => f.id === 2) && t.hp < t.max / 2 ? 2 : 1);
+      const power = (sk.power || 60) * (fx.some(f => f.id === 2) && t.hp < t.max / 2 ? 2 : 1) * (a.status?.name === '烧伤' ? .5 : 1);
       const n = eff ? Math.max(1, Math.round((42 * power * A / Df / 50 + 2) * stab * eff * (crit ? 1.5 : 1) * (.85 + Math.random() * .15))) : 0;
       t.hp = Math.max(0, t.hp - n);
       if (n) {
@@ -1569,21 +1676,41 @@ const battle = {
         if (h >= 0) Object.assign(t, { seq: h, frame: 0, acc: 0 });
         t.flash = 1; this.shake(sk.cat ? 13 : 7);   // 受击闪白 + 震屏
         if (!t.hp) this.ko = true;
+        else if (t.status?.name === '睡眠') { t.status = null; notes[1 - i].push(['睡眠解除', true]); }   // 被打醒
         if (fx.some(f => f.id === 1)) { const back = Math.min(a.max - a.hp, Math.round(n / 2)); if (back > 0) { a.hp += back; setTimeout(() => this.float(i, `+${back}`, true), 260); } }
       }
       sfx.play(sk.cat ? 'blast' : 'hit'); if (!t.hp) sfx.play('ko');
       this.float(1 - i, !t.hp ? '击败！' : !eff ? '无效' : (crit ? '暴击 ' : '') + (eff > 1 ? '克制 ' : eff < 1 ? '微弱 ' : '') + `-${n}`);
     }
-    // 附加效果。打不中属性免疫的对手时，针对对手的效果也不生效
-    const notes = [[], []]; let known = false;
-    const bump = (j, st, lv) => { const sd = this.sides[j], was = sd.stage[st]; sd.stage[st] = Math.max(-6, Math.min(6, was + lv)); if (sd.stage[st] !== was) notes[j].push([`${STAT_S[st]} ${lv > 0 ? '+' : ''}${lv}`, lv > 0]); };
+    // 附加效果。属性免疫（打出「无效」）时，针对对手的效果也不生效
+    const roll = pct => Math.random() * 100 < pct;
+    const bump = (j, st, lv) => {
+      const sd = this.sides[j], was = sd.stage[st];
+      if (lv < 0 && sd.buffs.noDown > 0) return void notes[j].push(['免疫弱化', true]);
+      sd.stage[st] = Math.max(-6, Math.min(6, was + lv)); if (sd.stage[st] !== was) notes[j].push([`${STAT_S[st]} ${lv > 0 ? '+' : ''}${lv}`, lv > 0]);
+    };
+    const afflict = (j, name, turns) => {   // 给第 j 方上异常：免疫的挡掉，带反弹的还给出招方；已经有异常的不叠加
+      const sd = this.sides[j], me = this.sides[i];
+      if (sd.buffs.immune > 0) { notes[j].push(['免疫异常', true]); if (sd.buffs.reflect && j !== i && !me.status && !(me.buffs.immune > 0)) { me.status = { name, turns }; notes[i].push([`${name}（被反弹）`, false]); } return; }
+      if (sd.status || !sd.hp) return;
+      sd.status = { name, turns }; notes[j].push([name, false]);
+    };
     for (const f of fx) {
       if (!SIM.has(f.id)) continue;
-      known = true;
-      if (f.id === 4 || f.id === 5) { const [st, chance, lv] = f.args, j = f.id === 4 ? i : 1 - i; if (st >= 0 && st < 6 && lv && (j === i || eff) && Math.random() * 100 < chance) bump(j, st, lv); }
-      else if (f.id === 585) f.args.forEach((lv, st) => { if (lv && st < 6) bump(i, st, lv); });
+      known = true; const g = f.args;
+      if (f.id === 4 || f.id === 5) { const j = f.id === 4 ? i : 1 - i; if (g[0] >= 0 && g[0] < 6 && g[2] && (j === i || eff) && roll(g[1])) bump(j, g[0], g[2]); }
+      else if (f.id === 585) g.forEach((lv, st) => { if (lv && st < 6) bump(i, st, lv); });
       else if (f.id === 3 && a.stage.some(v => v < 0)) { a.stage = a.stage.map(v => Math.max(0, v)); notes[i].push(['解除弱化', true]); }
       else if (f.id === 33 && eff && t.stage.some(v => v > 0)) { t.stage = t.stage.map(v => Math.min(0, v)); notes[1 - i].push(['强化被消除', false]); }
+      else if (AILMENT[f.id]) { if (eff && roll(g[0])) afflict(1 - i, AILMENT[f.id], CTL.has(AILMENT[f.id]) ? 2 : 3); }
+      else if (f.id === 22) { if (eff && roll(g[0])) afflict(1 - i, '疲惫', g[1] || 1); }
+      else if (f.id === 20) { if (roll(g[0])) afflict(i, '疲惫', g[1] || 1); }
+      // 下面几种是「之后 N 回合」的持续效果。每方行动结束时回合数减一，施放的这一回合也算一次，所以多记一回合
+      else if (f.id === 843) { a.buffs.pri = g[0] + 1; a.buffs.priLv = g[1] || 1; notes[i].push([`先制 +${a.buffs.priLv}`, true]); }
+      else if (f.id === 48 || f.id === 191) { a.buffs.immune = g[0] + 1; a.buffs.reflect = f.id === 191; notes[i].push([f.id === 191 ? '免疫并反弹异常' : '免疫异常', true]); }
+      else if (f.id === 47) { a.buffs.noDown = g[0] + 1; notes[i].push(['免疫弱化', true]); }
+      else if (f.id === 58) { a.buffs.crit = g[0] + 1; notes[i].push(['必定暴击', true]); }
+      else if (f.id === 57) { a.buffs.regen = g[0] + 1; a.buffs.regenDiv = g[1] || 8; notes[i].push(['持续回复', true]); }
     }
     if (self) {   // 属性技能：有认识的效果就按效果来，否则沿用老办法回一点体力
       if (!known) { const n = Math.min(a.max - a.hp, Math.round(a.max * (.12 + Math.random() * .1))); a.hp += n; this.float(i, `+${n}`, true); }
@@ -1617,14 +1744,10 @@ const battle = {
         if (++s.frame < s.p.len(s.seq)) { if (i === this.attacker && s.p.labels(s.seq, s.frame).includes('action_hit')) this.hit(i); continue; }
         s.seq = this.idx(s, 'standby'); s.frame = 0;   // 任何动作播完都回到待机
         if (i !== this.attacker) continue;
-        this.attacker = -1; this.wait = .5;
-        if (this.ko) { this.ko = false; this.turn = 1; this.queue = []; this.sides.forEach(x => { x.hp = x.max; x.stage = [0, 0, 0, 0, 0, 0]; x.skills.forEach(k => k.left = k.pp || 5); }); }   // 有一方倒下则回满重开
-        else if (this.queue.length) this.pending = .45;   // 这一回合另一方还没出手，稍等一下接着来
-        else { this.turn++; this.next = 1 - i; }          // 双方都出过手（或自由出招）：回合 +1
-        if (!s.skills.some(k => k.left > 0)) s.skills.forEach(k => k.left = k.pp || 5);   // PP 全部用完就回满
-        this.ui();
+        this.finish(i);
       }
     });
+    if (this.skipT > 0 && (this.skipT -= dt) <= 0) { this.skipT = 0; this.finish(this.skipSide); }
     if (this.pending > 0 && this.attacker < 0 && (this.pending -= dt) <= 0) { this.pending = 0; this.advance(); }
     if (this.auto && this.ready && !this.busy && (this.wait -= dt) <= 0) {
       const sk = this.sides[this.next].skills, opts = sk.map((_, k) => k).filter(k => sk[k].left > 0);
@@ -1648,6 +1771,9 @@ const battle = {
       el.querySelector('s').style.width = (s.p ? s.hp / s.max * 100 : 0) + '%';
       let stg = el.querySelector('.stg'); if (!stg) el.querySelector('div').appendChild(stg = Object.assign(document.createElement('p'), { className: 'stg' }));   // 能力等级
       stg.innerHTML = ''; s.stage.forEach((v, k) => { if (v) stg.appendChild(Object.assign(document.createElement('span'), { className: v > 0 ? '' : 'down', textContent: `${STAT_S[k]}${v > 0 ? '+' : ''}${v}` })); });
+      const chip = (cls, tx) => stg.appendChild(Object.assign(document.createElement('span'), { className: cls, textContent: tx })), B = s.buffs;   // 异常和持续效果，后面的数字是剩余回合
+      if (s.status) chip('down', `${s.status.name} ${s.status.turns}`);
+      [[B.pri, `先制+${B.priLv}`], [B.immune, B.reflect ? '免疫反弹' : '免疫异常'], [B.noDown, '免疫弱化'], [B.crit, '必暴'], [B.regen, '回复']].forEach(([n, name]) => n > 0 && chip('', `${name} ${n}`));
       el.querySelector('small').textContent = s.p ? `${s.hp} / ${s.max}` + (s.info.type ? ` · ${typeName(s.info.type)}` : '') : '点这里，再从左侧列表选精灵';
     });
     $('turn').textContent = `第 ${this.turn} 回合`;
@@ -1665,7 +1791,7 @@ const battle = {
   },
   rematch() {   // 重新开始：双方回满重新上场
     if (this.attacker >= 0) return;
-    this.sides.forEach(s => s.p && this.enter(s)); this.turn = 1; this.ko = false; this.next = 0; this.wait = .6; this.queue = []; this.pending = 0; this.ui();
+    this.sides.forEach(s => s.p && this.enter(s)); this.turn = 1; this.ko = false; this.next = 0; this.wait = .6; this.queue = []; this.pending = 0; this.skipT = 0; this.ui();
   },
 };
 document.querySelectorAll('.hp').forEach((el, i) => el.onclick = () => { battle.active = i; battle.ui(); renderList(); if (mobile.matches) setTab('list'); });   // 手机上点血条直接去精灵库挑
@@ -1674,6 +1800,31 @@ const showSide = i => { document.querySelectorAll('.bhead h4').forEach((h, k) =>
 document.querySelectorAll('.bhead h4').forEach((h, i) => h.onclick = () => showSide(i)); showSide(0);
 $('auto').onchange = e => { battle.auto = e.target.checked; battle.wait = 0; };
 $('rematch').onclick = () => battle.rematch();
+/* 属性克制表 */
+const TYPES1 = Object.values(DATA.types).filter(v => v.length === 2);   // 单属性：[中文名, 英文名]
+const mulKeys = (a, defs) => { const m = defs.map(d => DATA.rel[a]?.[d] ?? 1); return m.length < 2 ? m[0] : m[0] === 2 && m[1] === 2 ? 4 : m.includes(0) ? (m[0] + m[1]) / 4 : (m[0] + m[1]) / 2; };   // 和 effect() 同一套双属性算法
+function chartCalc() {
+  const defs = [$('cdef1').value, $('cdef2').value].filter(Boolean), out = $('calcout'), groups = {}; out.innerHTML = '';
+  if (!defs.length) return;
+  for (const [cn, k] of TYPES1) { const m = mulKeys(k, [...new Set(defs)]); if (m !== 1) (groups[m] ??= []).push([cn, k]); }
+  for (const m of Object.keys(groups).map(Number).sort((x, y) => y - x)) { const d = document.createElement('div'); d.appendChild(Object.assign(document.createElement('b'), { textContent: '×' + m })); for (const [cn, k] of groups[m]) { const sp = Object.assign(document.createElement('span'), { textContent: cn }); sp.style.background = TYPE_COLOR[k] || '#5b6a8a'; d.appendChild(sp); } out.appendChild(d); }
+  if (!out.children.length) out.textContent = '所有属性打它都是 1 倍';
+}
+function openChart() {
+  const G = $('chartgrid');
+  if (!G.children.length) {   // 第一次打开才把表画出来
+    const tag = ([cn, k], cls) => { const d = Object.assign(document.createElement('div'), { className: 'h ' + cls }), i = Object.assign(document.createElement('i'), { textContent: cn }); i.style.background = TYPE_COLOR[k] || '#5b6a8a'; d.appendChild(i); return d; };
+    G.style.gridTemplateColumns = `54px repeat(${TYPES1.length}, 25px)`; G.appendChild(Object.assign(document.createElement('div'), { className: 'h col' }));
+    for (const t of TYPES1) G.appendChild(tag(t, 'col'));
+    for (const a of TYPES1) { G.appendChild(tag(a, '')); for (const d of TYPES1) { const m = DATA.rel[a[1]]?.[d[1]] ?? 1, c = document.createElement('div'); if (m !== 1) { c.textContent = m === .5 ? '½' : m; c.className = m > 1 ? 'x2' : m === 0 ? 'x0' : 'xh'; } c.title = `${a[0]} 打 ${d[0]}：×${m}`; G.appendChild(c); } }
+    for (const sel of [$('cdef1'), $('cdef2')]) { sel.add(new Option(sel.id === 'cdef1' ? '选一个属性' : '（单属性）', '')); for (const [cn, k] of TYPES1) sel.add(new Option(cn, k)); sel.onchange = chartCalc; }
+  }
+  const mine = state.cur?.kind === 'pet' ? (DATA.types[petInfo(state.cur.id)?.type] || []).slice(1) : [];   // 默认算当前这只精灵
+  $('cdef1').value = mine[0] || ''; $('cdef2').value = mine[1] || ''; chartCalc(); $('chart').hidden = false;
+}
+$('chartbtn').onclick = openChart; $('chartx').onclick = () => $('chart').hidden = true;
+$('chart').onclick = e => { if (e.target === $('chart')) $('chart').hidden = true; };
+addEventListener('keydown', e => { if (e.key === 'Escape') $('chart').hidden = true; });
 $('free').onchange = e => battle.free = e.target.checked;
 async function setMode(m) {
   state.mode = m; document.body.classList.toggle('battle', m === 'battle');
@@ -1854,8 +2005,7 @@ const sfx = {
   play(kind) {
     if (!this.on) return;
     const t = music.init().currentTime;
-    if (kind === 'cast') this.noise(400, 3200, .28, .25, t);                                                             // 出招：上扬的风声
-    else if (kind === 'hit') { this.tone('sine', 190, 48, .16, .9, t); this.noise(1400, 700, .09, .6, t); }              // 物攻：闷响 + 脆响
+    if (kind === 'hit') { this.tone('sine', 190, 48, .16, .9, t); this.noise(1400, 700, .09, .6, t); }              // 物攻：闷响 + 脆响
     else if (kind === 'blast') { this.tone('sawtooth', 950, 110, .32, .28, t); this.tone('sine', 120, 36, .4, .9, t); this.noise(3000, 300, .35, .5, t); } // 特攻：下坠的能量爆破
     else if (kind === 'heal') [660, 880, 1320].forEach((f, i) => this.tone('sine', f, f * 1.01, .22, .3, t + i * .08));   // 属性：上行琶音
     else if (kind === 'ko') [520, 390, 260].forEach((f, i) => this.tone('triangle', f, f * .7, .3, .4, t + i * .16));     // 击败：下行
@@ -1906,6 +2056,15 @@ $('prev').onclick = () => stepFrame(-1); $('next').onclick = () => stepFrame(1);
 $('mirror').onchange = e => { state.mirror = e.target.checked; render(); };
 $('checker').onchange = e => $('stage').classList.toggle('checker', e.target.checked);
 addEventListener('resize', () => state.mode === 'view' && render());
+// 侧栏宽度：拖右边缘调整，记在 localStorage 里；双击还原
+{ const grip = $('grip'), set = w => { document.body.style.setProperty('--side', Math.max(240, Math.min(560, Math.min(innerWidth - 360, w))) + 'px'); dispatchEvent(new Event('resize')); };
+  try { const w = +localStorage.getItem('seer-side'); if (w) set(w); } catch (e) {}
+  grip.addEventListener('pointerdown', e => { e.preventDefault(); grip.setPointerCapture(e.pointerId); document.body.classList.add('sizing'); });
+  grip.addEventListener('pointermove', e => { if (document.body.classList.contains('sizing')) set(e.clientX); });
+  const done = () => { if (!document.body.classList.contains('sizing')) return; document.body.classList.remove('sizing'); try { localStorage.setItem('seer-side', parseFloat(document.body.style.getPropertyValue('--side'))); } catch (e) {} };
+  grip.addEventListener('pointerup', done); grip.addEventListener('pointercancel', done);
+  grip.ondblclick = () => { document.body.style.removeProperty('--side'); try { localStorage.removeItem('seer-side'); } catch (e) {} dispatchEvent(new Event('resize')); };
+}
 // 可安装：注册离线脚本（只在 https 或本机地址下可用，直接双击打开文件时跳过）；浏览器允许安装时，在「导入」菜单里露出入口
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 { let ask = null;
