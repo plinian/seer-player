@@ -1,4 +1,4 @@
-// 从赛尔号配置包里提取精灵、皮肤、技能、技能效果、属性和克制关系，生成播放器内置的数据文件 data.js
+// 从赛尔号配置包里提取精灵（含进化关系）、皮肤、技能（含先制等级）、技能效果、属性和克制关系，生成播放器内置的数据文件 data.js
 // 用法：node tools/config.js <pgame_configs_bytes 资源包> <输出目录>
 //
 // 配置表是游戏自定义的二进制格式，没有字段说明。小表（属性、克制）按结构完整解析；
@@ -45,6 +45,8 @@ function monsters(b, typeIds) {
     const hp = u32(b, q + 8), id = u32(b, q + 12);
     if (id < 1 || hp > 100000 || seen.has(id)) continue;
     const row = { id, name, hp, atk: u32(b, p - 16), def: u32(b, p - 4), extra };
+    const evo = u32(b, e + 4), evoLv = u32(b, e + 8);   // 名称后面紧跟着：进化成谁、几级进化（不进化的是 0）
+    if (evo > 0 && evo < 100000 && evo !== id && evoLv <= 200) Object.assign(row, { evo, evoLv });
     const learn = optList(b, q + 16, 16, o => [u32(b, o), u32(b, o + 4)]);   // [技能 ID, 学会等级]
     if (learn) {
       row.moves = learn.items;
@@ -136,6 +138,7 @@ function moves(b, typeIds) {
     const id = u32(b, p - 16), pp = u32(b, p - 12), cat = CATEGORY[u32(b, p - 26)], e = p + 2 + b.readUInt16LE(p);
     if (id < 10001 || pp > 200 || !cat || seen.has(id)) continue;
     const row = { id, name, cat, power: u32(b, e), pp, acc: u32(b, p - 38) };
+    const pri = b.readInt32LE(e + 4); if (pri && Math.abs(pri) <= 10) row.pri = pri;   // 威力后面是先制等级
     // 两段可选列表 [u8 标志][u32 数量][i32×N]：技能效果 ID、效果参数（所有效果的参数依次排在一起）
     const list = q => b[q] !== 1 ? { end: q + 1, items: [] } : u32(b, q + 1) > 400 ? null : { end: q + 5 + 4 * u32(b, q + 1), items: Array.from({ length: u32(b, q + 1) }, (_, i) => b.readInt32LE(q + 5 + i * 4)) };
     const fx = list(e + 8), args = fx && list(fx.end), l2 = args ? args.end : -1;
@@ -193,12 +196,15 @@ fs.writeFileSync(path.join(out, 'skins.tsv'), tsv(k.rows, ['id', 'name', 'pet'])
 //   pets ：ID → [名称, 属性, 体力, 攻击, 防御, 特攻, 特防, 速度, 可学技能 ID（按学会等级从低到高，第五技能在最后）, 隐藏技能 ID（没有则省略）]
 //   skins：动画包编号 → [皮肤名, 原精灵 ID]
 //   moves：ID → [名称, 类别(0 物理 1 特殊 2 属性), 威力, PP, 属性, 命中, 效果 ID 列表, 效果参数列表]（没有效果的技能省略后两项）
+//   evo  ：精灵 ID → [进化成的精灵 ID, 进化等级]（只收会进化的）；pri：技能 ID → 先制等级（只收不为 0 的）
 //   fx   ：效果 ID → [参数个数, 分类标签]。效果的说明文字是游戏文案，单独放在 text.js 里，只在本地用，不进仓库
 //   types：属性 ID → [中文名, 英文名…]；rel：攻击方英文名 → { 防守方英文名: 倍率 }，倍率为 1 的省略
 const data = {
   pets: Object.fromEntries(m.rows.map(r => [r.id, [r.name, r.type || 0, r.hp, r.atk, r.def, r.spa ?? r.atk, r.spd ?? r.def, r.spe ?? 0, [...(r.moves || []).sort((a, b) => a[1] - b[1]).map(x => x[0]), ...r.extra], ...(hideOf[r.id] ? [hideOf[r.id]] : [])]])),
   skins: Object.fromEntries(k.rows.map(r => [r.id, [r.name, r.pet]])),
   moves: Object.fromEntries(s.rows.map(r => [r.id, [r.name, ['phys', 'spec', 'stat'].indexOf(r.cat), r.power, r.pp, r.type || 0, r.acc, ...(r.fx?.length ? [r.fx, r.args] : [])]])),
+  evo: Object.fromEntries(m.rows.filter(r => r.evo).map(r => [r.id, [r.evo, r.evoLv]])),
+  pri: Object.fromEntries(s.rows.filter(r => r.pri).map(r => [r.id, r.pri])),
   types: Object.fromEntries(types.map(t => [t.id, [t.cn, ...t.en]])),
   fx: Object.fromEntries(Object.keys(fxArgc).map(id => [id, [fxArgc[id], fxTag[id] || '']])),
   rel: Object.fromEntries(Object.entries(rel).map(([a, row]) => [a, Object.fromEntries(Object.entries(row).filter(([, v]) => v !== 1))])),
