@@ -1,15 +1,15 @@
-// 从赛尔号配置包里提取精灵（含进化关系）、皮肤、技能（含先制等级）、技能效果、属性和克制关系，生成播放器内置的数据文件 data.js
-// 用法：node tools/config.js <pgame_configs_bytes 资源包> <输出目录>
+// 从赛尔号配置包里提取精灵（含进化关系）、皮肤、技能（含先制等级）、技能效果、属性、克制关系和精灵分类，生成播放器内置的数据文件 data.js
+// 用法：node tools/config.js <pgame_configs_bytes 资源包> <输出目录> [配置版本号，写进 data.js 开头，定时任务靠它判断要不要更新]
 //
 // 配置表是游戏自定义的二进制格式，没有字段说明。小表（属性、克制）按结构完整解析；
 // 大表（精灵、技能）字段太多，这里靠每条记录里相对位置固定的几段来定位，提取结果会和表头的记录总数核对：
-//   monsters：[u32 攻击][u32][u32][u32 防御][名称][u32×3][u8 标志][可选：第五技能列表][u32][u32][u32 体力][u32 ID]
+//   monsters：[u32 攻击][u32][u32][u32 防御][名称][u32×3][u8 标志][可选：第五技能列表][u32][u32 性别][u32 体力][u32 ID]
 //             [u8 标志][2 字节][u32 数量][技能 ID, 等级, 0, 0]×N [可选列表] … [u32 特攻][u32 特防][u8][u32 速度][u32][u32][u32 属性]
 //   moves   ：[u32 命中][u32][u32][u32 类别][u32][2 字节][u32 ID][u32 PP][8 字节][名称][u32 威力][u32][可选列表×2][u32][u32 属性]
 //   pet_skin：[u32 皮肤 ID][u32][u32 原精灵 ID][名称]，皮肤的对战动画包编号是 1400000 + 皮肤 ID
 const fs = require('fs'), path = require('path');
 const U = require('../unity.js');
-const [src, out] = process.argv.slice(2);
+const [src, out, version] = process.argv.slice(2);
 if (!src || !out) { console.error('用法：node tools/config.js <pgame_configs_bytes> <输出目录>'); process.exit(1); }
 
 const utf8 = new TextDecoder('utf-8', { fatal: true });
@@ -44,7 +44,7 @@ function monsters(b, typeIds) {
     if (flag) { const n = u32(b, q + 2); if (n > 200) continue; extra = Array.from({ length: n }, (_, i) => u32(b, q + 6 + i * 16)); q += 6 + 16 * n + 1; }
     const hp = u32(b, q + 8), id = u32(b, q + 12);
     if (id < 1 || hp > 100000 || seen.has(id)) continue;
-    const row = { id, name, hp, atk: u32(b, p - 16), def: u32(b, p - 4), extra };
+    const row = { id, name, hp, atk: u32(b, p - 16), def: u32(b, p - 4), extra, sex: u32(b, q + 4) };   // 性别：0 无，1 雄，2 雌
     const evo = u32(b, e + 4), evoLv = u32(b, e + 8);   // 名称后面紧跟着：进化成谁、几级进化（不进化的是 0）
     if (evo > 0 && evo < 100000 && evo !== id && evoLv <= 200) Object.assign(row, { evo, evoLv });
     const learn = optList(b, q + 16, 16, o => [u32(b, o), u32(b, o + 4)]);   // [技能 ID, 学会等级]
@@ -130,6 +130,49 @@ function spHideMoves(b) {
   return { total, rows };
 }
 
+// 图鉴表：前面是一段推荐列表，后面每只精灵一条 [跳转目标][名称][说明][u32 ID]，连续排到表尾。
+// 靠「名称和精灵表对得上」找到第一条，之后顺序往下读
+function petbook(b, nameOf) {
+  const str = p => { if (p + 2 > b.length) return null; const e = p + 2 + b.readUInt16LE(p); try { return e > b.length ? null : [utf8.decode(b.subarray(p + 2, e)), e]; } catch (err) { return null; } };
+  const rec = p => { const j = str(p), n = j && str(j[1]), d = n && str(n[1]), id = d ? u32(b, d[1]) : 0; return id > 0 && id < 1e6 ? { jump: j[0], name: n[0], desc: d[0], id, end: d[1] + 4 } : null; };
+  const ok = r => r && r.name && nameOf[r.id] === r.name;
+  for (let p = 7; p < b.length; p++) {
+    let r = rec(p); if (!ok(r) || !ok(rec(r.end))) continue;
+    const rows = []; for (; r; r = rec(r.end)) rows.push(r);
+    return rows;
+  }
+  return [];
+}
+// 性格表：[说明][说明][u32 序号][f32 倍率×5：特攻、特防、攻击、防御、速度][名称]，倍率是 1.1 / 0.9 / 1。
+// 输出 [名称, 提升的能力, 降低的能力]，能力用 1–5 表示攻击、防御、特攻、特防、速度，0 是不增不减
+function natures(b) {
+  const r = reader(b).skip(2), ORDER = [3, 4, 1, 2, 5];
+  return Array.from({ length: r.u32() }, () => { r.str(); r.str(); r.u32(); const m = ORDER.map(k => [k, r.f32()]), pick = f => (m.find(x => f(x[1])) || [0])[0]; return [r.str(), pick(v => v > 1.05), pick(v => v < .95)]; });
+}
+// boss 表：[u32 序号][u32 等级][技能列表][u32 精灵 ID][备注]
+function bossInfo(b) {
+  const r = reader(b).skip(1);
+  return Array.from({ length: r.u32() }, () => { r.u32(); r.u32(); r.str(); const pet = r.u32(); r.str(); return pet; });
+}
+// 英灵殿：… [u8 1][u32 12][精灵 ID 字符串×12][u32][u32 年份] …，每年 12 只包月精灵，按月份排
+function templeHeroes(b) {
+  const out = {};
+  for (let p = 5; p < b.length - 5; p++) {
+    if (b[p] !== 1 || u32(b, p + 1) !== 12) continue;
+    const ids = []; let q = p + 5;
+    for (let s; ids.length < 12 && (s = strAt(b, q, 6)) && /^\d+$/.test(s); q += 2 + s.length) ids.push(+s);
+    const y = u32(b, q + 4);
+    if (ids.length === 12 && y > 2000 && y < 2100) { out[y] = ids; p = q; }
+  }
+  return out;
+}
+// VIP 月度精灵表：… [u32 12][u32 年份][u8 1][u32 12][道具 ID×12][u32 序号][u32 这一年 12 月的包月精灵] …
+function yearEnds(b) {
+  const out = {};
+  for (let p = 6; p + 69 <= b.length; p++) { const y = u32(b, p + 4); if (u32(b, p) === 12 && y > 2000 && y < 2100 && b[p + 8] === 1 && u32(b, p + 9) === 12) out[y] = u32(b, p + 65); }
+  return out;
+}
+
 const CATEGORY = { 1: 'phys', 2: 'spec', 4: 'stat' };
 function moves(b, typeIds) {
   const total = u32(b, 3), rows = [], seen = new Set();
@@ -165,7 +208,7 @@ const sf = U.readSerialized(U.readBundle(new Uint8Array(fs.readFileSync(src)))[0
 for (const o of sf.objects.values()) {
   if (o.type.nodes[0].type !== 'TextAsset') continue;
   const name = sf.readField(o, 'm_Name');
-  if (['monsters', 'moves', 'pet_skin', 'skillTypes', 'typesRelation', 'skill_effect', 'effectDes', 'effectInfo', 'hide_moves', 'sp_hide_moves'].includes(name)) tables[name] = Buffer.from(sf.read(o, true).m_Script);
+  if (['monsters', 'moves', 'pet_skin', 'skillTypes', 'typesRelation', 'skill_effect', 'effectDes', 'effectInfo', 'hide_moves', 'sp_hide_moves', 'petbook', 'bossInfo', 'templeHeroes', 'vip_month_monster', 'nature'].includes(name)) tables[name] = Buffer.from(sf.read(o, true).m_Script);
 }
 const types = skillTypes(tables.skillTypes), typeIds = new Set(types.map(t => t.id)), rel = relation(tables.typesRelation);
 const m = monsters(tables.monsters, typeIds), s = moves(tables.moves, typeIds), k = skins(tables.pet_skin);
@@ -177,6 +220,28 @@ const hideOf = {}; for (const h of [...hidden, ...spHidden.rows]) if (!(hideOf[h
 const fxArgc = Object.fromEntries(fxTable.rows.map(r => [r.id, r.argc])), fxTag = Object.fromEntries(fxTable.rows.map(r => [r.id, r.tag]));
 const fxText = { ...Object.fromEntries(fxTable.rows.map(r => [r.id, r.desc])), ...info.map };
 for (const id in fxText) fxArgc[id] ??= Math.max(-1, ...[...fxText[id].matchAll(/\{(\d+)\}/g)].map(x => +x[1])) + 1;
+// 精灵分类。配置表里没有现成的分类字段，从这几处拼出来：
+//   fee / month：图鉴说明开头写着「2026年年费精灵」「2026年包月精灵」；英灵殿另有 2015–2019 每年的包月名单。
+//                说明里没写年份的按编号推：编号按上线先后递增，不超过某年 12 月包月精灵的就算那一年
+//   stage：图鉴的跳转目标是专属关卡面板（153201）的，也就是有自己获取关卡的精灵，每周主打的基本都在里面
+//   boss ：boss 表里出现过的精灵
+// 前三类把同一条进化线上的形态一起算上
+const book = petbook(tables.petbook, Object.fromEntries(m.rows.map(r => [r.id, r.name]))), temple = templeHeroes(tables.templeHeroes);
+const ends = { ...Object.fromEntries(Object.entries(temple).map(([y, ids]) => [y, ids[11]])), ...yearEnds(tables.vip_month_monster) }, years = Object.keys(ends).map(Number).sort((a, b) => a - b);
+const yearOf = id => years.find(y => ends[y] >= id) ?? years.at(-1) + 1;
+const RULES = { fee: /20\d\d年年费/, month: /包月(专属)?精灵/ }, STAGE_PANEL = '153201';
+const cat = { fee: {}, month: {}, stage: {} };
+for (const r of book) {
+  for (const k in RULES) if (RULES[k].test(r.desc)) cat[k][r.id] = +(r.desc.match(/(20\d\d)年/)?.[1] ?? yearOf(r.id));
+  if (r.jump.split('/')[0] === STAGE_PANEL) cat.stage[r.id] = 0;
+}
+for (const [y, ids] of Object.entries(temple)) for (const id of ids) cat.month[id] = +y;
+const evoNext = Object.fromEntries(m.rows.filter(r => r.evo).map(r => [r.id, r.evo])), evoPrev = {};
+for (const a in evoNext) (evoPrev[evoNext[a]] ??= []).push(+a);
+const family = (id, out = new Set()) => { if (!out.has(id)) { out.add(id); if (evoNext[id]) family(evoNext[id], out); (evoPrev[id] || []).forEach(x => family(x, out)); } return out; };
+for (const k in cat) for (const [id, y] of Object.entries(cat[k])) for (const f of family(+id)) cat[k][f] ??= y;
+const bosses = [...new Set(bossInfo(tables.bossInfo))].sort((a, b) => a - b), nature = natures(tables.nature);
+const SEX = { male: 1, female: 2 }, sexIds = v => m.rows.filter(r => r.sex === v).map(r => r.id);
 const pct = (rows, f) => (rows.filter(f).length / rows.length * 100).toFixed(1) + '%';
 console.log(`属性 ${types.length} 种，克制表 ${Object.keys(rel).length} 行`);
 console.log(`精灵：提取 ${m.rows.length} / 表内 ${m.total}，其中有属性和六项种族值的 ${pct(m.rows, r => r.type)}，有技能列表的 ${pct(m.rows, r => r.moves?.length)}`);
@@ -184,6 +249,10 @@ console.log(`技能：提取 ${s.rows.length} / 表内 ${s.total}，其中有属
 console.log(`皮肤：提取 ${k.rows.length} / 表内 ${k.total}`);
 console.log(`技能效果：说明 ${Object.keys(info.map).length} / 表内 ${info.total}，参数定义 ${fxTable.rows.length}；带效果的技能 ${pct(s.rows, r => r.fx?.length)}，其中效果都能查到说明的 ${pct(s.rows.filter(r => r.fx?.length), r => r.fx.every(e => fxText[e]))}`);
 console.log(`异常状态说明 ${status.rows.length} / 表内 ${status.total}；隐藏技能 ${hidden.length} 条，特殊隐藏技能 ${spHidden.rows.length} / 表内 ${spHidden.total}，涉及精灵 ${Object.keys(hideOf).length} 只`);
+
+console.log(`图鉴 ${book.length} 条；分类：年费 ${Object.keys(cat.fee).length}，包月 ${Object.keys(cat.month).length}，专属关卡 ${Object.keys(cat.stage).length}，Boss ${bosses.length}，雄 ${sexIds(SEX.male).length}，雌 ${sexIds(SEX.female).length}；年份 ${years[0]}–${years.at(-1)}；性格 ${nature.length} 种`);
+// 配置表格式变了的话，上面靠位置猜的解析会大面积落空：这时宁可失败，也不要写出一份残缺的数据（定时任务会直接提交结果）
+if (m.rows.length < m.total * .98 || s.rows.length < s.total * .98 || k.rows.length < k.total * .98 || book.length < 4000 || nature.length < 20) { console.error('提取到的数据明显不全，配置表格式可能变了，没有写入'); process.exit(1); }
 
 fs.mkdirSync(out, { recursive: true });
 const tname = Object.fromEntries(types.map(t => [t.id, t.cn]));
@@ -198,6 +267,8 @@ fs.writeFileSync(path.join(out, 'skins.tsv'), tsv(k.rows, ['id', 'name', 'pet'])
 //   moves：ID → [名称, 类别(0 物理 1 特殊 2 属性), 威力, PP, 属性, 命中, 效果 ID 列表, 效果参数列表]（没有效果的技能省略后两项）
 //   evo  ：精灵 ID → [进化成的精灵 ID, 进化等级]（只收会进化的）；pri：技能 ID → 先制等级（只收不为 0 的）
 //   fx   ：效果 ID → [参数个数, 分类标签]。效果的说明文字是游戏文案，单独放在 text.js 里，只在本地用，不进仓库
+//   cat  ：精灵分类。fee 年费、month 包月：精灵 ID → 年份；stage 有专属关卡的、boss 当过 Boss 的、male 雄性、female 雌性：精灵 ID 列表
+//   natures：性格，[名称, 提升的能力, 降低的能力]，能力 1–5 是攻击、防御、特攻、特防、速度，0 是不增不减
 //   types：属性 ID → [中文名, 英文名…]；rel：攻击方英文名 → { 防守方英文名: 倍率 }，倍率为 1 的省略
 const data = {
   pets: Object.fromEntries(m.rows.map(r => [r.id, [r.name, r.type || 0, r.hp, r.atk, r.def, r.spa ?? r.atk, r.spd ?? r.def, r.spe ?? 0, [...(r.moves || []).sort((a, b) => a[1] - b[1]).map(x => x[0]), ...r.extra], ...(hideOf[r.id] ? [hideOf[r.id]] : [])]])),
@@ -205,11 +276,13 @@ const data = {
   moves: Object.fromEntries(s.rows.map(r => [r.id, [r.name, ['phys', 'spec', 'stat'].indexOf(r.cat), r.power, r.pp, r.type || 0, r.acc, ...(r.fx?.length ? [r.fx, r.args] : [])]])),
   evo: Object.fromEntries(m.rows.filter(r => r.evo).map(r => [r.id, [r.evo, r.evoLv]])),
   pri: Object.fromEntries(s.rows.filter(r => r.pri).map(r => [r.id, r.pri])),
+  cat: { fee: cat.fee, month: cat.month, stage: Object.keys(cat.stage).map(Number), boss: bosses, male: sexIds(SEX.male), female: sexIds(SEX.female) },
+  natures: nature,
   types: Object.fromEntries(types.map(t => [t.id, [t.cn, ...t.en]])),
   fx: Object.fromEntries(Object.keys(fxArgc).map(id => [id, [fxArgc[id], fxTag[id] || '']])),
   rel: Object.fromEntries(Object.entries(rel).map(([a, row]) => [a, Object.fromEntries(Object.entries(row).filter(([, v]) => v !== 1))])),
 };
-fs.writeFileSync(path.join(out, 'data.js'), `// 由 tools/config.js 从游戏配置表生成，请勿手改\nwindow.SEER_DATA = ${JSON.stringify(data)};\n`);
+fs.writeFileSync(path.join(out, 'data.js'), `// 由 tools/config.js 从游戏配置表生成${version ? `（版本 ${version}）` : ''}，请勿手改\nwindow.SEER_DATA = ${JSON.stringify(data)};\n`);
 // text.js：技能效果的说明模板和异常状态说明（游戏文案，只放本地）。播放器在 downloads/config/text.js 找得到就加载
 const text = { fx: fxText, status: Object.fromEntries(status.rows.map(x => [x.name, x.desc])) };
 fs.writeFileSync(path.join(out, 'text.js'), `// 由 tools/config.js 从游戏配置表生成，游戏文案，请勿分发\nwindow.SEER_TEXT = ${JSON.stringify(text)};\n`);

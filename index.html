@@ -54,8 +54,8 @@
   .qbox.busy i { opacity:1; } .qbox.busy #q { padding-right:34px; } .qbox.busy #q::-webkit-search-cancel-button { display:none; }
   @keyframes spin { to { transform:rotate(360deg); } }
   /* 筛选：一排胶囊 */
-  .filt { display:flex; gap:6px; }
-  .filt select { flex:1; min-width:0; height:30px; padding:0 8px; border:1px solid transparent; border-radius:99px; background:var(--panel2); font-size:12.5px; cursor:pointer; outline:none; }
+  .filt { display:flex; flex-wrap:wrap; gap:6px; }
+  .filt select { flex:1 1 92px; min-width:0; height:30px; padding:0 8px; border:1px solid transparent; border-radius:99px; background:var(--panel2); font-size:12.5px; cursor:pointer; outline:none; }
   .filt select:focus-visible { border-color:var(--acc); }
   .chip { display:flex; align-items:center; flex-shrink:0; height:30px; padding:0 11px; border:1px solid transparent; border-radius:99px; background:var(--panel2); font-size:12.5px; color:var(--sub); cursor:pointer; user-select:none; transition:background .15s,color .15s; }
   .chip:hover { color:var(--text); } .chip input { display:none; }
@@ -175,32 +175,37 @@
   .mode button.on { background:var(--panel2); color:#fff; font-weight:600; box-shadow:0 1px 0 rgba(255,255,255,.08) inset, 0 2px 8px rgba(0,0,0,.4); }
   body.battle .transport, body.battle #seqs, body:not(.battle) #hud, body:not(.battle) .battlebar { display:none; }
   #hud { position:absolute; inset:12px 12px auto; display:flex; align-items:flex-start; gap:10px; z-index:2; }
-  .hp { flex:1; min-width:0; max-width:300px; padding:8px 12px; border-radius:12px; cursor:pointer; color:#fff; background:rgba(10,14,26,.62); backdrop-filter:blur(8px); border:1.5px solid rgba(255,255,255,.14); transition:border-color .15s,box-shadow .15s; }
-  .hp { display:flex; align-items:center; gap:10px; }
+  /* 血条：方头像 + 「Lv.100 名称 属性」+ 一端收尖的体力槽（数字靠外端写在槽里）+ 一道收尖的装饰线，下面是能力等级和异常状态的小方牌 */
+  .hp { position:relative; flex:1; min-width:0; max-width:470px; display:flex; align-items:flex-start; gap:9px; cursor:pointer; color:#fff; }
   .hp > div { flex:1; min-width:0; }
   .hp.r { text-align:right; flex-direction:row-reverse; }
-  .ava { width:44px; height:44px; flex-shrink:0; border-radius:10px; object-fit:contain; background:radial-gradient(circle at 50% 40%, #33406a, #0d1222); border:1.5px solid rgba(255,255,255,.2); }
+  .ava { width:64px; height:64px; flex-shrink:0; object-fit:contain; border-radius:9px; border:2px solid #d6e9ff; background:linear-gradient(160deg, #5683d6, #1a3272); box-shadow:0 0 0 2px #24468f, 0 3px 10px rgba(0,0,0,.55); transition:box-shadow .15s; }
   .ava:not([src]) { display:none; }
-  .hp.r .ava { transform:scaleX(-1); }
-  .hp b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .hp.sel { border-color:#6ea0ff; box-shadow:0 0 0 3px rgba(110,160,255,.25); }
-  .hp { position:relative; max-width:330px; padding:10px 12px; }
-  .hp u { position:absolute; top:-9px; right:10px; padding:1px 8px; border-radius:99px; font-size:10.5px; text-decoration:none; color:#aab4cc; background:#1a2238; border:1px solid rgba(255,255,255,.16); transition:background .15s,color .15s; }
-  .hp.r u { right:auto; left:10px; } .hp u::after { content:"更换"; }
-  .hp:hover u { color:#fff; } .hp.sel u { color:#fff; background:#3d6fe0; border-color:transparent; } .hp.sel u::after { content:"从左侧选一只来替换"; }
-  .hp.r s { background:linear-gradient(270deg,#2fcf7f,#9af5c0); }
-  .stg { display:flex; flex-wrap:wrap; gap:4px; margin:5px 0 0; } .stg:empty { display:none; } .hp.r .stg { justify-content:flex-end; }
-  .stg span { padding:0 7px; border-radius:99px; font-size:10.5px; line-height:17px; color:#9af5c0; background:rgba(47,207,127,.24); } .stg span.down { color:#ffb3ad; background:rgba(239,90,82,.26); }
-  .hp { border-left:3px solid #5b8cff; } .hp.r { border-left:1.5px solid rgba(255,255,255,.14); border-right:3px solid #ef5a52; }
-  .hp.r.sel { border-color:#ff8a82; border-right-color:#ef5a52; box-shadow:0 0 0 3px rgba(239,90,82,.28); } .hp.r.sel u { background:#d9453c; }
-  .hp.sel { border-left-color:#5b8cff; }
-  .hp b { font-size:13px; }
-  .hp i { display:block; height:9px; margin:5px 0 3px; border-radius:99px; background:rgba(255,255,255,.16); overflow:hidden; }
-  .hp s { display:block; height:100%; border-radius:99px; background:linear-gradient(90deg,#2fcf7f,#9af5c0); transition:width .4s; }
+  .hp.r .ava { transform:scaleX(-1); border-color:#ffe0dc; background:linear-gradient(160deg, #d6687a, #6e1c34); box-shadow:0 0 0 2px #8f2440, 0 3px 10px rgba(0,0,0,.55); }
+  .hp.sel .ava { box-shadow:0 0 0 2px #24468f, 0 0 0 5px rgba(120,180,255,.6), 0 0 18px rgba(90,160,255,.9); } .hp.r.sel .ava { box-shadow:0 0 0 2px #8f2440, 0 0 0 5px rgba(255,150,140,.6), 0 0 18px rgba(255,100,90,.9); }
+  .hp b { display:block; padding:0 4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; line-height:20px; letter-spacing:.03em; text-shadow:0 1px 3px rgba(0,0,0,.9); }
+  .hp b::before { content:"Lv.100"; margin-right:8px; font-size:12px; font-weight:600; color:#bcd9ff; } .hp.r b::before { color:#ffc9c3; }
+  .hp b em { margin-left:8px; padding:0 6px; border-radius:99px; font-style:normal; font-size:11px; font-weight:500; background:rgba(255,255,255,.16); }
+  .hp i { position:relative; display:block; height:21px; margin:2px 0 0; background:linear-gradient(180deg, #0a1436, #142a66); box-shadow:inset 0 0 0 1.5px rgba(200,225,255,.75); clip-path:polygon(0 0, 100% 0, calc(100% - 30px) 100%, 0 100%); }
+  .hp.r i { clip-path:polygon(0 0, 100% 0, 100% 100%, 30px 100%); }
+  .hp s { display:block; height:100%; background:linear-gradient(180deg, #ffc27a, #ff7a3c 45%, #e8452c); transition:width .4s; }
   .hp.r s { margin-left:auto; }
-  .hp.low s { background:linear-gradient(90deg,#ff5d5d,#ffab6b); }
-  .hp small { font-size:11.5px; opacity:.72; }
-  #turn { margin:0 auto; align-self:center; padding:3px 14px; border-radius:99px; background:rgba(47,107,255,.9); color:#fff; font-size:12px; white-space:nowrap; }
+  .hp.low s { background:linear-gradient(180deg, #ff8a8a, #e52f2f 50%, #a81616); animation:hplow .8s ease-in-out infinite alternate; } @keyframes hplow { to { filter:brightness(1.45); } }
+  .hp small { position:absolute; inset:0; display:flex; align-items:center; justify-content:flex-end; padding:0 40px 0 10px; font-size:13px; font-style:normal; font-weight:700; font-variant-numeric:tabular-nums; letter-spacing:.04em; text-shadow:0 1px 2px #000, 0 0 4px rgba(0,0,0,.8); white-space:nowrap; }
+  .hp.r small { justify-content:flex-start; padding:0 10px 0 40px; }
+  .hp > div::after { content:""; display:block; height:4px; margin-top:3px; background:linear-gradient(90deg, #9fd4ff, rgba(159,212,255,.25) 70%, transparent); clip-path:polygon(0 0, 78% 0, 70% 100%, 0 100%); }
+  .hp.r > div::after { background:linear-gradient(270deg, #ffb3aa, rgba(255,179,170,.25) 70%, transparent); clip-path:polygon(22% 0, 100% 0, 100% 100%, 30% 100%); }
+  .hp u { position:absolute; top:50px; left:6px; width:52px; text-align:center; border-radius:99px; font-size:10.5px; line-height:17px; text-decoration:none; color:#dce9ff; background:rgba(10,20,52,.95); border:1px solid rgba(190,220,255,.6); transition:background .15s,color .15s; }
+  .hp.r u { left:auto; right:6px; border-color:rgba(255,190,180,.6); } .hp u::after { content:"更换"; }
+  .hp:hover u { color:#fff; background:#27407e; } .hp.sel u { color:#fff; background:#3d6fe0; border-color:transparent; } .hp.sel u::after { content:"选一只"; } .hp.r.sel u { background:#d9453c; }
+  .stg { display:flex; flex-wrap:wrap; gap:3px; margin:4px 0 0; } .stg:empty { display:none; } .hp.r .stg { justify-content:flex-end; }
+  .stg span { padding:0 5px; border-radius:4px; font-size:10.5px; line-height:17px; color:#ffe9a8; background:rgba(20,16,6,.82); border:1px solid rgba(240,200,90,.7); } .stg span.down { color:#ffc0ba; background:rgba(40,8,8,.82); border-color:rgba(255,120,110,.7); }
+  /* 中间：上面一行是双方的属性打对方的倍率（名称在上、数字在下），中间一对箭头；下面是回合数 */
+  #turn { margin:0 auto; flex-shrink:0; display:grid; grid-template-columns:auto auto auto; justify-items:center; align-items:center; gap:3px 12px; color:#fff; white-space:nowrap; text-shadow:0 1px 3px rgba(0,0,0,.9); }
+  #turn span { display:grid; justify-items:center; min-width:40px; font-size:14px; font-weight:600; line-height:1.15; color:#fff; } #turn span em { font-style:normal; font-size:12px; font-weight:500; color:#b9c8e6; font-variant-numeric:tabular-nums; }
+  #turn span.up { color:#8dffbf; } #turn span.down { color:#ffaa9c; } #turn span:empty { visibility:hidden; }
+  #turn i { display:flex; gap:10px; font:italic 900 24px/1 -apple-system,"PingFang SC",sans-serif; letter-spacing:-.06em; } #turn i::before { content:"›››"; color:rgba(255,255,255,.4); } #turn i::after { content:"‹‹‹"; color:rgba(255,255,255,.85); }
+  #turn b { grid-column:1 / -1; display:flex; align-items:center; gap:8px; font-size:13px; font-weight:500; color:#e3ecff; } #turn b::before, #turn b::after { content:""; width:22px; height:1px; background:rgba(255,255,255,.4); }
   .dmg { position:absolute; z-index:3; pointer-events:none; font:italic 900 38px/1 -apple-system,"PingFang SC",sans-serif; color:#ffd84a; -webkit-text-stroke:1.5px #7a2a00; text-shadow:0 3px 0 rgba(0,0,0,.4); animation:dmg 1.2s ease-out forwards; white-space:nowrap; }
   .dmg.heal { color:#7dffb0; -webkit-text-stroke-color:#0b5a2e; }
   @keyframes dmg { 0% { opacity:0; transform:translate(-50%,-20%) scale(.5); } 14% { opacity:1; transform:translate(-50%,-60%) scale(1.3); } 28% { transform:translate(-50%,-70%) scale(1); } 75% { opacity:1; } 100% { opacity:0; transform:translate(-50%,-200%) scale(1); } }
@@ -227,11 +232,17 @@
   @keyframes banner-r { 0% { opacity:0; transform:translateX(60px) scaleY(.4); } 12% { opacity:1; transform:none; } 75% { opacity:1; transform:translateX(-12px); } 100% { opacity:0; transform:translateX(-70px); } }
 
   /* 属性克制表：一个弹窗，上面是双属性计算，下面是完整的表 */
-  #chartbtn { height:34px; padding:0 12px; flex-shrink:0; border:1px solid var(--line); border-radius:11px; background:#0b0f1a; font-size:13px; cursor:pointer; transition:background .15s; } #chartbtn:hover { background:var(--panel2); }
-  #chart { position:fixed; inset:0; z-index:40; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(4,6,12,.72); backdrop-filter:blur(4px); } #chart[hidden] { display:none; }
-  #chart > div { display:flex; flex-direction:column; min-height:0; max-width:100%; max-height:100%; overflow:hidden; border:1px solid #2a3350; border-radius:16px; background:#111626; box-shadow:0 20px 60px rgba(0,0,0,.6); }
-  #chart header { display:flex; align-items:baseline; gap:10px; padding:14px 18px 10px; } #chart header b { font-size:16px; } #chart header small { color:var(--sub); font-size:12px; margin-right:auto; }
-  #chart header button { border:0; background:none; color:var(--sub); font-size:22px; line-height:1; cursor:pointer; }
+  #chartbtn, #buildbtn { height:34px; padding:0 12px; flex-shrink:0; border:1px solid var(--line); border-radius:11px; background:#0b0f1a; font-size:13px; cursor:pointer; transition:background .15s; } #chartbtn:hover, #buildbtn:hover { background:var(--panel2); }
+  /* 能力值面板：每项一行 —— 名称、种族值、学习力滑块、学习力数字、算出来的能力值 */
+  #build > div { width:460px; } #build .calc input[type=number], #brows input[type=number] { width:58px; height:30px; padding:0 6px; border:1px solid transparent; border-radius:9px; background:var(--panel2); color:var(--text); font-size:13px; text-align:center; outline:none; }
+  #build input:focus-visible { border-color:var(--acc); } #build .calc button { height:30px; padding:0 12px; margin-left:auto; border:1px solid var(--line); border-radius:99px; background:none; color:var(--sub); font-size:12.5px; cursor:pointer; }
+  #brows { display:grid; gap:8px; padding:2px 18px 14px; overflow:auto; } #brows label { display:grid; grid-template-columns:34px 34px 1fr 58px 48px; align-items:center; gap:10px; font-size:13px; }
+  #brows i { font-style:normal; color:var(--sub); text-align:right; } #brows input[type=range] { min-width:0; accent-color:var(--acc); } #brows b { text-align:right; font-size:15px; font-variant-numeric:tabular-nums; }
+  #brows b.up { color:#ff8f6b; } #brows b.down { color:#6bb5ff; } #build .calc b { color:var(--text); }
+  .dlg { position:fixed; inset:0; z-index:40; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(4,6,12,.72); backdrop-filter:blur(4px); } .dlg[hidden] { display:none; }
+  .dlg > div { display:flex; flex-direction:column; min-height:0; max-width:100%; max-height:100%; overflow:hidden; border:1px solid #2a3350; border-radius:16px; background:#111626; box-shadow:0 20px 60px rgba(0,0,0,.6); }
+  .dlg header { display:flex; align-items:baseline; gap:10px; padding:14px 18px 10px; } .dlg header b { font-size:16px; } .dlg header small { color:var(--sub); font-size:12px; margin-right:auto; }
+  .dlg header button { border:0; background:none; color:var(--sub); font-size:22px; line-height:1; cursor:pointer; }
   .calc { flex-shrink:0; display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:0 18px 12px; font-size:13px; color:var(--sub); }
   .calc select { height:30px; padding:0 8px; border:1px solid transparent; border-radius:99px; background:var(--panel2); color:var(--text); font-size:13px; cursor:pointer; }
   #calcout { flex-basis:100%; display:flex; flex-direction:column; gap:5px; } #calcout div { display:flex; flex-wrap:wrap; align-items:center; gap:5px; }
@@ -255,16 +266,25 @@
   /* 技能卡片：对战面板和预览技能列表共用 */
   .skills { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
   .skills.r { direction:rtl; } .skills.r > * { direction:ltr; }   /* 对方的技能从右往左排，和我方对称 */
-  .skills .skill { min-width:0; max-width:none; padding:6px 9px 6px 15px; }
-  .skills .skill span { display:flex; justify-content:space-between; gap:6px; overflow:hidden; }
-  .skills .skill span i { flex-shrink:0; font-style:normal; font-variant-numeric:tabular-nums; }
-  .skills .skill span em { min-width:0; overflow:hidden; text-overflow:ellipsis; font-style:normal; }
-  .skills .skill b u { position:absolute; top:-7px; right:7px; margin:0; padding:0 6px; line-height:14px; color:#f5c542; background:#3a3014; border:1px solid rgba(245,197,66,.35); }   /* 「第五」角标挂在卡片右上角，不占名字的位置 */
-  /* 第五技能：占两格、排在最前，金色描边，名字放大 */
-  .skills .skill.big { grid-column:span 2; order:-1; border-color:rgba(245,197,66,.55); background:linear-gradient(120deg, rgba(245,197,66,.2), rgba(245,197,66,.04) 70%), var(--bg); box-shadow:0 0 14px rgba(245,197,66,.12); }
-  .skills .skill.big b { font-size:15.5px; letter-spacing:.03em; } .skills .skill.big span { font-size:12.5px; }
-  .skills .skill.big:hover:enabled { border-color:#f5c542; background:linear-gradient(120deg, rgba(245,197,66,.32), rgba(245,197,66,.08) 70%), var(--bg); }
-  .skills .skill.out span i { color:#ef5a52; }   /* PP 用完 */
+  /* 对战的技能卡：上面一条写名称，下面左边是属性色的圆牌（属性的第一个字），右边两格是剩余次数、类别和威力。
+     第五技能是排在最外侧的一个大圆钮（占两行），这时其余技能排成三列 */
+  .skills.has5 { grid-template-columns:104px repeat(3,minmax(0,1fr)); }
+  .skills .skill { --glass:linear-gradient(180deg, rgba(92,150,236,.6), rgba(44,90,184,.55)); --head:linear-gradient(180deg, rgba(18,46,116,.85), rgba(18,46,116,.5)); --edge:rgba(165,212,255,.75);
+    display:grid; grid-template-columns:42px minmax(0,1fr); gap:3px 5px; min-width:0; max-width:none; padding:0 6px 6px 0; overflow:hidden; border:1.5px solid var(--edge); border-radius:10px; background:var(--glass); color:#fff; text-align:center; box-shadow:inset 0 1px 0 rgba(255,255,255,.35), 0 2px 8px rgba(0,0,0,.4); }
+  .skills.r .skill { --glass:linear-gradient(180deg, rgba(226,104,122,.58), rgba(150,44,78,.55)); --head:linear-gradient(180deg, rgba(104,20,44,.85), rgba(104,20,44,.5)); --edge:rgba(255,190,184,.75); }
+  .skills .skill::before { display:none; }
+  .skills .skill b { grid-column:1 / -1; margin-right:-6px; padding:3px 8px; font-size:13px; letter-spacing:.03em; background:var(--head); border-bottom:1px solid rgba(255,255,255,.22); text-shadow:0 1px 2px rgba(0,0,0,.6); }
+  .skills .skill .orb { grid-row:span 2; place-self:center end; display:grid; place-items:center; width:31px; height:31px; border-radius:50%; background:var(--tc, #5b6a8a); border:2px solid rgba(255,255,255,.7); box-shadow:0 0 0 2px rgba(8,24,70,.55); font:800 14px/1 inherit; font-style:normal; text-shadow:0 1px 2px rgba(0,0,0,.65); }
+  .skills .skill span { display:flex; justify-content:space-between; gap:4px; padding:0 7px; border-radius:4px; background:rgba(6,18,58,.72); font-size:11.5px; line-height:17px; color:#fff; font-variant-numeric:tabular-nums; }
+  .skills .skill span em { font-style:normal; color:#a9c6f7; }
+  .skills .skill:hover:enabled { border-color:#fff; filter:brightness(1.2); background:var(--glass); } .skills .skill:disabled { opacity:.5; }
+  .skills .skill.big { grid-row:span 2; order:-1; place-self:center; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; width:100px; height:100px; padding:8px; border-radius:50%; border:2px solid #fff0bd;
+    background:radial-gradient(circle at 50% 30%, #ffdc78, #eb9824 58%, #a55a0a); box-shadow:0 0 0 3px rgba(110,56,0,.75), 0 0 18px rgba(255,186,70,.5), inset 0 2px 0 rgba(255,255,255,.5); }
+  .skills .skill.big:hover:enabled { background:radial-gradient(circle at 50% 30%, #ffdc78, #eb9824 58%, #a55a0a); border-color:#fff; }
+  .skills .skill.big b { margin:0; padding:0; max-width:100%; font-size:12.5px; line-height:1.15; background:none; border:0; white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; text-shadow:0 1px 2px rgba(90,40,0,.9); }
+  .skills .skill.big .orb { order:-1; width:auto; height:auto; padding:0 6px; border:0; border-radius:99px; box-shadow:none; background:rgba(90,44,0,.55); font-size:10.5px; line-height:15px; }
+  .skills .skill.big span { gap:5px; padding:0; background:none; font-size:10.5px; line-height:13px; } .skills .skill.big span em { color:#5a2c00; font-weight:600; }
+  .skills .skill.out span:first-of-type { color:#ff8f86; }   /* PP 用完 */
   .skill { position:relative; flex-shrink:0; min-width:112px; max-width:170px; padding:6px 10px 6px 16px; border:1px solid var(--line); border-radius:10px; background:var(--bg); color:var(--text); font:inherit; text-align:left; cursor:pointer; transition:border-color .15s,transform .1s,opacity .15s,background .15s; }
   .skill::before { content:""; position:absolute; left:6px; top:8px; bottom:8px; width:4px; border-radius:99px; background:var(--tc, var(--sub)); }
   .skill b { display:block; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -272,7 +292,6 @@
   .skill span { display:block; font-size:11.5px; color:var(--sub); white-space:nowrap; }
   .skill:hover:enabled { border-color:var(--acc); background:var(--acc-soft); } .skill:active:enabled { transform:scale(.97); }
   .skill:disabled { opacity:.4; cursor:default; }
-  .skills.r .skill:hover:enabled { border-color:#e5534b; background:rgba(229,83,75,.12); }
   .skill p { margin:4px 0 0; font-size:11.5px; line-height:1.55; color:var(--sub); white-space:normal; }
   #tip { position:fixed; z-index:20; width:280px; padding:10px 12px; border-radius:12px; font-size:12.5px; line-height:1.6; color:var(--text); background:var(--panel); border:1px solid var(--line); box-shadow:0 8px 28px rgba(0,0,0,.28); pointer-events:none; }
   #tip[hidden] { display:none; }
@@ -403,11 +422,12 @@
     .ctl { order:3; width:100%; } .ctl > * { flex:1; justify-content:center; text-align:center; }
     .side { display:none; } .side.cur { display:block; }
     .skills { grid-template-columns:repeat(3,minmax(0,1fr)); }
-    #hud { inset:8px 8px auto; gap:6px; } .hp { padding:8px; gap:6px; } .ava { width:34px; height:34px; }
-    #turn { position:absolute; left:50%; top:calc(100% + 8px); transform:translateX(-50%); margin:0; }
-    .hp.sel u::after { content:"去精灵库选一只"; }
+    #hud { inset:8px 8px auto; gap:6px; } .hp { gap:6px; } .ava { width:46px; height:46px; } .hp u { top:34px; left:0; width:46px; } .hp.r u { right:0; } .hp b::before, .hp b em { display:none; } .hp i { height:19px; } .hp small { padding:0 26px 0 6px; font-size:12px; } .hp.r small { padding:0 6px 0 26px; }
+    .skills.has5 { grid-template-columns:84px repeat(2,minmax(0,1fr)); } .skills .skill.big { width:82px; height:82px; }
+    #turn { position:absolute; left:50%; top:calc(100% + 10px); transform:translateX(-50%); margin:0; }
+    .hp.sel u::after { content:"选一只"; }
     #toast { bottom:calc(66px + env(safe-area-inset-bottom)); }
-    #chartbtn { padding:0 9px; } #chart { padding:8px; }
+    #chartbtn, #buildbtn { padding:0 9px; } .dlg { padding:8px; }
     #gallery { padding:0 10px 16px; } #ggrid { grid-template-columns:repeat(auto-fill, minmax(100px, 1fr)); gap:8px; }
   }
 </style>
@@ -427,12 +447,12 @@
     </div></div>
   </div>
   <div class="qbox"><input id="q" type="search" placeholder="搜索精灵名称或 ID" autocomplete="off" enterkeyhint="search"><i></i></div>
-  <div class="filt"><select id="ftype" title="按属性筛选（双属性的精灵含其中之一即可）"><option value="">全部属性</option></select><label class="chip" title="只显示已经导入的动画"><input type="checkbox" id="fmine">已导入</label><label class="chip" title="只显示收藏的精灵"><input type="checkbox" id="ffav">★ 收藏</label></div>
+  <div class="filt"><select id="ftype" title="按属性筛选（双属性的精灵含其中之一即可）"><option value="">全部属性</option></select><select id="fcat" title="按分类筛选：年费和包月可以按年份看；专属关卡是有自己获取关卡的精灵，每周主打的基本都在里面；也可以按雌雄看"><option value="">全部分类</option></select><label class="chip" title="只显示已经导入的动画"><input type="checkbox" id="fmine">已导入</label><label class="chip" title="只显示收藏的精灵"><input type="checkbox" id="ffav">★ 收藏</label></div>
   <div id="list"></div>
   <div class="tip"><button id="clear" hidden>清空已保存的资源</button><kbd>空格</kbd> 播放 / 暂停 · <kbd>←</kbd> <kbd>→</kbd> 逐帧 · <kbd>↑</kbd> <kbd>↓</kbd> 切换<br>滚轮缩放 · 拖动平移 · 双击还原</div>
 </aside>
 <main>
-  <div class="top"><div id="title">未选择动画</div><div id="seqs"></div><div class="mode"><button data-m="view" class="on">预览</button><button data-m="battle">对战</button><button data-m="gallery">图鉴</button></div><button id="chartbtn" title="属性克制表">克制</button><button id="bgm" title="背景音乐（也可以拖入 mp3 等音频文件替换）"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5V5.5L7.5 9.5H4z"/><path class="wave" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>音乐</button></div>
+  <div class="top"><div id="title">未选择动画</div><div id="seqs"></div><div class="mode"><button data-m="view" class="on">预览</button><button data-m="battle">对战</button><button data-m="gallery">图鉴</button></div><button id="chartbtn" title="属性克制表">克制</button><button id="buildbtn" title="能力值：给当前精灵配性格和学习力，算出 100 级的能力值，对战也按它算">能力</button><button id="bgm" title="背景音乐（也可以拖入 mp3 等音频文件替换）"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5V5.5L7.5 9.5H4z"/><path class="wave" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>音乐</button></div>
   <div id="stage">
     <canvas id="gl"></canvas><canvas id="c2d"></canvas>
     <div id="info"></div>
@@ -442,9 +462,9 @@
     <canvas id="poster"></canvas>
     <div id="zoom"><button id="zout" title="缩小（-）">−</button><span id="zoomv" class="mono" title="还原（0 或双击画面）">100%</span><button id="zin" title="放大（+）">+</button></div>
     <div id="hud">
-      <div class="hp"><img class="ava" alt=""><div><b></b><i><s></s></i><small></small></div><u></u></div>
-      <div id="turn"></div>
-      <div class="hp r"><img class="ava" alt=""><div><b></b><i><s></s></i><small></small></div><u></u></div>
+      <div class="hp"><img class="ava" alt=""><div><b></b><i><s></s><small></small></i></div><u></u></div>
+      <div id="turn"><span></span><i></i><span></span><b></b></div>
+      <div class="hp r"><img class="ava" alt=""><div><b></b><i><s></s><small></small></i></div><u></u></div>
     </div>
     <div id="hint"><div>
       <h2>还没有动画，两步开始</h2>
@@ -495,12 +515,18 @@
   <button data-t="play"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M10 8.5v7l6-3.5z"/></svg>播放</button>
 </nav>
 <div id="toast" hidden></div>
-<div id="chart" hidden><div>
+<div id="chart" class="dlg" hidden><div>
   <header><b>属性克制表</b><small>行是攻击方，列是防守方；空白是 1 倍</small><button id="chartx" title="关闭">×</button></header>
   <div class="calc">防守方的属性<select id="cdef1"></select><select id="cdef2"></select><div id="calcout"></div></div>
   <div id="chartwrap"><div id="chartgrid"></div></div>
 </div></div>
 <div id="tip" hidden></div>
+<div id="build" class="dlg" hidden><div>
+  <header><b id="bname">能力值</b><small>100 级 · 学习力每项最多 255，合计 510</small><button id="buildx" title="关闭">×</button></header>
+  <div class="calc">性格<select id="bnature"></select>个体<input id="biv" type="number" min="0" max="31"></div>
+  <div id="brows"></div>
+  <div class="calc">剩余学习力 <b id="bleft"></b><span id="bnote"></span><button id="breset" title="删掉这只精灵的配置">恢复默认</button></div>
+</div></div>
 <script src="unity.js"></script>
 <script src="data.js"></script>
 <script src="hashes.js"></script><!-- 精灵 ID → 资源包 hash 的对照表，由 GitHub Actions 定时从官方清单生成 -->
@@ -771,8 +797,8 @@ function downloadIndex() {
 }
 const petKey = id => DATA.skins[id]?.[1] ?? id;   // 皮肤归到原精灵名下
 const typeHas = (id, key) => (DATA.types[petInfo(id)?.type] || []).slice(1).includes(key);
-// 列表里的一行：上面名字，下面「#编号 · 大小 · 属性」；皮肤不写编号，写「皮肤」
-const rowText = (el, id, extra, plain) => { const n = !plain && petName(id), sk = !plain && DATA.skins[id]; el.innerHTML = '<b></b><small></small>'; el.firstChild.textContent = n || id; el.lastChild.textContent = [sk ? '皮肤' : n && '#' + id, extra, plain ? '' : typeName(petInfo(id)?.type)].filter(Boolean).join(' · '); };
+// 列表里的一行：上面名字，下面「#编号 · 大小 · 属性 · 性别 · 分类」；皮肤不写编号，写「皮肤」
+const rowText = (el, id, extra, plain) => { const n = !plain && petName(id), sk = !plain && DATA.skins[id]; el.innerHTML = '<b></b><small></small>'; el.firstChild.textContent = n || id; el.lastChild.textContent = [sk ? '皮肤' : n && '#' + id, extra, plain ? '' : typeName(petInfo(id)?.type), ...(plain ? [] : petMarks(id))].filter(Boolean).join(' · '); };
 const label = x => x.kind !== 'cloth' && petName(x.id) ? `${x.id} ${petName(x.id)}` : x.id;
 const SEQ = { standby: '待机', appear: '出场', attack: '物攻', sa: '特攻', cp: '属性', hited: '受击' };   // 通用动作的中文名，原名在按钮的悬停提示里
 const seqName = n => { const id = n.replace(/^moves_/, ''); return names.moves[id] || DATA.moves[id]?.[0] || SEQ[n] || n; };
@@ -956,7 +982,7 @@ const makeThumb = (x, data) => snap(x, data).toDataURL('image/webp', .85);   // 
 // 缩略图存一份在浏览器里：生成一张要把整个资源包读进来解析，几千只精灵每次打开都重来太慢
 const thumbCache = new Map(), thumbKey = x => `t:${x.kind}:${x.id}:${x.file.size}`, useThumb = x => x.thumb ||= thumbCache.get(thumbKey(x));
 
-/* ---------- 预览的其他视图：海报（名称 + 外观）和资料卡（外观 + 种族值 + 技能）。
+/* ---------- 预览的其他视图：海报（名称 + 外观）和资料卡（外观 + 种族值 + 技能，配过性格和学习力的还有能力值）。
    都画在一张 1080×1440 的画布上，所以能原样保存成图片 ---------- */
 const PW = 1600, PH = 900, FONT = '-apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
 // 横版构图：精灵放大压在右侧并出血，左侧是斜切的名称色带；背景是按属性取色的星云、星点和光带。
@@ -1048,14 +1074,18 @@ function drawPoster(view, x, art, other) {
     tag(70);
     g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 16; text(name, L, 196, { size: 76, weight: 800, max: 640, space: 1 }); g.shadowBlur = 0; g.shadowColor = 'transparent';
     const bar = g.createLinearGradient(L, 0, L + 220, 0); bar.addColorStop(0, c1); bar.addColorStop(1, c2 + '00'); g.fillStyle = bar; g.fillRect(L, 218, 220, 5);
-    let px = types(L, 244, 44, 24); if (sub) text(sub, px + 8, 274, { size: 24, color: 'rgba(255,255,255,.7)' });
+    let px = types(L, 244, 44, 24); if (pet) for (const t of petMarks(x.id)) px += pill(t, px, 244, '', 44, 23, 'rgba(255,255,255,.4)') + 10;   // 属性后面接性别和分类
+    if (sub && px < L + 500) text(sub, px + 8, 274, { size: 24, color: 'rgba(255,255,255,.7)', max: L + 636 - px - 8 });
     const panel = (y, h, title, right = '') => { g.fillStyle = 'rgba(8,12,26,.62)'; g.beginPath(); g.roundRect(L - 24, y, 660, h, 22); g.fill(); g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 2; g.stroke(); g.fillStyle = c1; g.fillRect(L, y + 30, 5, 24); text(title, L + 18, y + 52, { size: 26, weight: 700 }); if (right) text(right, L + 612, y + 52, { size: 24, weight: 600, color: 'rgba(255,255,255,.75)', align: 'right' }); };
     // 种族值：两列三行
     const stats = info ? [['体力', info.hp], ['攻击', info.atk], ['防御', info.def], ['特攻', info.spa], ['特防', info.spd], ['速度', info.spe]] : [];
-    panel(318, 250, '种族值', info ? '总和 ' + stats.reduce((a, v) => a + v[1], 0) : '');
+    // 配过性格和学习力的：条形图缩短，右边写算出来的能力值（受性格影响的两项变色），下面一行小字是这项的学习力
+    const build = info && buildOf(x.id), bst = build && calcStats(x.id), nat = build && NATURES[build.n] || [];
+    panel(318, 250, build ? '种族值 · 能力值' : '种族值', build ? `${nat[0] || ''}　个体 ${build.iv}` : info ? '总和 ' + stats.reduce((a, v) => a + v[1], 0) : '');
     if (!info) text('没有这只精灵的数据', L + 306, 470, { size: 26, color: 'rgba(255,255,255,.5)', align: 'center' });
     stats.forEach(([k, v], i) => {
-      const sx = L + (i % 2) * 316, y = 426 + (i >> 1) * 50, bw = 150;
+      const sx = L + (i % 2) * 316, y = 426 + (i >> 1) * 50, bw = build ? 70 : 150;
+      if (build) { text(String(bst[STATK[i]]), sx + 292, y, { size: 27, weight: 800, align: 'right', color: nat[1] === i ? '#ff9a78' : nat[2] === i ? '#7dbcff' : '#fff' }); if (build.ev[i]) text('学习力 ' + build.ev[i], sx + 292, y + 19, { size: 15, align: 'right', color: 'rgba(255,255,255,.55)' }); }
       text(k, sx, y, { size: 25, color: 'rgba(255,255,255,.72)' }); text(String(v), sx + 116, y, { size: 27, weight: 700, align: 'right' });
       g.fillStyle = 'rgba(255,255,255,.13)'; g.beginPath(); g.roundRect(sx + 132, y - 19, bw, 13, 7); g.fill();
       const bg = g.createLinearGradient(sx + 132, 0, sx + 132 + bw, 0); bg.addColorStop(0, c1); bg.addColorStop(1, c2); g.fillStyle = bg; g.beginPath(); g.roundRect(sx + 132, y - 19, Math.max(13, Math.min(1, v / 180) * bw), 13, 7); g.fill();
@@ -1114,8 +1144,24 @@ store('readonly', st => { const r = st.openCursor(IDBKeyRange.bound('t:', 't:\uf
 const thumbIO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { thumbIO.unobserve(e.target); thumbQ.push(e.target); thumbPump(); } }), { root: $('list'), rootMargin: '120px' });
 let listMore = null;   // 列表还有没画出来的行时，调用它再追加一批
 $('list').onscroll = e => { const L = e.currentTarget; if (listMore && L.scrollTop + L.clientHeight > L.scrollHeight - 300) listMore(); };
-// 筛选：属性（双属性的精灵含其中之一即可）和「只看已导入」
-const filt = { type: '', mine: false, fav: false };
+// 筛选：属性（双属性的精灵含其中之一即可）、分类和「只看已导入」
+const filt = { type: '', cat: '', mine: false, fav: false };
+// 分类：数据在 DATA.cat 里，年费和包月是「精灵 ID → 年份」，其余是 ID 列表；Boss 另外算上编号 5000–99999 的关卡形态，无性别是既不在雄也不在雌里的。皮肤跟原精灵走
+const SEX_GROUP = '性别', PCAT = { fee: { name: '年费' }, month: { name: '包月' }, stage: { name: '专属关卡 · 主打', tag: '专属关卡' }, boss: { name: 'Boss', also: n => n >= 5000 && n < 1e5 },
+  male: { name: '雄', group: SEX_GROUP }, female: { name: '雌', group: SEX_GROUP }, nosex: { name: '无性别', group: SEX_GROUP, also: n => !!DATA.pets[n] && !cats.male.has(String(n)) && !cats.female.has(String(n)) } };
+const cats = Object.fromEntries(Object.keys(PCAT).map(k => { const v = DATA.cat?.[k] || {}; return [k, new Map(Array.isArray(v) ? v.map(id => [String(id), 0]) : Object.entries(v))]; }));
+const catHas = (id, key) => { const k = String(petKey(id)), y = +key; return y ? cats.fee.get(k) === y || cats.month.get(k) === y : cats[key].has(k) || !!PCAT[key].also?.(+k); };   // 选项的值是分类名或年份
+// 显示用的标签：性别符号，加上所属的分类（年费、包月带年份）
+const SEX_MARK = { male: '♂', female: '♀' }, sexMark = id => Object.keys(SEX_MARK).filter(s => cats[s].has(String(petKey(id)))).map(s => SEX_MARK[s]).join('');
+const petTags = id => Object.keys(PCAT).filter(k => !PCAT[k].group && catHas(id, k)).map(k => [cats[k].get(String(petKey(id))) || '', PCAT[k].tag || PCAT[k].name].filter(Boolean).join(' '));
+const petMarks = id => [sexMark(id), ...petTags(id)].filter(Boolean);
+if (DATA.cat) {
+  const group = label => $('fcat').querySelector(`optgroup[label="${label}"]`) || $('fcat').appendChild(Object.assign(document.createElement('optgroup'), { label }));
+  for (const k in PCAT) (PCAT[k].group ? group(PCAT[k].group) : $('fcat')).appendChild(new Option(PCAT[k].name, k));
+  const g = group('年费 · 包月');
+  for (const y of [...new Set([...cats.fee.values(), ...cats.month.values()])].sort((a, b) => b - a)) g.appendChild(new Option(y + ' 年', y));
+} else $('fcat').hidden = true;
+$('fcat').onchange = e => { filt.cat = e.target.value; $('list').scrollTop = 0; renderList(); };
 // 收藏和最近查看：只记编号，存在 localStorage
 const keyOf = x => x.kind + ':' + x.id, loadKeys = k => { try { const v = JSON.parse(localStorage.getItem(k)); return Array.isArray(v) ? v.filter(t => typeof t === 'string') : []; } catch (e) { return []; } }, saveKeys = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const favs = new Set(loadKeys('seer-fav')); let viewed = loadKeys('seer-viewed');
@@ -1180,7 +1226,7 @@ function getRow(id) {   // 还没导入的一行：官方地址的下载链接
   return a;
 }
 function renderList() {
-  const L = $('list'), top = L.scrollTop, q = $('q').value.trim(), hit = matcher(q), on = id => hit(id) && (!filt.type || typeHas(id, filt.type));
+  const L = $('list'), top = L.scrollTop, q = $('q').value.trim(), hit = matcher(q), on = id => hit(id) && (!filt.type || typeHas(id, filt.type)) && (!filt.cat || catHas(id, filt.cat));
   L.innerHTML = ''; document.body.classList.toggle('nohash', !HASH);
   const rows = []; let count = 0;   // 先排好要画的行，再分批画：几千行一次全画出来会卡
   const head = t => rows.push(() => Object.assign(document.createElement('h3'), { textContent: t }));
@@ -1191,12 +1237,12 @@ function renderList() {
     const foe = battle.active === 1;
     rows.push(() => Object.assign(document.createElement('div'), { className: foe ? 'hint foe' : 'hint', innerHTML: `点一只精灵，换上 <b>${foe ? '对方' : '我方'}</b>。要换另一方，先点舞台上它的血条。` }));
   }
-  if (!q && !filt.type && !filt.fav && state.mode === 'view') {   // 最近查看的几只，方便来回切
+  if (!q && !filt.type && !filt.cat && !filt.fav && state.mode === 'view') {   // 最近查看的几只，方便来回切
     const xs = viewed.map(k => library.get(k)).filter(Boolean).slice(0, 6);
     if (xs.length > 1) { head('最近查看'); rows.push(() => { const box = Object.assign(document.createElement('div'), { className: 'recents' }); for (const x of xs) { const b = document.createElement('button'); b.className = x === state.cur ? 'on' : ''; b.innerHTML = '<img class="th" alt="">'; b.title = label(x); b._item = x; if (useThumb(x)) b.firstChild.src = x.thumb; else thumbIO.observe(b); b.onclick = () => { link = null; open(x); }; box.appendChild(b); } return box; }); }
   }
   for (const [kind, title] of [['pet', '已导入 · 精灵'], ['cloth', '已导入 · 装扮']]) {
-    const pet = kind === 'pet', by = new Map([...library.values()].filter(x => x.kind === kind && (!filt.fav || favs.has(keyOf(x))) && (pet ? on(x.id) : hit(x.id, true) && !filt.type)).map(x => [x.id, x]));
+    const pet = kind === 'pet', by = new Map([...library.values()].filter(x => x.kind === kind && (!filt.fav || favs.has(keyOf(x))) && (pet ? on(x.id) : hit(x.id, true) && !filt.type && !filt.cat)).map(x => [x.id, x]));
     if (!by.size) continue;
     head(`${title}（${by.size}）`);
     if (pet) group(order([...by.keys()], (a, b) => a - b), id => libRow(by.get(id)));
@@ -1204,7 +1250,7 @@ function renderList() {
   }
   if (HASH && !filt.mine && !filt.fav) {   // 还没导入、但清单里有的精灵。不搜索时正式精灵按编号从新到旧排前面，没有名字的和大编号的变体排后面
     const plain = !q && !filt.type;
-    const found = downloadIndex().filter(e => !library.has('pet:' + e.id) && hit(e.id) && (!filt.type || e.types.includes(filt.type)))
+    const found = downloadIndex().filter(e => !library.has('pet:' + e.id) && hit(e.id) && (!filt.type || e.types.includes(filt.type)) && (!filt.cat || catHas(e.id, filt.cat)))
       .sort(plain ? (a, b) => b.main - a.main || b.key - a.key || a.skin - b.skin || a.n - b.n : (a, b) => a.key - b.key || a.skin - b.skin || a.n - b.n).map(e => e.id);
     head(`可下载（${found.length}）${plain ? ' · 新的在前' : ''}`);
     if (plain && !library.size) rows.push(() => Object.assign(document.createElement('div'), { className: 'hint', innerHTML: '点 <b>下载</b> 从官方地址取回资源包，再<span class="d">把下载到的文件拖进页面</span><span class="m">点底部弹出的「选择文件」选中它</span>。' }));
@@ -1224,7 +1270,7 @@ function renderList() {
   renderGallery();
 }
 
-/* ---------- 图鉴：把已导入的精灵排成大图网格，按编号或种族值排序；搜索和属性筛选沿用左侧的 ---------- */
+/* ---------- 图鉴：把已导入的精灵排成大图网格，按编号或种族值排序；搜索和属性、分类筛选沿用左侧的 ---------- */
 const GSTAT = { total: '总和', hp: '体力', atk: '攻击', def: '防御', spa: '特攻', spd: '特防', spe: '速度' };
 const statOf = (id, k) => { const f = petInfo(id); return !f ? -1 : k === 'total' ? f.hp + f.atk + f.def + f.spa + f.spd + f.spe : f[k] ?? -1; };
 const galleryIO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { galleryIO.unobserve(e.target); thumbQ.push(e.target); thumbPump(); } }), { root: $('gallery'), rootMargin: '300px' });
@@ -1237,7 +1283,7 @@ function galleryCard(x, key) {
   e.className = x === state.cur ? 'gcard on' : 'gcard'; e.style.setProperty('--tc', typeColor(petInfo(x.id)?.type) || '');
   e.innerHTML = `<img alt=""><b></b><small></small><span class="gfav${favs.has(keyOf(x)) ? ' on' : ''}" title="收藏 / 取消收藏">${STAR}</span>` + (v >= 0 ? '<i></i>' : '');
   e.querySelector('.gfav').onclick = ev => { ev.stopPropagation(); const top = $('gallery').scrollTop; toggleFav(x); $('gallery').scrollTop = top; };
-  e.children[1].textContent = petName(x.id) || x.id; e.children[2].textContent = [DATA.skins[x.id] ? '皮肤' : '#' + x.id, typeName(petInfo(x.id)?.type)].filter(Boolean).join(' · ');
+  e.children[1].textContent = petName(x.id) || x.id; e.children[2].textContent = [DATA.skins[x.id] ? '皮肤' : '#' + x.id, typeName(petInfo(x.id)?.type), ...petMarks(x.id)].filter(Boolean).join(' · ');
   if (v >= 0) e.lastChild.textContent = (byStat && key !== 'total' ? GSTAT[key] + ' ' : '') + v;   // 右上角：按哪项排序就显示哪项，否则显示总和
   e.title = label(x); e._item = x; if (useThumb(x)) e.firstChild.src = x.thumb; else galleryIO.observe(e);
   e.onclick = async () => { showGallery(false); if (state.mode !== 'view') await setMode('view'); link = null; open(x); };
@@ -1246,11 +1292,11 @@ function galleryCard(x, key) {
 function renderGallery() {
   if (!state.gallery) return;
   const G = $('ggrid'), q = $('q').value.trim(), hit = matcher(q), key = $('gsort').value, pets = [...library.values()].filter(x => x.kind === 'pet');
-  const items = pets.filter(x => hit(x.id) && (!filt.type || typeHas(x.id, filt.type)) && (!filt.fav || favs.has(keyOf(x))));
+  const items = pets.filter(x => hit(x.id) && (!filt.type || typeHas(x.id, filt.type)) && (!filt.cat || catHas(x.id, filt.cat)) && (!filt.fav || favs.has(keyOf(x))));
   const byId = (a, b) => petKey(a.id) - petKey(b.id) || !!DATA.skins[a.id] - !!DATA.skins[b.id] || a.id - b.id;   // 皮肤跟在原精灵后面
   items.sort(key === 'id' ? byId : key === 'new' ? (a, b) => petKey(b.id) - petKey(a.id) || byId(a, b) : (a, b) => statOf(b.id, key) - statOf(a.id, key) || byId(a, b));
   G.innerHTML = ''; $('gcount').textContent = `${items.length} 只` + (items.length < pets.length ? ` / 共 ${pets.length} 只` : '');
-  $('gempty').hidden = items.length > 0; $('gempty').textContent = pets.length ? '没有匹配的精灵，试试清空左侧的搜索或属性筛选' : '还没有导入精灵。在左侧挑一只下载并导入，就会出现在这里';
+  $('gempty').hidden = items.length > 0; $('gempty').textContent = pets.length ? '没有匹配的精灵，试试清空左侧的搜索或属性、分类筛选' : '还没有导入精灵。在左侧挑一只下载并导入，就会出现在这里';
   let n = 0;
   const grow = () => { const f = document.createDocumentFragment(); for (const x of items.slice(n, n += 90)) f.appendChild(galleryCard(x, key)); G.appendChild(f); galleryMore = n < items.length ? grow : null; };
   grow();
@@ -1582,6 +1628,48 @@ function buildSkills(p, id) {
   });
   return out;
 }
+/* ---------- 能力值：性格 + 学习力 + 个体，按 100 级算。每只精灵的配置（皮肤跟原精灵共用）存在 localStorage，对战也按它算 ---------- */
+const STATK = Object.keys(GSTAT).slice(1), EV_MAX = 255, EV_SUM = 510, IV_MAX = 31, NATURES = DATA.natures || [];
+let builds = {}; try { builds = JSON.parse(localStorage.getItem('seer-build')) || {}; } catch (e) {}
+const buildOf = id => builds[petKey(id)], newBuild = () => ({ n: Math.max(0, NATURES.findIndex(x => !x[1])), iv: IV_MAX, ev: STATK.map(() => 0) });
+// 体力 = 种族值 × 2 + 个体 + 学习力 ÷ 4 + 110；其余 = (种族值 × 2 + 个体 + 学习力 ÷ 4 + 5) × 性格倍率（1.1 / 0.9）。
+// 没配过的沿用原来的算法：每项都按满个体、学习力 252、性格不增不减；查不到数据的精灵按种族值 100 算
+function calcStats(id, b = buildOf(id)) {
+  const f = petInfo(id) || {}, n = NATURES[b?.n] || [];
+  return Object.fromEntries(STATK.map((k, i) => { const v = (f[k] || 100) * 2 + (b ? b.iv + (b.ev[i] >> 2) : 94); return [k, i ? Math.floor((v + 5) * (10 + (n[1] === i) - (n[2] === i)) / 10) : v + 110]; }));
+}
+let buildPet = null, buildDirty = false;
+const natureText = ([name, up, down]) => name + (up ? `（${GSTAT[STATK[up]]}↑ ${GSTAT[STATK[down]]}↓）` : '（不增不减）');
+NATURES.forEach((n, i) => $('bnature').add(new Option(natureText(n), i)));
+$('brows').innerHTML = STATK.map(k => `<label><span>${GSTAT[k]}</span><i title="种族值"></i><input type="range" min="0" max="${EV_MAX}"><input type="number" min="0" max="${EV_MAX}" title="学习力"><b></b></label>`).join('');
+function drawBuild(skip) {   // skip：正在输入的那个框不回填，免得打字时被改
+  const id = buildPet.id, saved = buildOf(id), b = saved || newBuild(), f = petInfo(id), st = calcStats(id, b), n = NATURES[b.n] || [];
+  $('bnature').value = b.n; if (skip !== $('biv')) $('biv').value = b.iv;
+  [...$('brows').children].forEach((row, i) => { const [, base, range, num, out] = row.children; base.textContent = f[STATK[i]]; range.value = b.ev[i]; if (skip !== num) num.value = b.ev[i]; out.textContent = st[STATK[i]]; out.className = n[1] === i ? 'up' : n[2] === i ? 'down' : ''; });
+  $('bleft').textContent = EV_SUM - b.ev.reduce((a, v) => a + v, 0); $('bnote').textContent = saved ? '' : '　还没配置，对战里按每项学习力 252 算'; $('breset').hidden = !saved;
+}
+function editBuild(fn, skip) { const k = petKey(buildPet.id), b = builds[k] || newBuild(); fn(b); builds[k] = b; buildDirty = true; try { localStorage.setItem('seer-build', JSON.stringify(builds)); } catch (e) {} drawBuild(skip); }
+const clampInt = (v, max) => Math.min(max, Math.max(0, Math.round(+v) || 0));
+$('bnature').onchange = e => editBuild(b => b.n = +e.target.value);
+$('biv').oninput = e => editBuild(b => b.iv = clampInt(e.target.value, IV_MAX), e.target);
+$('brows').oninput = e => { const i = [...$('brows').children].indexOf(e.target.closest('label')); editBuild(b => { const rest = EV_SUM - b.ev.reduce((a, v, j) => a + (j === i ? 0 : v), 0); b.ev[i] = clampInt(e.target.value, Math.min(EV_MAX, rest)); }, e.target.type === 'number' ? e.target : null); };
+$('brows').onchange = $('biv').onchange = () => drawBuild();   // 输入完再把超出范围的数字改回来
+$('breset').onclick = () => { delete builds[petKey(buildPet.id)]; buildDirty = true; try { localStorage.setItem('seer-build', JSON.stringify(builds)); } catch (e) {} drawBuild(); };
+function openBuild() {
+  const x = state.mode === 'battle' ? battle.sides[battle.active]?.item : state.cur;
+  if (x?.kind !== 'pet' || !petInfo(x.id)) return toast('先选一只精灵（要有种族值数据），再配性格和学习力');
+  buildPet = x; buildDirty = false;
+  $('bname').textContent = [petName(x.id) || x.id, sexMark(x.id), '· 能力值'].filter(Boolean).join(' '); drawBuild(); $('build').hidden = false;
+}
+function closeBuild() {   // 对战里正在场上的那只改过配置，就让它重新上场（等于重开一局）
+  if ($('build').hidden) return; $('build').hidden = true;
+  if (buildDirty) syncView();   // 资料卡上有能力值
+  if (buildDirty && state.mode === 'battle') battle.sides.forEach((sd, i) => sd.item && petKey(sd.item.id) == petKey(buildPet.id) && battle.assign(sd.item, i));
+}
+$('buildbtn').onclick = openBuild; $('buildx').onclick = closeBuild; $('build').onclick = e => e.target === $('build') && closeBuild();
+addEventListener('keydown', e => { if (e.key === 'Escape') closeBuild(); });
+$('buildbtn').hidden = !NATURES.length;
+
 const mkSide = () => ({ item: null, p: null, seq: 0, frame: 0, acc: 0, hp: 0, max: 0, flash: 0, alpha: 1, info: null, skills: [], cur: null, stage: [0, 0, 0, 0, 0, 0], miss: false, status: null, buffs: newBuffs() });
 /* 对战里结算的技能效果（按出现次数挑的最常见的几种，其余只显示说明）：
    4 / 5：一定概率改变自己 / 对手某项能力的等级；585：直接改变自己六项能力的等级；3：解除自己的能力下降；33：消除对手的能力提升；
@@ -1615,10 +1703,9 @@ const battle = {
     const s = this.sides[i], o = this.sides[1 - i];
     try { Object.assign(s, { item, p: ensurePlayer(item) }); item.thumb ||= makeThumb(item); }   // 调用方已 prepare
     catch (e) { return void ($('info').textContent = `${item.id} 解析失败：${e.message}`); }
-    // 100 级能力值：体力 = 种族值 × 2 + 204，其余 = 种族值 × 2 + 99；查不到数据的精灵按种族值 100 算
-    const f = petInfo(item.id) || {}, st = (v, add) => (v || 100) * 2 + add;
-    s.info = { type: f.type || 0, atk: st(f.atk, 99), def: st(f.def, 99), spa: st(f.spa, 99), spd: st(f.spd, 99), spe: st(f.spe, 99) };
-    s.max = st(f.hp, 204); s.skills = buildSkills(s.p, item.id);
+    const st = calcStats(item.id);   // 100 级能力值，配过性格和学习力的按配置算
+    s.info = { ...st, type: petInfo(item.id)?.type || 0 };
+    s.max = st.hp; s.skills = buildSkills(s.p, item.id);
     this.enter(s); o.hp = o.max; resetSide(o); this.turn = 1; this.ko = false; this.queue = []; this.pending = 0;   // 换人即重开一局
     if (!o.p) this.active = 1 - i;
     $('info').textContent = ''; this.ui(); renderList(); writeLink();
@@ -1768,24 +1855,35 @@ const battle = {
       const s = this.sides[i], ava = el.querySelector('.ava'), src = s.item?.thumb;
       el.classList.toggle('sel', i === this.active); el.classList.toggle('low', s.p && s.hp <= s.max * .3);
       if (src && src.length > 100) { if (ava.getAttribute('src') !== src) ava.src = src; } else ava.removeAttribute('src');
-      el.querySelector('b').textContent = (i ? '对方' : '我方') + (s.item ? ` · ${label(s.item)}` : '');
+      const nm = el.querySelector('b'); nm.textContent = s.item ? petName(s.item.id) || s.item.id : i ? '对方' : '我方';
+      if (s.p && s.info.type) nm.appendChild(Object.assign(document.createElement('em'), { textContent: typeName(s.info.type) }));
       el.querySelector('s').style.width = (s.p ? s.hp / s.max * 100 : 0) + '%';
       let stg = el.querySelector('.stg'); if (!stg) el.querySelector('div').appendChild(stg = Object.assign(document.createElement('p'), { className: 'stg' }));   // 能力等级
       stg.innerHTML = ''; s.stage.forEach((v, k) => { if (v) stg.appendChild(Object.assign(document.createElement('span'), { className: v > 0 ? '' : 'down', textContent: `${STAT_S[k]}${v > 0 ? '+' : ''}${v}` })); });
       const chip = (cls, tx) => stg.appendChild(Object.assign(document.createElement('span'), { className: cls, textContent: tx })), B = s.buffs;   // 异常和持续效果，后面的数字是剩余回合
       if (s.status) chip('down', `${s.status.name} ${s.status.turns}`);
       [[B.pri, `先制+${B.priLv}`], [B.immune, B.reflect ? '免疫反弹' : '免疫异常'], [B.noDown, '免疫弱化'], [B.crit, '必暴'], [B.regen, '回复']].forEach(([n, name]) => n > 0 && chip('', `${name} ${n}`));
-      el.querySelector('small').textContent = s.p ? `${s.hp} / ${s.max}` + (s.info.type ? ` · ${typeName(s.info.type)}` : '') : '点这里，再从左侧列表选精灵';
+      el.querySelector('small').textContent = s.p ? `${s.hp} / ${s.max}` : '点这里选精灵';
     });
-    $('turn').textContent = `第 ${this.turn} 回合`;
+    // 中间：回合数，上面两边是各自的属性打对方的倍率（双属性取高的那个）
+    const [effL, , effR, turnEl] = $('turn').children; turnEl.textContent = `第 ${this.turn} 回合`;
+    [effL, effR].forEach((el, i) => {
+      const a = this.sides[i], d = this.sides[1 - i], keys = a.p && d.p && d.info.type ? (DATA.types[a.info.type] || []).slice(1) : [];
+      el.textContent = ''; el.className = ''; if (!keys.length) return;
+      const m = Math.max(...keys.map(k => effect(TID[k], d.info.type)));
+      el.className = m > 1 ? 'up' : m < 1 ? 'down' : ''; el.append(m > 1 ? '克制' : !m ? '无效' : m < 1 ? '微弱' : '普通', Object.assign(document.createElement('em'), { textContent: m.toFixed(m % 1 ? 2 : 1).replace(/(\.\d)0$/, '$1') }));
+    });
     clearTimeout(tipTimer); $('tip').hidden = true;
     document.querySelectorAll('.side').forEach((box, i) => {
       const s = this.sides[i], el = box.querySelector('.skills');
       document.querySelectorAll('.bhead h4 b')[i].textContent = s.item ? petName(s.item.id) || s.item.id : '';
       box.querySelector('p')?.remove(); el.innerHTML = ''; el.hidden = !s.skills.length;
       if (!s.skills.length) box.appendChild(Object.assign(document.createElement('p'), { textContent: '点上方的血条，再从左侧列表选一只精灵' }));
-      s.skills.forEach((sk, k) => {
-        const b = skillCard(sk, { sub: sk.cat === 2 ? CAT[2] : `${CAT[sk.cat]} ${sk.power || '—'}`, pp: `${sk.left}/${sk.pp || 5}` });
+      el.classList.toggle('has5', s.skills.some(k => k.hidden));
+      const node = (tag, props) => Object.assign(document.createElement(tag), props), row = (name, v) => { const r = node('span'); r.append(node('em', { textContent: name }), String(v)); return r; };
+      s.skills.forEach((sk, k) => {   // 沿用 skillCard 的悬停说明，内容换成对战用的排法
+        const b = skillCard(sk);
+        b.replaceChildren(node('b', { textContent: sk.name }), node('i', { className: 'orb', textContent: (typeName(sk.type) || CAT[sk.cat] || '')[0] || '' }), row('次数', `${sk.left}/${sk.pp || 5}`), row(CAT[sk.cat], sk.cat === 2 ? '—' : sk.power || '—'));
         b.disabled = this.busy || sk.left <= 0; b.classList.toggle('out', sk.left <= 0); b.classList.toggle('big', !!sk.hidden); b.onclick = () => this.cast(i, k); el.appendChild(b);
       });
     });
