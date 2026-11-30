@@ -100,6 +100,7 @@
   a.item.get > b { display:inline-flex; align-items:center; gap:3px; flex-shrink:0; padding:3px 10px 3px 8px; border:1px solid rgba(91,140,255,.4); border-radius:99px; color:#9db9ff; font-size:11.5px; font-weight:600; transition:background .15s,color .15s,border-color .15s; }
   a.item.get:hover > b, a.item.get:focus-visible > b { background:var(--acc); border-color:var(--acc); color:#fff; }
   a.item.get svg { width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+  .hint.go { cursor:pointer; } .hint.go:hover { filter:brightness(1.2); }
   .hint { margin:2px 2px 6px; padding:9px 12px; border-radius:12px; background:var(--acc-soft); box-shadow:inset 3px 0 0 var(--acc); font-size:12.5px; line-height:1.55; } .hint b { color:#9db9ff; }
   .hint.foe { background:rgba(239,90,82,.14); box-shadow:inset 3px 0 0 #ef5a52; } .hint.foe b { color:#ff9c94; }
   .empty { color:var(--sub); font-size:12.5px; padding:6px; text-align:center; }
@@ -146,7 +147,16 @@
     background:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px) 0 0/40px 40px, linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px) 0 0/40px 40px;
     mask-image:radial-gradient(ellipse at center, #000 30%, transparent 75%); -webkit-mask-image:radial-gradient(ellipse at center, #000 30%, transparent 75%); }
   #stage.checker { background:repeating-conic-gradient(#d5d8de 0 25%, #f4f5f7 0 50%) 0 0/24px 24px; }
-  #stage.checker::before { display:none; }
+  #stage.checker::before, #stage.solid::before { display:none; }
+  /* 参考线：盖在舞台上的几个框，不进画布，所以不会被导出 */
+  #guide { position:absolute; inset:0; z-index:1; pointer-events:none; overflow:hidden; } #guide[hidden] { display:none; }
+  #guide i { position:absolute; border:1.5px dashed rgba(120,200,255,.85); } #guide i + i { border:1.5px solid #ffc24a; }
+  #guide u { position:absolute; width:22px; height:22px; margin:-11px 0 0 -11px; background:linear-gradient(#ff5d7a,#ff5d7a) 50% 0/1.5px 100% no-repeat, linear-gradient(#ff5d7a,#ff5d7a) 0 50%/100% 1.5px no-repeat; }
+  #guide b { position:absolute; left:12px; bottom:46px; padding:4px 10px; border-radius:8px; background:rgba(8,12,24,.78); color:#e6eaf2; font:500 12px/1.6 ui-monospace,Menlo,monospace; white-space:pre; }
+  #guide b em { font-style:normal; color:#78c8ff; } #guide b em + em { color:#ffc24a; } #guide b em + em + em { color:#ff5d7a; }
+  /* 全屏沉浸：只留舞台和播放条 */
+  body.zen { grid-template-columns:minmax(0,1fr); } body.zen aside, body.zen .top, body.zen #tabs, body.zen #petinfo, body.zen #views, body.zen #moves { display:none; }
+  #bgbox label { display:flex; align-items:center; justify-content:space-between; } #bgcolor { width:34px; height:22px; padding:0; border:0; background:none; cursor:pointer; }
   canvas { position:absolute; inset:0; width:100%; height:100%; }
   #info { position:absolute; left:14px; bottom:12px; padding:3px 10px; border-radius:99px; color:#fff; font-size:12px; background:rgba(0,0,0,.45); backdrop-filter:blur(6px); }
   #info:empty { display:none; }
@@ -233,15 +243,15 @@
 
   /* 属性克制表：一个弹窗，上面是双属性计算，下面是完整的表 */
   #chartbtn, #buildbtn, #funbtn { height:34px; padding:0 12px; flex-shrink:0; border:1px solid var(--line); border-radius:11px; background:#0b0f1a; font-size:13px; cursor:pointer; transition:background .15s; } #chartbtn:hover, #buildbtn:hover, #funbtn:hover { background:var(--panel2); }
-  /* 玩法（猜精灵、连播）：一张盖住舞台的画布，下面一排按钮 */
-  #show { position:absolute; inset:0; z-index:6; display:flex; flex-direction:column; background:#070910; } #show[hidden] { display:none; }
-  #stage #reel { position:static; flex:1; min-height:0; width:100%; height:auto; object-fit:contain; touch-action:none; }
-  #showui { flex-shrink:0; display:flex; flex-wrap:wrap; justify-content:center; gap:8px; padding:10px 14px 14px; } #showui:empty { display:none; }
+  /* 玩法（猜精灵、连播、合影相机…）：单独一层盖住整个页面 —— 上面标题和关闭，中间一张画布，下面一排按钮 */
+  #show { position:fixed; inset:0; z-index:25; display:flex; flex-direction:column; background:#070910; color:#e6eaf2; } #show[hidden] { display:none; }
+  #show header { flex-shrink:0; display:flex; align-items:center; gap:12px; padding:12px 14px 10px 18px; padding-top:calc(12px + env(safe-area-inset-top)); } #show header b { font-size:16px; } #show header small { margin-right:auto; color:#8b96ad; font-size:12px; }
+  #show #reel { position:static; flex:1; min-height:0; width:100%; height:auto; object-fit:contain; touch-action:none; }
+  #showui { flex-shrink:0; display:flex; flex-wrap:wrap; justify-content:center; gap:8px; padding:10px 14px 16px; padding-bottom:calc(16px + env(safe-area-inset-bottom)); } #showui:empty { display:none; }
   #showui button { height:40px; padding:0 20px; border:1px solid #2a3350; border-radius:99px; background:#161c2e; color:#e6eaf2; font-size:14px; cursor:pointer; transition:background .15s,border-color .15s; }
   #showui button:hover:enabled { border-color:#5b8cff; } #showui button:disabled { opacity:.55; cursor:default; }
   #showui button.pri { border-color:transparent; background:#3d6fe0; color:#fff; font-weight:600; } #showui button.ok { border-color:transparent; background:#1f9d62; color:#fff; opacity:1; } #showui button.no { border-color:transparent; background:#c9453c; color:#fff; opacity:1; }
-  #showx { position:absolute; top:10px; right:12px; width:34px; height:34px; border:1px solid rgba(255,255,255,.18); border-radius:50%; background:rgba(10,14,26,.7); color:#fff; font-size:20px; line-height:1; cursor:pointer; }
-  body.show .transport, body.show .battlebar, body.show .pbar { display:none; }
+  #showx { width:34px; height:34px; border:1px solid rgba(255,255,255,.18); border-radius:50%; background:rgba(10,14,26,.7); color:#fff; font-size:20px; line-height:1; cursor:pointer; }
   /* 能力值面板：每项一行 —— 名称、种族值、学习力滑块、学习力数字、算出来的能力值 */
   #build > div { width:460px; } #build .calc input[type=number], #brows input[type=number] { width:58px; height:30px; padding:0 6px; border:1px solid transparent; border-radius:9px; background:var(--panel2); color:var(--text); font-size:13px; text-align:center; outline:none; }
   #build input:focus-visible { border-color:var(--acc); } #build .calc button { height:30px; padding:0 12px; margin-left:auto; border:1px solid var(--line); border-radius:99px; background:none; color:var(--sub); font-size:12.5px; cursor:pointer; }
@@ -357,10 +367,16 @@
   .ib, .tog { display:grid; place-items:center; width:32px; height:32px; flex-shrink:0; border:0; border-radius:8px; background:none; cursor:pointer; color:var(--sub); transition:background .15s,color .15s; }
   .ib:hover, .tog:hover { background:var(--hover); color:var(--text); }
   .ib svg, .tog svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
-  .tog:has(input:checked) { background:var(--acc-soft); color:var(--acc); }
+  .tog:has(input:checked), .tog.on { background:var(--acc-soft); color:var(--acc); }
+  #huebox { width:220px; } #hue { display:block; width:calc(100% - 20px); margin:2px 10px 6px; accent-color:var(--acc); }
   .tog input { display:none; }
   /* 进度条：细轨道，走过的部分着色（--p 由脚本更新） */
-  #frame { flex:1; min-width:60px; height:16px; margin:0 6px; cursor:pointer; -webkit-appearance:none; appearance:none; background:none; }
+  /* 进度条和上面的标记（命中帧等）：标记是一根小竖线，点它跳到那一帧 */
+  #track { position:relative; flex:1; min-width:60px; display:flex; margin:0 6px; }
+  #marks { position:absolute; inset:0 7px; pointer-events:none; }
+  #marks i { position:absolute; top:-3px; width:11px; height:22px; margin-left:-5.5px; cursor:pointer; pointer-events:auto; } #marks i::after { content:""; position:absolute; left:4px; top:3px; width:3px; height:16px; border-radius:2px; background:#ffc24a; box-shadow:0 0 0 1px rgba(0,0,0,.45); }
+  #marks i.end::after { background:rgba(255,255,255,.55); } #marks i:hover::after { transform:scaleY(1.25); }
+  #frame { flex:1; min-width:0; width:100%; height:16px; margin:0; cursor:pointer; -webkit-appearance:none; appearance:none; background:none; }
   #frame::-webkit-slider-runnable-track { height:4px; border-radius:99px; background:linear-gradient(90deg, var(--acc) var(--p,0%), rgba(255,255,255,.16) var(--p,0%)); }
   #frame::-moz-range-track { height:4px; border-radius:99px; background:rgba(255,255,255,.16); } #frame::-moz-range-progress { height:4px; border-radius:99px; background:var(--acc); }
   #frame::-webkit-slider-thumb { -webkit-appearance:none; width:14px; height:14px; margin-top:-5px; border-radius:50%; background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.5); transition:transform .1s; }
@@ -419,7 +435,7 @@
     #views { right:8px; top:8px; }
     #hint { padding:12px; } #hint > div { padding:18px; } #hint .orwatch { display:none; }   /* 手机上基本用不了绑定文件夹，引导里不提 */
     .transport { flex-wrap:wrap; gap:4px 6px; padding:8px 10px; }
-    #frame { order:-1; flex:none; width:100%; margin:0 0 2px; }
+    #track { order:-1; flex:none; width:100%; margin:0 0 2px; }
     #count { margin-right:auto; text-align:left; min-width:0; }
     .sep { display:none; }
     #export { padding:0 8px; gap:0; font-size:0; }   /* 只留图标，播放条才能排成一行 */
@@ -465,11 +481,11 @@
   <div id="stage">
     <canvas id="gl"></canvas><canvas id="c2d"></canvas>
     <div id="info"></div>
+    <div id="guide" hidden><i></i><i></i><u></u><b></b></div>
     <div id="petinfo"></div>
     <div id="moves" hidden><header>技能<small></small><button title="关闭">×</button></header><div></div></div>
     <div id="views"><button data-v="anim" class="on">动画</button><button data-v="poster">海报</button><button data-v="card">资料卡</button><button data-v="compare">对比</button></div>
     <canvas id="poster"></canvas>
-    <div id="show" hidden><canvas id="reel" width="1280" height="720"></canvas><div id="showui"></div><button id="showx" title="退出（Esc）">×</button></div>
     <div id="zoom"><button id="zout" title="缩小（-）">−</button><span id="zoomv" class="mono" title="还原（0 或双击画面）">100%</span><button id="zin" title="放大（+）">+</button></div>
     <div id="hud">
       <div class="hp"><img class="ava" alt=""><div><b></b><i><s></s><small></small></i></div><u></u></div>
@@ -490,12 +506,15 @@
     <button class="ib" id="prev" title="上一帧（←）"><svg viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6"/></svg></button>
     <button id="play" title="播放 / 暂停（空格）"></button>
     <button class="ib" id="next" title="下一帧（→）"><svg viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></svg></button>
-    <input type="range" id="frame" min="0" value="0">
+    <div id="track"><input type="range" id="frame" min="0" value="0"><div id="marks"></div></div>
     <span id="count" class="mono">0 / 0</span>
     <button id="speed" class="mono" title="播放速度，点击切换">1×</button>
     <span class="sep"></span>
+    <div class="menu"><button class="tog" id="huebtn" title="换色：转一转色相，做个异色版（预览、海报、资料卡和导出都跟着变）"><svg viewBox="0 0 24 24"><path d="M12 3.5c-3 3.6-5.5 6.4-5.5 9.6a5.5 5.5 0 0 0 11 0c0-3.2-2.500-6-5.5-9.600z"/><path d="M9.5 14.500a2.600 2.600 0 0 0 2.500 2.500"/></svg></button><div hidden id="huebox"><p>色相</p><input type="range" id="hue" min="0" max="360" value="0"><button id="hue0">还原</button></div></div>
     <label class="tog" title="水平翻转"><input type="checkbox" id="mirror"><svg viewBox="0 0 24 24"><path d="M12 3v18M8 7l-5 5 5 5V7zM16 7l5 5-5 5V7z"/></svg></label>
-    <label class="tog" title="棋盘背景"><input type="checkbox" id="checker"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M12 3.5v17M3.5 12h17"/><path d="M3.5 3.5H12V12H3.5zM12 12h8.5v8.5H12z" fill="currentColor" opacity=".3" stroke="none"/></svg></label>
+    <div class="menu"><button class="tog" id="bgbtn" title="背景：棋盘、绿幕、白色或自选颜色。选了纯色，导出的视频和动图也带这个底色"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M12 3.5v17M3.5 12h17"/><path d="M3.5 3.5H12V12H3.5zM12 12h8.5v8.5H12z" fill="currentColor" opacity=".3" stroke="none"/></svg></button><div hidden id="bgbox"><button data-bg="">默认</button><button data-bg="checker">棋盘</button><button data-bg="#00b140">绿幕</button><button data-bg="#ffffff">白色</button><label>自选颜色 <input type="color" id="bgcolor" value="#3355aa"></label></div></div>
+    <label class="tog" title="参考线：整段动作的范围（虚线）、这一帧的范围（实线）、原点和尺寸"><input type="checkbox" id="guideon"><svg viewBox="0 0 24 24"><rect x="4.5" y="6.5" width="15" height="11" rx="1" stroke-dasharray="2.500 2.500"/><path d="M12 3v18M3 12h18"/></svg></label>
+    <button class="tog" id="zen" title="全屏沉浸：只留舞台和播放条（F，再按一次或 Esc 退出）"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     <div class="menu"><button id="export" title="导出当前动作"><svg viewBox="0 0 24 24"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg>导出</button><div hidden><button data-k="webm">WebM 视频</button><button data-k="gif" data-s="240">GIF 动图（240，做表情包）</button><button data-k="gif" data-s="480">GIF 动图（480）</button><button data-k="webp" data-s="480">透明 WebP 动图（480）</button><button data-k="png">PNG 序列（zip）</button><button data-k="data">精灵数据文件</button><hr><button data-k="link">复制这个动画的链接</button></div></div>
   </div>
   <div class="pbar"><span></span><button id="pswap" class="ghost" hidden title="左右互换">交换左右</button><button id="psave"><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"/></svg>保存图片</button></div>
@@ -531,6 +550,7 @@
   <div id="chartwrap"><div id="chartgrid"></div></div>
 </div></div>
 <div id="tip" hidden></div>
+<div id="show" hidden><header><b id="showtitle"></b><small>Esc 退出</small><button id="showx" title="退出（Esc）">×</button></header><canvas id="reel" width="1280" height="720"></canvas><div id="showui"></div></div>
 <div id="build" class="dlg" hidden><div>
   <header><b id="bname">能力值</b><small>100 级 · 学习力每项最多 255，合计 510</small><button id="buildx" title="关闭">×</button></header>
   <div class="calc">性格<select id="bnature"></select>个体<input id="biv" type="number" min="0" max="31"></div>
@@ -549,7 +569,7 @@ function setTab(t) { document.body.classList.toggle('tab-list', t === 'list'); d
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setTab(b.dataset.t));
 setTab('list');
 
-const state = { mode:'view', view:'anim', player:null, seq:0, frame:0, playing:true, speed:1, acc:0, mirror:false, zoom:1, pan:[0, 0] };
+const state = { hue:0, bg:'', guide:false, mode:'view', view:'anim', player:null, seq:0, frame:0, playing:true, speed:1, acc:0, mirror:false, zoom:1, pan:[0, 0] };
 try { const v = localStorage.getItem('seer-view'); if (['anim', 'poster', 'card', 'compare'].includes(v)) state.view = v; } catch (e) {}   // 记住上次用的视图
 
 /* ---------- 精灵：Unity SWF 烘焙网格，WebGL + stencil 遮罩 ---------- */
@@ -560,9 +580,10 @@ const prog = (() => {
   gl.attachShader(p, sh(gl.VERTEX_SHADER, `attribute vec2 p; attribute vec2 uv; attribute vec4 mul; attribute vec4 add;
     uniform vec4 view; varying vec2 vUv; varying vec4 vMul; varying vec4 vAdd;
     void main(){ gl_Position = vec4((p - view.xy) * view.zw, 0., 1.); vUv = uv; vMul = mul; vAdd = add; }`));
-  gl.attachShader(p, sh(gl.FRAGMENT_SHADER, `precision mediump float; uniform sampler2D tex; uniform float clip; uniform float flash; uniform float alpha; uniform float sil;
+  // 片元：取贴图乘上色调；hue = (cos, sin) 让颜色绕灰轴转一个角度（换色）；再加上叠加色和闪白；sil 把整只涂成剪影
+  gl.attachShader(p, sh(gl.FRAGMENT_SHADER, `precision mediump float; uniform sampler2D tex; uniform float clip; uniform float flash; uniform float alpha; uniform float sil; uniform vec2 hue;
     varying vec2 vUv; varying vec4 vMul; varying vec4 vAdd;
-    void main(){ vec4 c = texture2D(tex, vUv) * vMul; if (clip > .5 && c.a < .05) discard; c.rgb += (vAdd.rgb + flash) * c.a; c.rgb = mix(c.rgb, vec3(.02, .03, .06), sil); c.a *= alpha; gl_FragColor = c; }`));
+    void main(){ vec4 c = texture2D(tex, vUv) * vMul; if (clip > .5 && c.a < .05) discard; vec3 k = vec3(.57735); c.rgb = c.rgb * hue.x + cross(k, c.rgb) * hue.y + k * dot(k, c.rgb) * (1. - hue.x); c.rgb += (vAdd.rgb + flash) * c.a; c.rgb = mix(c.rgb, vec3(.02, .03, .06), sil); c.a *= alpha; gl_FragColor = c; }`));
   gl.linkProgram(p); gl.useProgram(p); return p;
 })();
 const buf = gl.createBuffer(), ATTR = [['p',2],['uv',2],['mul',4],['add',4]];
@@ -613,19 +634,21 @@ function petPlayer(d) {
     label: (si, fi) => d.seqs[si].frames[fi].l.join(' '),
     labels: (si, fi) => d.seqs[si].frames[fi].l,
     box: i => boxes[i],
+    frameBox(si, fi) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const { x, y } of d.seqs[si].frames[fi].v) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return [x0, y0, x1, y1]; },
     dispose() { gl.deleteTexture(tex); cache.clear(); },
     draw(si, fi) {
       const [W, H] = glBegin(), [x0, y0, x1, y1] = boxes[si], s = 1.8 / Math.max((x1 - x0) / W, (y1 - y0) / H) * state.zoom;
+      if (state.bg[0] === '#') { gl.clearColor(...[1, 3, 5].map(k => parseInt(state.bg.slice(k, k + 2), 16) / 255), 1); gl.clear(gl.COLOR_BUFFER_BIT); }   // 纯色背景画进画布，导出时带着
       const sx = (state.mirror ? -s : s) / W, sy = s / H, [px, py] = state.pan;   // 平移量是屏幕像素，折算进视图中心
-      this.paint(si, fi, [(x0 + x1) / 2 - 2 * px / W / sx, (y0 + y1) / 2 + 2 * py / H / sy, sx, sy]);
+      this.paint(si, fi, [(x0 + x1) / 2 - 2 * px / W / sx, (y0 + y1) / 2 + 2 * py / H / sy, sx, sy], 0, 1, 0, state.hue);
     },
-    // view = [中心x, 中心y, x缩放, y缩放]；x 缩放为负即水平镜像。sil = 1 时整只涂成近黑的剪影（猜精灵用）
-    paint(si, fi, view, flash = 0, alpha = 1, sil = 0) {
+    // view = [中心x, 中心y, x缩放, y缩放]；x 缩放为负即水平镜像。sil = 1 时整只涂成近黑的剪影（猜精灵用）；hue 是色相转多少度（换色用）
+    paint(si, fi, view, flash = 0, alpha = 1, sil = 0, hue = 0) {
       const f = d.seqs[si].frames[fi], key = si + ':' + fi;
       if (!cache.has(key)) cache.set(key, build(f));
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.bufferData(gl.ARRAY_BUFFER, cache.get(key), gl.STREAM_DRAW);
-      gl.uniform4f(U('view'), ...view); gl.uniform1f(U('flash'), flash); gl.uniform1f(U('alpha'), alpha); gl.uniform1f(U('sil'), sil);
+      gl.uniform4f(U('view'), ...view); gl.uniform1f(U('flash'), flash); gl.uniform1f(U('alpha'), alpha); gl.uniform1f(U('sil'), sil); gl.uniform2f(U('hue'), Math.cos(hue * Math.PI / 180), Math.sin(hue * Math.PI / 180));
       gl.clear(gl.STENCIL_BUFFER_BIT);
       gl.disable(gl.CULL_FACE);
       gl.enable(gl.BLEND); gl.enable(gl.STENCIL_TEST);
@@ -912,6 +935,7 @@ async function open(item, el) {
     try { await prepare(item); } catch (e) { return void ($('info').textContent = `${item.id} 解析失败：${e.message}`); }
     return battle.assign(item);
   }
+  if (state.cur !== item && state.hue) setHue(0);
   state.cur = item; markViewed(item);
   document.querySelectorAll('.item, .recents button').forEach(e => e.classList.toggle('on', e._item === item));
   $('info').textContent = '解析中…';
@@ -968,14 +992,14 @@ function alphaBox(c) {
 }
 // 把一个动画的待机第一帧画成 S×S 的透明底图：缩略图用小的，海报用大的。
 // tight：动作的范围通常比精灵本身大很多（留给特效），先画一张小的量出精灵实际占的位置，再对准它重画，让精灵撑满画面
-function snap(x, data = x.data, S = THUMB, tight = false) {
+function snap(x, data = x.data, S = THUMB, tight = false, hue = 0) {
   if (x.kind === 'cloth') { const c = document.createElement('canvas'); c.width = c.height = S; (x.player || clothPlayer(data)).draw(0, 0, c); return c; }
   const p = x.player || petPlayer(data), si = Math.max(0, p.seqs.indexOf('standby')), [x0, y0, x1, y1] = p.box(si), cv = $('gl');
   const shot = (S, cx, cy, k) => {
     const c = document.createElement('canvas'); c.width = c.height = S;
     if (cv.width < S || cv.height < S) { cv.width = Math.max(cv.width, S); cv.height = Math.max(cv.height, S); }
     gl.viewport(0, 0, S, S); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, S, S); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-    p.paint(si, 0, [cx, cy, k, k]);
+    p.paint(si, 0, [cx, cy, k, k], 0, 1, 0, hue);
     const px = new Uint8Array(S * S * 4), img = new ImageData(S, S);
     gl.readPixels(0, 0, S, S, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.disable(gl.SCISSOR_TEST);
     for (let y = 0; y < S; y++) img.data.set(px.subarray((S - 1 - y) * S * 4, (S - y) * S * 4), y * S * 4);
@@ -1123,7 +1147,7 @@ async function syncView() {
   if (!alt) return;
   try {
     await prepare(x);
-    if (state.art?.item !== x) state.art = { item: x, img: snap(x, x.data, 1280, true) };   // 大图只留当前这一只的
+    if (state.art?.item !== x || state.art.hue !== state.hue) state.art = { item: x, hue: state.hue, img: snap(x, x.data, 1280, true, state.hue) };   // 大图只留当前这一只的；换了色要重取
     let other = null;
     if (state.view === 'compare') {   // 对比对象：用户点过的那只，没有就取最近看过的另一只
       let b = state.cmp; if (!b || b === x || library.get(keyOf(b)) !== b) b = viewed.map(k => library.get(k)).find(y => y && y !== x && y.kind === 'pet') || [...library.values()].find(y => y !== x && y.kind === 'pet');
@@ -1161,7 +1185,9 @@ const filt = { type: '', cat: '', mine: false, fav: false };
 const SEX_GROUP = '性别', PCAT = { fee: { name: '年费' }, month: { name: '包月' }, stage: { name: '专属关卡 · 主打', tag: '专属关卡' }, boss: { name: 'Boss', also: n => n >= 5000 && n < 1e5 },
   male: { name: '雄', group: SEX_GROUP }, female: { name: '雌', group: SEX_GROUP }, nosex: { name: '无性别', group: SEX_GROUP, also: n => !!DATA.pets[n] && !cats.male.has(String(n)) && !cats.female.has(String(n)) } };
 const cats = Object.fromEntries(Object.keys(PCAT).map(k => { const v = DATA.cat?.[k] || {}; return [k, new Map(Array.isArray(v) ? v.map(id => [String(id), 0]) : Object.entries(v))]; }));
-const catHas = (id, key) => { const k = String(petKey(id)), y = +key; return y ? cats.fee.get(k) === y || cats.month.get(k) === y : cats[key].has(k) || !!PCAT[key].also?.(+k); };   // 选项的值是分类名或年份
+// 最近更新：对照表里记着最近几次官方更新各多出了哪些精灵（HASH.news，新的在前），也做成一组选项，值是那一版的版本号
+const newsDate = v => `${+v.slice(4, 6)} 月 ${+v.slice(6, 8)} 日`, NEWS_KEY = 14;   // 版本号是 14 位的时间
+const catHas = (id, key) => { if (key.length === NEWS_KEY) return !!HASH?.news?.find(n => n.version === key)?.ids.includes(+id); const k = String(petKey(id)), y = +key; return y ? cats.fee.get(k) === y || cats.month.get(k) === y : cats[key].has(k) || !!PCAT[key].also?.(+k); };   // 选项的值是分类名或年份
 // 显示用的标签：性别符号，加上所属的分类（年费、包月带年份）
 const SEX_MARK = { male: '♂', female: '♀' }, sexMark = id => Object.keys(SEX_MARK).filter(s => cats[s].has(String(petKey(id)))).map(s => SEX_MARK[s]).join('');
 const petTags = id => Object.keys(PCAT).filter(k => !PCAT[k].group && catHas(id, k)).map(k => [cats[k].get(String(petKey(id))) || '', PCAT[k].tag || PCAT[k].name].filter(Boolean).join(' '));
@@ -1169,6 +1195,7 @@ const petMarks = id => [sexMark(id), ...petTags(id)].filter(Boolean);
 if (DATA.cat) {
   const group = label => $('fcat').querySelector(`optgroup[label="${label}"]`) || $('fcat').appendChild(Object.assign(document.createElement('optgroup'), { label }));
   for (const k in PCAT) (PCAT[k].group ? group(PCAT[k].group) : $('fcat')).appendChild(new Option(PCAT[k].name, k));
+  for (const n of HASH?.news || []) group('最近更新').appendChild(new Option(`${newsDate(n.version)}　新增 ${n.ids.length} 只`, n.version));
   const g = group('年费 · 包月');
   for (const y of [...new Set([...cats.fee.values(), ...cats.month.values()])].sort((a, b) => b - a)) g.appendChild(new Option(y + ' 年', y));
 } else $('fcat').hidden = true;
@@ -1264,6 +1291,8 @@ function renderList() {
     const found = downloadIndex().filter(e => !library.has('pet:' + e.id) && hit(e.id) && (!filt.type || e.types.includes(filt.type)) && (!filt.cat || catHas(e.id, filt.cat)))
       .sort(plain ? (a, b) => b.main - a.main || b.key - a.key || a.skin - b.skin || a.n - b.n : (a, b) => a.key - b.key || a.skin - b.skin || a.n - b.n).map(e => e.id);
     head(`可下载（${found.length}）${plain ? ' · 新的在前' : ''}`);
+    const news = HASH.news?.[0];   // 最近一次更新多了哪些，点一下筛出来
+    if (plain && !filt.cat && news && !$('fcat').hidden) rows.push(() => Object.assign(document.createElement('div'), { className: 'hint go', innerHTML: `${newsDate(news.version)}更新，新增 <b>${news.ids.length}</b> 只精灵和皮肤　<b>查看 ›</b>`, onclick: () => { $('fcat').value = news.version; $('fcat').onchange({ target: $('fcat') }); } }));
     if (plain && !library.size) rows.push(() => Object.assign(document.createElement('div'), { className: 'hint', innerHTML: '点 <b>下载</b> 从官方地址取回资源包，再<span class="d">把下载到的文件拖进页面</span><span class="m">点底部弹出的「选择文件」选中它</span>。' }));
     group(found, getRow);
   }
@@ -1516,7 +1545,30 @@ function pickSeq(i) {
   $('seqs').innerHTML = '';
   p.seqs.forEach((n, k) => { const b = document.createElement('button'); b.textContent = seqName(n); b.title = n; b.className = k === i ? 'on' : ''; b.onclick = () => pickSeq(k); $('seqs').appendChild(b); });
   $('seqs').querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  $('frame').max = p.len(i) - 1; render(); writeLink();
+  $('frame').max = p.len(i) - 1; drawMarks(); render(); writeLink();
+}
+// 进度条上的标记：这段动作里带标签的帧（命中帧；结束帧如果不在最后一帧也标出来）
+const MARK = { action_hit: '命中', action_end: '结束' };
+function drawMarks() {
+  const p = state.player, n = p?.len(state.seq) || 0, box = $('marks'); box.innerHTML = '';
+  if (!p?.labels || n < 2) return;
+  for (let fi = 0; fi < n; fi++) for (const l of p.labels(state.seq, fi)) {
+    if (l === 'action_end' && fi === n - 1) continue;
+    const m = Object.assign(document.createElement('i'), { className: l === 'action_hit' ? '' : 'end', title: `${MARK[l] || l} · 第 ${fi + 1} 帧（点击跳到这里）` });
+    m.style.left = fi / (n - 1) * 100 + '%'; m.onclick = () => { setPlaying(false); state.frame = fi; render(); }; box.appendChild(m);
+  }
+}
+// 参考线：按预览的画法把素材里的坐标换算到屏幕上。虚线是整段动作的范围，实线是这一帧的范围，十字是素材的原点
+function drawGuide() {
+  const p = state.player, G = $('guide'), on = state.guide && state.mode === 'view' && !!p?.frameBox && !document.body.classList.contains('v-alt');
+  G.hidden = !on; if (!on) return;
+  const cv = $('gl'), W = cv.width, H = cv.height, r = devicePixelRatio, [x0, y0, x1, y1] = p.box(state.seq), s = 1.8 / Math.max((x1 - x0) / W, (y1 - y0) / H) * state.zoom / 2, [px, py] = state.pan, dir = state.mirror ? -1 : 1;
+  const X = x => (W / 2 + px + (x - (x0 + x1) / 2) * dir * s) / r, Y = y => (H / 2 + py - (y - (y0 + y1) / 2) * s) / r, fb = p.frameBox(state.seq, state.frame), [seqEl, frmEl, org, txt] = G.children;
+  const place = (el, [a, b, c, d]) => Object.assign(el.style, { left: Math.min(X(a), X(c)) + 'px', top: Math.min(Y(b), Y(d)) + 'px', width: Math.abs(X(c) - X(a)) + 'px', height: Math.abs(Y(d) - Y(b)) + 'px' });
+  place(seqEl, [x0, y0, x1, y1]); frmEl.hidden = fb[0] > fb[2]; if (!frmEl.hidden) place(frmEl, fb);
+  org.style.left = X(0) + 'px'; org.style.top = Y(0) + 'px';
+  const size = ([a, b, c, d]) => `${(c - a).toFixed(2)} × ${(d - b).toFixed(2)}`, scr = ([a, b, c, d]) => `${Math.round(Math.abs(c - a) * s / r)} × ${Math.round(Math.abs(d - b) * s / r)} px`;
+  txt.innerHTML = `<em>整段</em> ${size([x0, y0, x1, y1])}　屏幕上 ${scr([x0, y0, x1, y1])}\n<em>本帧</em> ${frmEl.hidden ? '空' : size(fb) + '　屏幕上 ' + scr(fb)}\n<em>原点</em> 距整段左下角 ${(-x0).toFixed(2)}, ${(-y0).toFixed(2)}`;
 }
 function render() {
   const p = state.player; if (!p) return;
@@ -1525,6 +1577,7 @@ function render() {
   if (!state.gallery) $('title').textContent = state.title;
   $('count').textContent = `${state.frame + 1} / ${p.len(state.seq)}`;
   $('info').textContent = p.label(state.seq, state.frame);
+  drawGuide();
 }
 /* ---------- 预览缩放：滚轮以鼠标位置为中心缩放，拖动平移，双击还原 ---------- */
 function setZoom(z, cx = 0, cy = 0) {   // cx, cy：缩放中心相对舞台中心的偏移（设备像素）
@@ -2016,10 +2069,10 @@ async function setMode(m) {
   }
   renderList(); writeLink(); syncView();
 }
-document.querySelectorAll('.mode button').forEach(b => b.onclick = () => { closeShow(); if (b.dataset.m === 'gallery') return showGallery(true); showGallery(false); setMode(b.dataset.m); });
+document.querySelectorAll('.mode button').forEach(b => b.onclick = () => { if (b.dataset.m === 'gallery') return showGallery(true); showGallery(false); setMode(b.dataset.m); });
 
 /* ---------- 玩法：猜精灵、大招连播、进化 / 皮肤连播、动作并排对比、合影相机、桌面宠物。
-   都画在盖住舞台的一张 1280×720 画布上：精灵先画到 WebGL 画布，再整张贴过来，文字直接画。所以连播能原样录成视频 ---------- */
+   除了桌面宠物，都在单独一层盖住整个页面的弹层里，画在一张 1280×720 的画布上：精灵先画到 WebGL 画布，再整张贴过来，文字直接画。所以连播能原样录成视频 ---------- */
 const RW = 1280, RH = 720, rg = $('reel').getContext('2d'), mk = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const myPets = () => [...library.values()].filter(x => x.kind === 'pet');
 const rtext = (t, x, y, size, { weight = 600, color = '#fff', align = 'left', max = 0 } = {}) => { do rg.font = `${weight} ${size}px ${FONT}`; while (max && rg.measureText(t).width > max && (size -= 2) > 14); rg.fillStyle = color; rg.textAlign = align; rg.fillText(t, x, y); };
@@ -2028,19 +2081,21 @@ function reelBg(type, light = 0) {   // 深色底 + 属性色的光晕；light�
   rg.fillStyle = '#070a17'; rg.fillRect(0, 0, RW, RH);
   for (const [x, y, r, c, a] of [[RW * .5, RH * .54, 560, c1, light ? 'd0' : '5a'], [RW * .88, RH * .08, 400, c2, '33']]) { const g = rg.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, c + a); g.addColorStop(1, c + '00'); rg.fillStyle = g; rg.fillRect(0, 0, RW, RH); }
 }
-// 把一帧画到 WebGL 画布正中一块宽高比为 ar 的区域里（按包围盒留边），返回这块区域 [x, y, w, h]，贴到别的画布时从这里取
-function glFrame(p, si, fi, ar, { box = p.box(si), fit = .84, sil = 0, flash = 0 } = {}) {
-  const [W, H] = glBegin(), w = Math.min(W, H * ar), h = w / ar, [x0, y0, x1, y1] = box, s = 2 * fit / Math.max((x1 - x0) / w, (y1 - y0) / h);
-  p.paint(si, fi, [(x0 + x1) / 2, (y0 + y1) / 2, s / W, s / H], flash, 1, sil);
-  return [(W - w) / 2, (H - h) / 2, w, h];
+// 借舞台的 WebGL 画布画一帧：先把画布改成 w×h，按包围盒留边居中画好，返回这张画布，由调用方贴到别处。
+// 画布大小自己定，不看舞台此刻多大、显没显示（手机上舞台可能正藏在另一个页签后面）；舞台下次自己画的时候会把大小改回去
+function glFrame(p, si, fi, w, h, { box = p.box(si), fit = .84, sil = 0, flash = 0 } = {}) {
+  const cv = $('gl'), [x0, y0, x1, y1] = box, s = 2 * fit / Math.max((x1 - x0) / w, (y1 - y0) / h);
+  cv.width = w; cv.height = h; gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clearStencil(0); gl.clear(gl.COLOR_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
+  p.paint(si, fi, [(x0 + x1) / 2, (y0 + y1) / 2, s / w, s / h], flash, 1, sil);
+  return cv;
 }
-const reelPet = (p, si, fi, opt, [x, y, w, h] = [0, 0, RW, RH]) => rg.drawImage($('gl'), ...glFrame(p, si, fi, w / h, opt), x, y, w, h);
+const reelPet = (p, si, fi, opt, [x, y, w, h] = [0, 0, RW, RH]) => rg.drawImage(glFrame(p, si, fi, w, h, opt), x, y, w, h);
 function closeShow() {
   const s = state.show; if (!s) return;
-  s.rec?.stop(); s.close?.(); state.show = null; document.body.classList.remove('show'); $('show').hidden = true; $('showui').replaceChildren();
+  s.rec?.stop(); s.close?.(); state.show = null; $('show').hidden = true; $('showui').replaceChildren();
   if (state.mode === 'view') state.player ? render() : glBegin();
 }
-function openShow(show) { closeShow(); showGallery(false); state.show = show; document.body.classList.add('show'); $('show').hidden = false; $('showui').replaceChildren(); rg.fillStyle = '#070a17'; rg.fillRect(0, 0, RW, RH); return show; }
+function openShow(show, title, hint = '') { closeShow(); state.show = show; $('showtitle').textContent = title; $('showtitle').nextElementSibling.textContent = [hint, 'Esc 退出'].filter(Boolean).join(' · '); $('show').hidden = false; $('showui').replaceChildren(); rg.fillStyle = '#070a17'; rg.fillRect(0, 0, RW, RH); return show; }
 $('showx').onclick = closeShow; addEventListener('keydown', e => { if (e.key === 'Escape') closeShow(); });
 
 // 猜精灵：随机一只已导入的，待机动画涂成剪影；选项是它和三只编号相近的精灵的名字
@@ -2123,7 +2178,7 @@ function startReel(title, list) {
       this.rec = reelRecorder(`seer-${title}`, () => { this.rec = null; this.ui(); }); this.ui(); this.go(0);
     },
     ui() { $('showui').replaceChildren(mk('button', { className: this.rec ? 'no' : 'pri', textContent: this.rec ? '停止并保存' : '录成视频', title: '从第一只开始放一遍，录成一个视频文件；开着背景音乐的话会一起录进去', onclick: () => this.record() }), mk('button', { textContent: '从头播放', onclick: () => this.go(0) })); },
-  });
+  }, title);
   show.ui(); show.go(0);
 }
 // 左侧当前筛出来的已导入精灵，按编号挨个放：出场，再放第五技能（没有就放威力最高的）
@@ -2170,7 +2225,7 @@ async function pairShow() {
       $('showui').replaceChildren(...this.names.map(n => mk('button', { className: n === this.name ? 'pri' : '', textContent: SEQ[n] || n, onclick: () => { Object.assign(this, { name: n, frame: 0, acc: 0 }); this.ui(); } })),
         mk('button', { textContent: '‹ 上一帧', onclick: () => jump(-1) }), mk('button', { textContent: this.playing ? '暂停' : '播放', onclick: () => { this.playing = !this.playing; this.ui(); } }), mk('button', { textContent: '下一帧 ›', onclick: () => jump(1) }));
     },
-  });
+  }, '动作并排对比');
   try { for (const x of [a, b]) await prepare(x); } catch (e) { toast(`解析失败：${e.message}`); return closeShow(); }
   if (state.show !== show) return;
   show.ps = [a, b].map(ensurePlayer); show.names = Object.keys(SEQ).filter(n => show.ps.every(p => p.seqs.includes(n)));
@@ -2199,8 +2254,8 @@ async function arShow() {
       rg.save(); if (this.front) { rg.translate(W, 0); rg.scale(-1, 1); } rg.drawImage(video, 0, 0, W, H); rg.restore();   // 前置摄像头按镜子的方向显示
       // 待机动作的包围盒按 size 铺在 (cx, cy) 处；据此反推整张画面对应的范围，技能特效超出精灵本身也画得全
       const [x0, y0, x1, y1] = this.box, u = Math.max(x1 - x0, y1 - y0) / (this.size * Math.min(W, H)), px = this.flip ? W - this.cx * W : this.cx * W, left = (x0 + x1) / 2 - px * u, top = (y0 + y1) / 2 + this.cy * H * u;
-      const src = glFrame(p, si, Math.min(this.frame, n - 1), W / H, { box: [left, top - H * u, left + W * u, top], fit: 1 });
-      rg.save(); if (this.flip) { rg.translate(W, 0); rg.scale(-1, 1); } rg.drawImage($('gl'), ...src, 0, 0, W, H); rg.restore();
+      const src = glFrame(p, si, Math.min(this.frame, n - 1), W, H, { box: [left, top - H * u, left + W * u, top], fit: 1 });
+      rg.save(); if (this.flip) { rg.translate(W, 0); rg.scale(-1, 1); } rg.drawImage(src, 0, 0, W, H); rg.restore();
     },
     ui() {
       const acts = Object.keys(SEQ).filter(n => n !== 'standby' && this.p?.seqs.includes(n));
@@ -2211,11 +2266,11 @@ async function arShow() {
         mk('button', { textContent: '翻转', onclick: () => this.flip = !this.flip }),
         mk('button', { textContent: this.front ? '后置摄像头' : '前置摄像头', onclick: async () => { this.front = !this.front; this.ui(); try { await this.cam(); } catch (e) { toast('切换摄像头失败：' + e.message); } } }));
     },
-  });
+  }, '合影相机', '拖动精灵换位置，双指捏合或滚轮缩放');
   try { await show.cam(); await prepare(x); } catch (e) { toast(e.name === 'NotAllowedError' ? '没有拿到摄像头权限。在地址栏左边的网站设置里允许摄像头，再试一次' : `打不开摄像头：${e.message}`); return state.show === show && closeShow(); }
   if (state.show !== show) return;
   show.p = ensurePlayer(x); show.box = show.p.box(Math.max(0, show.p.seqs.indexOf('standby'))); if (!show.p.seqs.includes('standby')) show.name = show.p.seqs[0];
-  show.ui(); toast('拖动精灵换位置，双指捏合或滚轮缩放');
+  show.ui();
   // 手势：一根手指拖动，两根手指缩放。屏幕坐标先换算成画布里的比例（画布是等比缩在舞台里的）
   const pts = new Map(), at = e => { const r = cvs.getBoundingClientRect(), k = Math.min(r.width / cvs.width, r.height / cvs.height); return [(e.clientX - r.left - (r.width - cvs.width * k) / 2) / (cvs.width * k), (e.clientY - r.top - (r.height - cvs.height * k) / 2) / (cvs.height * k)]; };
   const zoom = f => show.size = Math.min(3, Math.max(.12, show.size * f)), gap = () => { const [a, b] = [...pts.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
@@ -2243,7 +2298,7 @@ async function deskPet() {
   const box = p.box(p.seqs.indexOf(names[0])), cache = new Map();
   const frameOf = (name, fi) => {
     const key = name + ':' + fi; if (cache.has(key)) return cache.get(key);
-    const c = Object.assign(document.createElement('canvas'), { width: S, height: S }); c.getContext('2d').drawImage($('gl'), ...glFrame(p, p.seqs.indexOf(name), fi, 1, { box, fit: .9 }), 0, 0, S, S);
+    const c = Object.assign(document.createElement('canvas'), { width: S, height: S }); c.getContext('2d').drawImage(glFrame(p, p.seqs.indexOf(name), fi, S, S, { box, fit: .9 }), 0, 0);
     if (!state.show && state.mode === 'view') state.player ? render() : glBegin();   // 借用了舞台画布，画完还原（对战和玩法每帧都会自己重画）
     cache.set(key, c); return c;
   };
@@ -2266,7 +2321,7 @@ async function deskPet() {
 $('funbtn').nextElementSibling.onclick = e => {
   const k = e.target.closest('button')?.dataset.k;
   if (k === 'ult') ultReel(); else if (k === 'evo') evoReel(); else if (k === 'pair') pairShow(); else if (k === 'ar') arShow(); else if (k === 'desk') deskPet();
-  else if (k === 'quiz') { if (!myPets().some(x => petName(x.id))) return toast('先导入几只精灵，才有得猜'); Object.assign(openShow(quiz), { streak: 0, item: null, p: null }).next(); }
+  else if (k === 'quiz') { if (!myPets().some(x => petName(x.id))) return toast('先导入几只精灵，才有得猜'); Object.assign(openShow(quiz, '猜精灵'), { streak: 0, item: null, p: null }).next(); }
 };
 
 /* ---------- 背景音乐：WebAudio 实时合成的原创循环，两套编曲，各 16 小节；拖入音频文件可替换。
@@ -2451,7 +2506,7 @@ function stepItem(d) {
 setPlaying(true);
 $('play').onclick = () => setPlaying(!state.playing);
 addEventListener('keydown', e => {
-  if (state.gallery || state.mode === 'battle' || e.target.matches?.('input,select,textarea')) return;
+  if (state.show || state.gallery || state.mode === 'battle' || e.target.matches?.('input,select,textarea')) return;
   if (e.code === 'ArrowUp' || e.code === 'ArrowDown') { e.preventDefault(); return stepItem(e.code === 'ArrowDown' ? 1 : -1); }
   const p = state.player; if (!p) return;
   if (e.code === 'Space') { e.preventDefault(); setPlaying(!state.playing); }
@@ -2468,7 +2523,32 @@ $('speed').onclick = e => { const all = [.25, .5, 1, 2]; state.speed = all[(all.
 const stepFrame = d => { const p = state.player; if (!p) return; setPlaying(false); const n = p.len(state.seq); state.frame = (state.frame + d + n) % n; render(); };
 $('prev').onclick = () => stepFrame(-1); $('next').onclick = () => stepFrame(1);
 $('mirror').onchange = e => { state.mirror = e.target.checked; render(); };
-$('checker').onchange = e => $('stage').classList.toggle('checker', e.target.checked);
+// 换色：只作用于预览（连带海报、资料卡和导出），换一只精灵就还原
+const setHue = v => { state.hue = v; $('hue').value = v; $('huebtn').classList.toggle('on', !!v); render(); };
+$('huebox').onclick = e => e.stopPropagation();   // 拖滑块时别把菜单收起来
+$('hue').oninput = e => setHue(+e.target.value); $('hue').onchange = () => syncView(); $('hue0').onclick = () => { setHue(0); syncView(); };
+// 背景：默认、棋盘，或者一个纯色（绿幕、白色、自选）。纯色会画进画布里，所以导出的视频和动图也带这个底色；记在 localStorage
+const BG_KEY = 'seer-bg';
+function setBg(v) {
+  state.bg = v; const st = $('stage'), solid = v[0] === '#';
+  st.classList.toggle('checker', v === 'checker'); st.classList.toggle('solid', solid); st.style.background = solid ? v : '';
+  $('bgbtn').classList.toggle('on', !!v); if (solid) $('bgcolor').value = v;
+  try { localStorage.setItem(BG_KEY, v); } catch (e) {}
+  if (state.mode === 'view') render();
+}
+$('bgbox').onclick = e => { const v = e.target.dataset?.bg; if (v != null) setBg(v); else e.stopPropagation(); };   // 点颜色选择器时别把菜单收起来
+$('bgcolor').oninput = e => setBg(e.target.value);
+try { const v = localStorage.getItem(BG_KEY) || ''; if (v === 'checker' || /^#[0-9a-f]{6}$/i.test(v)) setBg(v); } catch (e) {}
+$('guideon').onchange = e => { state.guide = e.target.checked; drawGuide(); };
+// 全屏沉浸：藏起侧栏和顶栏，能进浏览器全屏就一起进；退出浏览器全屏时一并还原
+function setZen(v) {
+  document.body.classList.toggle('zen', v); $('zen').classList.toggle('on', v);
+  if (v) document.documentElement.requestFullscreen?.().catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen();
+  setTimeout(() => state.mode === 'view' && render(), 60);   // 舞台大小变了，重画一遍
+}
+$('zen').onclick = () => setZen(!document.body.classList.contains('zen'));
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('zen')) setZen(false); });
+addEventListener('keydown', e => { if (e.target.matches?.('input,select,textarea') || state.show) return; if (e.key === 'f' || e.key === 'F') setZen(!document.body.classList.contains('zen')); else if (e.key === 'Escape' && document.body.classList.contains('zen')) setZen(false); });
 addEventListener('resize', () => state.mode === 'view' && render());
 // 侧栏宽度：拖右边缘调整，记在 localStorage 里；双击还原
 { const grip = $('grip'), set = w => { document.body.style.setProperty('--side', Math.max(240, Math.min(560, Math.min(innerWidth - 360, w))) + 'px'); dispatchEvent(new Event('resize')); };
