@@ -1,4 +1,4 @@
-// 从赛尔号配置包里提取精灵（含进化关系）、皮肤、技能（含先制等级）、技能效果、属性、克制关系和精灵分类，生成播放器内置的数据文件 data.js
+// 从赛尔号配置包里提取精灵（含进化关系）、皮肤、技能（含先制等级）、技能效果、属性、克制关系和精灵分类，生成播放器内置的数据文件 data.js 和 data-moves.js
 // 用法：node tools/config.js <pgame_configs_bytes 资源包> <输出目录> [配置版本号，写进 data.js 开头，定时任务靠它判断要不要更新]
 //
 // 配置表是游戏自定义的二进制格式，没有字段说明。小表（属性、克制）按结构完整解析；
@@ -221,18 +221,20 @@ const fxArgc = Object.fromEntries(fxTable.rows.map(r => [r.id, r.argc])), fxTag 
 const fxText = { ...Object.fromEntries(fxTable.rows.map(r => [r.id, r.desc])), ...info.map };
 for (const id in fxText) fxArgc[id] ??= Math.max(-1, ...[...fxText[id].matchAll(/\{(\d+)\}/g)].map(x => +x[1])) + 1;
 // 精灵分类。配置表里没有现成的分类字段，从这几处拼出来：
-//   fee / month：图鉴说明开头写着「2026年年费精灵」「2026年包月精灵」；英灵殿另有 2015–2019 每年的包月名单。
+//   fee / month / peak：图鉴说明开头写着「2026年年费精灵」「2026年包月精灵」「2022年1月巅峰圣战精灵」；英灵殿另有 2015–2019 每年的包月名单。
+//                巅峰圣战只有 2020–2023 年写得全，更早的零星几只，之后的说明里不再写。
 //                说明里没写年份的按编号推：编号按上线先后递增，不超过某年 12 月包月精灵的就算那一年
+//                （写着「十二月」的会排在当年 12 月包月精灵后面一点，往前挪十来个编号再推）
 //   stage：图鉴的跳转目标是专属关卡面板（153201）的，也就是有自己获取关卡的精灵，每周主打的基本都在里面
 //   boss ：boss 表里出现过的精灵
-// 前三类把同一条进化线上的形态一起算上
+// 前四类把同一条进化线上的形态一起算上
 const book = petbook(tables.petbook, Object.fromEntries(m.rows.map(r => [r.id, r.name]))), temple = templeHeroes(tables.templeHeroes);
 const ends = { ...Object.fromEntries(Object.entries(temple).map(([y, ids]) => [y, ids[11]])), ...yearEnds(tables.vip_month_monster) }, years = Object.keys(ends).map(Number).sort((a, b) => a - b);
 const yearOf = id => years.find(y => ends[y] >= id) ?? years.at(-1) + 1;
-const RULES = { fee: /20\d\d年年费/, month: /包月(专属)?精灵/ }, STAGE_PANEL = '153201';
-const cat = { fee: {}, month: {}, stage: {} };
+const RULES = { fee: /20\d\d年年费/, month: /包月(专属)?精灵/, peak: /巅峰圣战(月度)?精灵/ }, STAGE_PANEL = '153201';
+const cat = { fee: {}, month: {}, peak: {}, stage: {} };
 for (const r of book) {
-  for (const k in RULES) if (RULES[k].test(r.desc)) cat[k][r.id] = +(r.desc.match(/(20\d\d)年/)?.[1] ?? yearOf(r.id));
+  for (const k in RULES) if (RULES[k].test(r.desc)) cat[k][r.id] = +(r.desc.match(/(20\d\d)年/)?.[1] ?? yearOf(/十二月/.test(r.desc) ? r.id - 12 : r.id));
   if (r.jump.split('/')[0] === STAGE_PANEL) cat.stage[r.id] = 0;
 }
 for (const [y, ids] of Object.entries(temple)) for (const id of ids) cat.month[id] = +y;
@@ -250,7 +252,7 @@ console.log(`皮肤：提取 ${k.rows.length} / 表内 ${k.total}`);
 console.log(`技能效果：说明 ${Object.keys(info.map).length} / 表内 ${info.total}，参数定义 ${fxTable.rows.length}；带效果的技能 ${pct(s.rows, r => r.fx?.length)}，其中效果都能查到说明的 ${pct(s.rows.filter(r => r.fx?.length), r => r.fx.every(e => fxText[e]))}`);
 console.log(`异常状态说明 ${status.rows.length} / 表内 ${status.total}；隐藏技能 ${hidden.length} 条，特殊隐藏技能 ${spHidden.rows.length} / 表内 ${spHidden.total}，涉及精灵 ${Object.keys(hideOf).length} 只`);
 
-console.log(`图鉴 ${book.length} 条；分类：年费 ${Object.keys(cat.fee).length}，包月 ${Object.keys(cat.month).length}，专属关卡 ${Object.keys(cat.stage).length}，Boss ${bosses.length}，雄 ${sexIds(SEX.male).length}，雌 ${sexIds(SEX.female).length}；年份 ${years[0]}–${years.at(-1)}；性格 ${nature.length} 种`);
+console.log(`图鉴 ${book.length} 条；分类：年费 ${Object.keys(cat.fee).length}，包月 ${Object.keys(cat.month).length}，巅峰圣战 ${Object.keys(cat.peak).length}，专属关卡 ${Object.keys(cat.stage).length}，Boss ${bosses.length}，雄 ${sexIds(SEX.male).length}，雌 ${sexIds(SEX.female).length}；年份 ${years[0]}–${years.at(-1)}；性格 ${nature.length} 种`);
 // 配置表格式变了的话，上面靠位置猜的解析会大面积落空：这时宁可失败，也不要写出一份残缺的数据（定时任务会直接提交结果）
 if (m.rows.length < m.total * .98 || s.rows.length < s.total * .98 || k.rows.length < k.total * .98 || book.length < 4000 || nature.length < 20) { console.error('提取到的数据明显不全，配置表格式可能变了，没有写入'); process.exit(1); }
 
@@ -261,29 +263,38 @@ fs.writeFileSync(path.join(out, 'monsters.tsv'), tsv(m.rows.map(r => ({ ...r, ty
 fs.writeFileSync(path.join(out, 'moves.tsv'), tsv(s.rows.map(r => ({ ...r, type: tname[r.type] })), ['id', 'name', 'cat', 'type', 'power', 'pp', 'acc']));
 fs.writeFileSync(path.join(out, 'skins.tsv'), tsv(k.rows, ['id', 'name', 'pet']));
 
-// 播放器内置数据（放到仓库根目录的 data.js）。用数组而不是对象存每条记录，体积小一半
-//   pets ：ID → [名称, 属性, 体力, 攻击, 防御, 特攻, 特防, 速度, 可学技能 ID（按学会等级从低到高，第五技能在最后）, 隐藏技能 ID（没有则省略）]
+// 播放器内置数据，分两个文件（都放到仓库根目录）。用数组而不是对象存每条记录，体积小一半。
+// data.js 是列表、筛选、种族值要用的，页面一打开就加载：
+//   pets ：ID → [名称, 属性, 体力, 攻击, 防御, 特攻, 特防, 速度]
 //   skins：动画包编号 → [皮肤名, 原精灵 ID]
-//   moves：ID → [名称, 类别(0 物理 1 特殊 2 属性), 威力, PP, 属性, 命中, 效果 ID 列表, 效果参数列表]（没有效果的技能省略后两项）
-//   evo  ：精灵 ID → [进化成的精灵 ID, 进化等级]（只收会进化的）；pri：技能 ID → 先制等级（只收不为 0 的）
-//   fx   ：效果 ID → [参数个数, 分类标签]。效果的说明文字是游戏文案，单独放在 text.js 里，只在本地用，不进仓库
-//   cat  ：精灵分类。fee 年费、month 包月：精灵 ID → 年份；stage 有专属关卡的、boss 当过 Boss 的、male 雄性、female 雌性：精灵 ID 列表
+//   evo  ：精灵 ID → [进化成的精灵 ID, 进化等级]（只收会进化的）
+//   cat  ：精灵分类。fee 年费、month 包月、peak 巅峰圣战：精灵 ID → 年份；stage 有专属关卡的、boss 当过 Boss 的、male 雄性、female 雌性：精灵 ID 列表
 //   natures：性格，[名称, 提升的能力, 降低的能力]，能力 1–5 是攻击、防御、特攻、特防、速度，0 是不增不减
 //   types：属性 ID → [中文名, 英文名…]；rel：攻击方英文名 → { 防守方英文名: 倍率 }，倍率为 1 的省略
+// data-moves.js 是技能相关的，占了总量的八成多，页面画出来以后才在后台加载：
+//   moves：ID → [名称, 类别(0 物理 1 特殊 2 属性), 威力, PP, 属性, 命中, 效果 ID 列表, 效果参数列表]（没有效果的技能省略后两项）
+//   pri  ：技能 ID → 先制等级（只收不为 0 的）
+//   fx   ：效果 ID → [参数个数, 分类标签]。效果的说明文字是游戏文案，单独放在 text.js 里，只在本地用，不进仓库
+//   learn：精灵 ID → [可学技能 ID（按学会等级从低到高，第五技能在最后）, 隐藏技能 ID（没有则省略）]
 const data = {
-  pets: Object.fromEntries(m.rows.map(r => [r.id, [r.name, r.type || 0, r.hp, r.atk, r.def, r.spa ?? r.atk, r.spd ?? r.def, r.spe ?? 0, [...(r.moves || []).sort((a, b) => a[1] - b[1]).map(x => x[0]), ...r.extra], ...(hideOf[r.id] ? [hideOf[r.id]] : [])]])),
+  pets: Object.fromEntries(m.rows.map(r => [r.id, [r.name, r.type || 0, r.hp, r.atk, r.def, r.spa ?? r.atk, r.spd ?? r.def, r.spe ?? 0]])),
   skins: Object.fromEntries(k.rows.map(r => [r.id, [r.name, r.pet]])),
-  moves: Object.fromEntries(s.rows.map(r => [r.id, [r.name, ['phys', 'spec', 'stat'].indexOf(r.cat), r.power, r.pp, r.type || 0, r.acc, ...(r.fx?.length ? [r.fx, r.args] : [])]])),
   evo: Object.fromEntries(m.rows.filter(r => r.evo).map(r => [r.id, [r.evo, r.evoLv]])),
-  pri: Object.fromEntries(s.rows.filter(r => r.pri).map(r => [r.id, r.pri])),
-  cat: { fee: cat.fee, month: cat.month, stage: Object.keys(cat.stage).map(Number), boss: bosses, male: sexIds(SEX.male), female: sexIds(SEX.female) },
+  cat: { fee: cat.fee, month: cat.month, peak: cat.peak, stage: Object.keys(cat.stage).map(Number), boss: bosses, male: sexIds(SEX.male), female: sexIds(SEX.female) },
   natures: nature,
   types: Object.fromEntries(types.map(t => [t.id, [t.cn, ...t.en]])),
-  fx: Object.fromEntries(Object.keys(fxArgc).map(id => [id, [fxArgc[id], fxTag[id] || '']])),
   rel: Object.fromEntries(Object.entries(rel).map(([a, row]) => [a, Object.fromEntries(Object.entries(row).filter(([, v]) => v !== 1))])),
 };
-fs.writeFileSync(path.join(out, 'data.js'), `// 由 tools/config.js 从游戏配置表生成${version ? `（版本 ${version}）` : ''}，请勿手改\nwindow.SEER_DATA = ${JSON.stringify(data)};\n`);
+const more = {
+  moves: Object.fromEntries(s.rows.map(r => [r.id, [r.name, ['phys', 'spec', 'stat'].indexOf(r.cat), r.power, r.pp, r.type || 0, r.acc, ...(r.fx?.length ? [r.fx, r.args] : [])]])),
+  pri: Object.fromEntries(s.rows.filter(r => r.pri).map(r => [r.id, r.pri])),
+  fx: Object.fromEntries(Object.keys(fxArgc).map(id => [id, [fxArgc[id], fxTag[id] || '']])),
+  learn: Object.fromEntries(m.rows.filter(r => r.moves?.length || r.extra.length || hideOf[r.id]).map(r => [r.id, [[...(r.moves || []).sort((a, b) => a[1] - b[1]).map(x => x[0]), ...r.extra], ...(hideOf[r.id] ? [hideOf[r.id]] : [])]])),
+};
+const head = `// 由 tools/config.js 从游戏配置表生成${version ? `（版本 ${version}）` : ''}，请勿手改\n`;
+fs.writeFileSync(path.join(out, 'data.js'), `${head}window.SEER_DATA = ${JSON.stringify(data)};\n`);
+fs.writeFileSync(path.join(out, 'data-moves.js'), `${head}window.SEER_MOVES = ${JSON.stringify(more)};\n`);
 // text.js：技能效果的说明模板和异常状态说明（游戏文案，只放本地）。播放器在 downloads/config/text.js 找得到就加载
 const text = { fx: fxText, status: Object.fromEntries(status.rows.map(x => [x.name, x.desc])) };
 fs.writeFileSync(path.join(out, 'text.js'), `// 由 tools/config.js 从游戏配置表生成，游戏文案，请勿分发\nwindow.SEER_TEXT = ${JSON.stringify(text)};\n`);
-console.log(`已写入 ${out}，data.js 收录技能 ${Object.keys(data.moves).length} 个`);
+console.log(`已写入 ${out}，data-moves.js 收录技能 ${Object.keys(more.moves).length} 个`);
