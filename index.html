@@ -235,7 +235,7 @@
   #chartbtn, #buildbtn, #funbtn { height:34px; padding:0 12px; flex-shrink:0; border:1px solid var(--line); border-radius:11px; background:#0b0f1a; font-size:13px; cursor:pointer; transition:background .15s; } #chartbtn:hover, #buildbtn:hover, #funbtn:hover { background:var(--panel2); }
   /* 玩法（猜精灵、连播）：一张盖住舞台的画布，下面一排按钮 */
   #show { position:absolute; inset:0; z-index:6; display:flex; flex-direction:column; background:#070910; } #show[hidden] { display:none; }
-  #stage #reel { position:static; flex:1; min-height:0; width:100%; height:auto; object-fit:contain; }
+  #stage #reel { position:static; flex:1; min-height:0; width:100%; height:auto; object-fit:contain; touch-action:none; }
   #showui { flex-shrink:0; display:flex; flex-wrap:wrap; justify-content:center; gap:8px; padding:10px 14px 14px; } #showui:empty { display:none; }
   #showui button { height:40px; padding:0 20px; border:1px solid #2a3350; border-radius:99px; background:#161c2e; color:#e6eaf2; font-size:14px; cursor:pointer; transition:background .15s,border-color .15s; }
   #showui button:hover:enabled { border-color:#5b8cff; } #showui button:disabled { opacity:.55; cursor:default; }
@@ -461,7 +461,7 @@
   <div class="tip"><button id="clear" hidden>清空已保存的资源</button><kbd>空格</kbd> 播放 / 暂停 · <kbd>←</kbd> <kbd>→</kbd> 逐帧 · <kbd>↑</kbd> <kbd>↓</kbd> 切换<br>滚轮缩放 · 拖动平移 · 双击还原</div>
 </aside>
 <main>
-  <div class="top"><div id="title">未选择动画</div><div id="seqs"></div><div class="mode"><button data-m="view" class="on">预览</button><button data-m="battle">对战</button><button data-m="gallery">图鉴</button></div><button id="chartbtn" title="属性克制表">克制</button><button id="buildbtn" title="能力值：给当前精灵配性格和学习力，算出 100 级的能力值，对战也按它算">能力</button><div class="menu down"><button id="funbtn" title="用已导入的精灵玩点别的">玩法</button><div hidden><button data-k="quiz"><b>猜精灵</b><small>看剪影，四选一</small></button><button data-k="ult"><b>大招连播</b><small>左侧筛出来的已导入精灵，挨个放第五技能</small></button><button data-k="evo"><b>进化 / 皮肤连播</b><small>当前精灵的进化线和皮肤，一闪一个</small></button><button data-k="pair"><b>动作并排对比</b><small>两只精灵同一个动作，逐帧对齐着看</small></button><hr><button data-k="desk"><b>桌面宠物</b><small>把当前精灵放进一个置顶的小窗口</small></button></div></div><button id="bgm" title="背景音乐（也可以拖入 mp3 等音频文件替换）"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5V5.5L7.5 9.5H4z"/><path class="wave" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>音乐</button></div>
+  <div class="top"><div id="title">未选择动画</div><div id="seqs"></div><div class="mode"><button data-m="view" class="on">预览</button><button data-m="battle">对战</button><button data-m="gallery">图鉴</button></div><button id="chartbtn" title="属性克制表">克制</button><button id="buildbtn" title="能力值：给当前精灵配性格和学习力，算出 100 级的能力值，对战也按它算">能力</button><div class="menu down"><button id="funbtn" title="用已导入的精灵玩点别的">玩法</button><div hidden><button data-k="quiz"><b>猜精灵</b><small>看剪影，四选一</small></button><button data-k="ult"><b>大招连播</b><small>左侧筛出来的已导入精灵，挨个放第五技能</small></button><button data-k="evo"><b>进化 / 皮肤连播</b><small>当前精灵的进化线和皮肤，一闪一个</small></button><button data-k="pair"><b>动作并排对比</b><small>两只精灵同一个动作，逐帧对齐着看</small></button><hr><button data-k="ar"><b>合影相机</b><small>摄像头画面里摆一只精灵，拍照或录视频</small></button><button data-k="desk"><b>桌面宠物</b><small>把当前精灵放进一个置顶的小窗口</small></button></div></div><button id="bgm" title="背景音乐（也可以拖入 mp3 等音频文件替换）"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5V5.5L7.5 9.5H4z"/><path class="wave" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>音乐</button></div>
   <div id="stage">
     <canvas id="gl"></canvas><canvas id="c2d"></canvas>
     <div id="info"></div>
@@ -2018,7 +2018,7 @@ async function setMode(m) {
 }
 document.querySelectorAll('.mode button').forEach(b => b.onclick = () => { closeShow(); if (b.dataset.m === 'gallery') return showGallery(true); showGallery(false); setMode(b.dataset.m); });
 
-/* ---------- 玩法：猜精灵、大招连播、进化 / 皮肤连播、动作并排对比、桌面宠物。
+/* ---------- 玩法：猜精灵、大招连播、进化 / 皮肤连播、动作并排对比、合影相机、桌面宠物。
    都画在盖住舞台的一张 1280×720 画布上：精灵先画到 WebGL 画布，再整张贴过来，文字直接画。所以连播能原样录成视频 ---------- */
 const RW = 1280, RH = 720, rg = $('reel').getContext('2d'), mk = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const myPets = () => [...library.values()].filter(x => x.kind === 'pet');
@@ -2037,7 +2037,7 @@ function glFrame(p, si, fi, ar, { box = p.box(si), fit = .84, sil = 0, flash = 0
 const reelPet = (p, si, fi, opt, [x, y, w, h] = [0, 0, RW, RH]) => rg.drawImage($('gl'), ...glFrame(p, si, fi, w / h, opt), x, y, w, h);
 function closeShow() {
   const s = state.show; if (!s) return;
-  s.rec?.stop(); state.show = null; document.body.classList.remove('show'); $('show').hidden = true; $('showui').replaceChildren();
+  s.rec?.stop(); s.close?.(); state.show = null; document.body.classList.remove('show'); $('show').hidden = true; $('showui').replaceChildren();
   if (state.mode === 'view') state.player ? render() : glBegin();
 }
 function openShow(show) { closeShow(); showGallery(false); state.show = show; document.body.classList.add('show'); $('show').hidden = false; $('showui').replaceChildren(); rg.fillStyle = '#070a17'; rg.fillRect(0, 0, RW, RH); return show; }
@@ -2075,6 +2075,15 @@ const quiz = {
   },
 };
 
+// 把玩法画布录成视频：画面取画布，开着背景音乐时声音取音乐的总线（没开就只录画面：带一条没有声音的音轨，有的浏览器会一直等它）
+function reelRecorder(name, done) {
+  const dest = music.on ? music.init().createMediaStreamDestination() : null, type = ['video/webm', 'video/mp4'].find(t => MediaRecorder.isTypeSupported(t)), chunks = [];
+  dest && music.out.connect(dest);
+  const rec = new MediaRecorder(new MediaStream([...$('reel').captureStream(30).getVideoTracks(), ...(dest ? dest.stream.getAudioTracks() : [])]), { mimeType: type, videoBitsPerSecond: 8e6 });
+  rec.ondataavailable = ev => chunks.push(ev.data);
+  rec.onstop = () => { dest && music.out.disconnect(dest); save(new Blob(chunks, { type }), `${name}.${type.includes('mp4') ? 'mp4' : 'webm'}`); done(); };
+  rec.start(); return rec;
+}
 // 连播：一串精灵挨个放。每一项由 make(p) 给出要放的几段动作（loop 是循环播放的秒数，不写就放一遍）和字幕；换下一只时白光一闪
 function startReel(title, list) {
   const show = openShow({
@@ -2111,12 +2120,7 @@ function startReel(title, list) {
     },
     record() {   // 从头放一遍并录下来：画面取连播画布，声音取背景音乐的总线
       if (this.rec) return this.rec.stop();
-      const dest = music.on ? music.init().createMediaStreamDestination() : null, type = ['video/webm', 'video/mp4'].find(t => MediaRecorder.isTypeSupported(t)), chunks = [];   // 没开音乐就只录画面：带一条没有声音的音轨，有的浏览器会一直等它
-      dest && music.out.connect(dest);
-      const rec = this.rec = new MediaRecorder(new MediaStream([...$('reel').captureStream(30).getVideoTracks(), ...(dest ? dest.stream.getAudioTracks() : [])]), { mimeType: type, videoBitsPerSecond: 8e6 });
-      rec.ondataavailable = ev => chunks.push(ev.data);
-      rec.onstop = () => { dest && music.out.disconnect(dest); this.rec = null; save(new Blob(chunks, { type }), `seer-${title}.${type.includes('mp4') ? 'mp4' : 'webm'}`); this.ui(); };
-      rec.start(); this.ui(); this.go(0);
+      this.rec = reelRecorder(`seer-${title}`, () => { this.rec = null; this.ui(); }); this.ui(); this.go(0);
     },
     ui() { $('showui').replaceChildren(mk('button', { className: this.rec ? 'no' : 'pri', textContent: this.rec ? '停止并保存' : '录成视频', title: '从第一只开始放一遍，录成一个视频文件；开着背景音乐的话会一起录进去', onclick: () => this.record() }), mk('button', { textContent: '从头播放', onclick: () => this.go(0) })); },
   });
@@ -2173,6 +2177,58 @@ async function pairShow() {
   if (!show.names.length) { toast('这两只精灵没有同名的动作'); return closeShow(); }
   show.name = show.names[0]; show.ui();
 }
+// 合影相机：摄像头画面做背景，当前精灵叠在上面。拖动换位置，双指或滚轮缩放，可以拍照、录视频。
+// 没有做空间定位，精灵是跟着屏幕走的；画布的尺寸跟摄像头画面一致（手机竖着拿就是竖的）
+async function arShow() {
+  const x = curPet(); if (!x) return toast('先在预览里选一只精灵');
+  if (!navigator.mediaDevices?.getUserMedia) return toast('这个浏览器拿不到摄像头（要用 https 打开，或者在本机打开）');
+  const cvs = $('reel'), video = document.createElement('video'); video.muted = true; video.playsInline = true;
+  const show = openShow({ pins: [x], rec: null, front: false, flip: false, name: 'standby', frame: 0, acc: 0, cx: .5, cy: .6, size: .6,
+    async cam() {   // 开（或切换）摄像头
+      this.stream?.getTracks().forEach(t => t.stop());
+      this.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: this.front ? 'user' : 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+      if (state.show !== this) return this.close();
+      video.srcObject = this.stream; await video.play();
+    },
+    close() { this.stream?.getTracks().forEach(t => t.stop()); cvs.width = RW; cvs.height = RH; cvs.onpointerdown = cvs.onpointermove = cvs.onpointerup = cvs.onpointercancel = cvs.onwheel = null; },
+    step(dt) {
+      const p = this.p, W = video.videoWidth, H = video.videoHeight; if (!p || !W) return;
+      if (cvs.width !== W || cvs.height !== H) { cvs.width = W; cvs.height = H; }
+      const si = p.seqs.indexOf(this.name), n = p.len(si);
+      this.acc += dt * p.fps; if (this.acc >= 1) { this.frame += Math.floor(this.acc); this.acc %= 1; if (this.frame >= n) { this.frame %= n; if (this.name !== 'standby') { this.name = 'standby'; this.frame = 0; this.ui(); } } }
+      rg.save(); if (this.front) { rg.translate(W, 0); rg.scale(-1, 1); } rg.drawImage(video, 0, 0, W, H); rg.restore();   // 前置摄像头按镜子的方向显示
+      // 待机动作的包围盒按 size 铺在 (cx, cy) 处；据此反推整张画面对应的范围，技能特效超出精灵本身也画得全
+      const [x0, y0, x1, y1] = this.box, u = Math.max(x1 - x0, y1 - y0) / (this.size * Math.min(W, H)), px = this.flip ? W - this.cx * W : this.cx * W, left = (x0 + x1) / 2 - px * u, top = (y0 + y1) / 2 + this.cy * H * u;
+      const src = glFrame(p, si, Math.min(this.frame, n - 1), W / H, { box: [left, top - H * u, left + W * u, top], fit: 1 });
+      rg.save(); if (this.flip) { rg.translate(W, 0); rg.scale(-1, 1); } rg.drawImage($('gl'), ...src, 0, 0, W, H); rg.restore();
+    },
+    ui() {
+      const acts = Object.keys(SEQ).filter(n => n !== 'standby' && this.p?.seqs.includes(n));
+      $('showui').replaceChildren(
+        mk('button', { className: 'pri', textContent: '拍照', onclick: () => cvs.toBlob(b => save(b, `seer-ar-${x.id}.png`)) }),
+        mk('button', { className: this.rec ? 'no' : '', textContent: this.rec ? '停止并保存' : '录视频', onclick: () => { if (this.rec) return this.rec.stop(); this.rec = reelRecorder(`seer-ar-${x.id}`, () => { this.rec = null; this.ui(); }); this.ui(); } }),
+        ...acts.map(n => mk('button', { textContent: SEQ[n], title: '放一遍这个动作', onclick: () => Object.assign(this, { name: n, frame: 0, acc: 0 }) })),
+        mk('button', { textContent: '翻转', onclick: () => this.flip = !this.flip }),
+        mk('button', { textContent: this.front ? '后置摄像头' : '前置摄像头', onclick: async () => { this.front = !this.front; this.ui(); try { await this.cam(); } catch (e) { toast('切换摄像头失败：' + e.message); } } }));
+    },
+  });
+  try { await show.cam(); await prepare(x); } catch (e) { toast(e.name === 'NotAllowedError' ? '没有拿到摄像头权限。在地址栏左边的网站设置里允许摄像头，再试一次' : `打不开摄像头：${e.message}`); return state.show === show && closeShow(); }
+  if (state.show !== show) return;
+  show.p = ensurePlayer(x); show.box = show.p.box(Math.max(0, show.p.seqs.indexOf('standby'))); if (!show.p.seqs.includes('standby')) show.name = show.p.seqs[0];
+  show.ui(); toast('拖动精灵换位置，双指捏合或滚轮缩放');
+  // 手势：一根手指拖动，两根手指缩放。屏幕坐标先换算成画布里的比例（画布是等比缩在舞台里的）
+  const pts = new Map(), at = e => { const r = cvs.getBoundingClientRect(), k = Math.min(r.width / cvs.width, r.height / cvs.height); return [(e.clientX - r.left - (r.width - cvs.width * k) / 2) / (cvs.width * k), (e.clientY - r.top - (r.height - cvs.height * k) / 2) / (cvs.height * k)]; };
+  const zoom = f => show.size = Math.min(3, Math.max(.12, show.size * f)), gap = () => { const [a, b] = [...pts.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+  cvs.onpointerdown = e => { cvs.setPointerCapture(e.pointerId); pts.set(e.pointerId, at(e)); };
+  cvs.onpointermove = e => {
+    if (!pts.has(e.pointerId)) return;
+    const was = pts.get(e.pointerId), now = at(e), d0 = pts.size === 2 ? gap() : 0; pts.set(e.pointerId, now);
+    if (pts.size === 1) { show.cx = Math.min(1, Math.max(0, show.cx + now[0] - was[0])); show.cy = Math.min(1.2, Math.max(0, show.cy + now[1] - was[1])); }
+    else if (d0 > 0) zoom(gap() / d0);
+  };
+  cvs.onpointerup = cvs.onpointercancel = e => pts.delete(e.pointerId);
+  cvs.onwheel = e => { e.preventDefault(); zoom(e.deltaY < 0 ? 1.08 : 1 / 1.08); };
+}
 // 桌面宠物：把当前精灵放进一个置顶的画中画窗口里待机，点它一下换个动作（受击或出场）。只有 Chrome / Edge 有这种窗口。
 // 每一帧第一次用到时才借舞台的 WebGL 画布画出来、存成小图，之后直接贴；一开始就全画好要卡上好几秒。
 // 窗口有自己的刷新节奏，主页面切到后台也照常动
@@ -2209,7 +2265,7 @@ async function deskPet() {
 }
 $('funbtn').nextElementSibling.onclick = e => {
   const k = e.target.closest('button')?.dataset.k;
-  if (k === 'ult') ultReel(); else if (k === 'evo') evoReel(); else if (k === 'pair') pairShow(); else if (k === 'desk') deskPet();
+  if (k === 'ult') ultReel(); else if (k === 'evo') evoReel(); else if (k === 'pair') pairShow(); else if (k === 'ar') arShow(); else if (k === 'desk') deskPet();
   else if (k === 'quiz') { if (!myPets().some(x => petName(x.id))) return toast('先导入几只精灵，才有得猜'); Object.assign(openShow(quiz), { streak: 0, item: null, p: null }).next(); }
 };
 
