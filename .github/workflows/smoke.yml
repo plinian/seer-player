@@ -13,4 +13,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # 两只精灵的资源包缓存下来，官方地址连不上时也能跑
+      - uses: actions/cache@v4
+        with:
+          path: /tmp/seer-smoke
+          key: smoke-pets-${{ hashFiles('hashes.js') }}
+          restore-keys: smoke-pets-
       - run: node tools/smoke.js

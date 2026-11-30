@@ -5,6 +5,8 @@ const fs = require('fs'), os = require('os'), path = require('path'), http = req
 const ROOT = path.join(__dirname, '..'), PETS = [70, 3437], BASE = 'https://newseer.61.com/Assets/WebGL/', only = process.argv[2] || '';
 const CHROME = process.env.CHROME || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium-browser', '/usr/bin/chromium'].find(p => fs.existsSync(p));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// 官方地址从 GitHub 的机器上偶尔连不上，下载失败时重试几次
+const retry = async (fn, n = 8) => { for (let i = 1; ; i++) try { return await fn(); } catch (e) { if (i >= n) throw e; await sleep(5000 * i); } };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 
 // 下面这个函数在页面里执行。check(名称, 是否通过, 说明) 记一条结果；页面里的顶层变量（state、library、battle…）可以直接用
@@ -142,7 +144,7 @@ async function inPage(petIds, only) {
   for (const id of PETS) {
     const [hash, size] = hashes.pets[id], local = path.join(ROOT, 'downloads/pets', hash), cached = path.join(tmp, hash);
     if (fs.existsSync(local)) pets[id] = local;
-    else { if (!fs.existsSync(cached) || fs.statSync(cached).size !== size) { const r = await fetch(`${BASE}${hashes.name}/${hash}`); if (!r.ok) throw new Error(`下载精灵 ${id} 失败：${r.status}`); fs.writeFileSync(cached, Buffer.from(await r.arrayBuffer())); } pets[id] = cached; }
+    else { if (!fs.existsSync(cached) || fs.statSync(cached).size !== size) { fs.writeFileSync(cached, await retry(async () => { const r = await fetch(`${BASE}${hashes.name}/${hash}`); if (!r.ok) throw new Error(`下载精灵 ${id} 失败：${r.status}`); return Buffer.from(await r.arrayBuffer()); })); } pets[id] = cached; }
   }
   // 本地起一个只读的静态服务
   const server = http.createServer((req, res) => {
@@ -155,7 +157,7 @@ async function inPage(petIds, only) {
   const chrome = spawn(CHROME, ['--headless=new', '--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars', '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--window-size=1440,860', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   const done = code => { chrome.kill(); server.close(); try { fs.rmSync(profile, { recursive: true, force: true }); } catch (e) {} process.exit(code); };
   try {
-    const wsUrl = await new Promise((ok, no) => { let buf = ''; chrome.stderr.on('data', d => { buf += d; const m = buf.match(/DevTools listening on (ws:\/\/\S+)/); if (m) ok(m[1]); }); setTimeout(() => no(new Error('Chrome 没有启动起来')), 20000); });
+    const wsUrl = await new Promise((ok, no) => { let buf = ''; chrome.stderr.on('data', d => { buf += d; const m = buf.match(/DevTools listening on (ws:\/\/\S+)/); if (m) ok(m[1]); }); setTimeout(() => no(new Error('Chrome 没有启动起来')), 60000); });
     const tabs = await (await fetch(`http://${new URL(wsUrl).host}/json`)).json(), ws = new WebSocket(tabs.find(t => t.type === 'page').webSocketDebuggerUrl);
     await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
     let seq = 0; const wait = new Map(), errors = [];
