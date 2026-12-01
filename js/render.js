@@ -29,10 +29,17 @@ gl.bindBuffer(gl.ARRAY_BUFFER, buf);
 const U = n => gl.getUniformLocation(prog, n);
 
 const s3tc = gl.getExtension('WEBGL_compressed_texture_s3tc');
-// 游戏的镜头：出招方站在原点、对手在 x = 6，画面中心在两者正中、比精灵的身体略高（精灵落在画面中间偏下）。全屏技能的背景图是照着这块范围画的，
-// 所以按「铺满」来缩放才不露边；画面太窄或太扁时退一步，保住两只精灵所在的 safe 范围不被裁掉
-const CAM = { x: 3, y: .3, w: 14, h: 6.5, safeW: 10, safeH: 6 };
+// 游戏的镜头：出招方站在原点、对手在 x = 6，画面中心在两者正中、比精灵的身体略高（精灵落在画面中间偏下）。平时按这块范围取景；
+// 画面太窄或太扁时退一步，保住两只精灵所在的 safe 范围不被裁掉。maxW / maxH：全屏技能的背景图再大，镜头也不拉到比这更远
+const CAM = { x: 3, y: .3, w: 14, h: 6.5, safeW: 10, safeH: 6, maxW: 18, maxH: 9.5 };
 const camScale = (W, H) => Math.min(Math.max(W / CAM.w, H / CAM.h), W / CAM.safeW, H / CAM.safeH);   // 素材里的一个单位在画面上占多少像素
+const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+// 全屏技能的取景：画面整个落在背景图 [x0, y0, x1, y1] 里面，刚好铺满 —— 缩放取能盖住画面的最小倍数，
+// 长宽比对不上时多出来的那一边裁掉；裁哪一段，尽量靠近平时的镜头中心，精灵的位置就不怎么变
+function coverFit([x0, y0, x1, y1], W, H) {
+  const u = Math.max(W / (x1 - x0), H / (y1 - y0)), w = W / u / 2, h = H / u / 2;
+  return [clamp(CAM.x, x0 + w, x1 - w), clamp(CAM.y, y0 + h, y1 - h), u];
+}
 function glBegin() {
   $('gl').style.display = ''; $('c2d').style.display = 'none';
   const cv = $('gl'), W = cv.width = cv.clientWidth * devicePixelRatio, H = cv.height = cv.clientHeight * devicePixelRatio;
@@ -69,18 +76,27 @@ function petPlayer(d) {
   const boxes = d.seqs.map(s => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     for (const f of s.frames) for (const { x, y } of f.v) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
     return [x0, y0, x1, y1]; });
-  // 全屏技能：有一块图在好几帧里盖住了镜头的中间部分（横跨双方站位）。这种动作按游戏镜头取景，背景才能铺满画面
-  const core = [CAM.x - 5, CAM.y - 2.5, CAM.x + 5, CAM.y + 2.5];
-  const full = d.seqs.map(s => s.frames.filter(f => { for (let i = 0; i < f.v.length; i += 4) { const q = f.v.slice(i, i + 4), xs = q.map(p => p.x), ys = q.map(p => p.y);
-    if (Math.min(...xs) <= core[0] && Math.min(...ys) <= core[1] && Math.max(...xs) >= core[2] && Math.max(...ys) >= core[3]) return true; } return false; }).length >= 4);
+  // 全屏技能：有一块图在好几帧里盖住了镜头的中间部分（横跨双方站位），它就是这个技能的全屏背景。
+  // 记下背景图的范围（逐帧取盖住中间的最大那块，四条边各取偏紧的四分位，背景有点晃动也大多盖得住），取景时照着它铺满
+  const core = [CAM.x - 5, CAM.y - 2.5, CAM.x + 5, CAM.y + 2.5], lim = [CAM.x - CAM.maxW / 2, CAM.y - CAM.maxH / 2, CAM.x + CAM.maxW / 2, CAM.y + CAM.maxH / 2];
+  const cams = d.seqs.map(s => {
+    const hits = [];
+    for (const f of s.frames) { let best = null;
+      for (let i = 0; i < f.v.length; i += 4) { const q = f.v.slice(i, i + 4), xs = q.map(p => p.x), ys = q.map(p => p.y), b = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+        if (b[0] <= core[0] && b[1] <= core[1] && b[2] >= core[2] && b[3] >= core[3] && (!best || (b[2] - b[0]) * (b[3] - b[1]) > (best[2] - best[0]) * (best[3] - best[1]))) best = b; }
+      if (best) hits.push(best); }
+    if (hits.length < 4) return null;
+    const edge = (k, q) => hits.map(b => b[k]).sort((a, b) => a - b)[Math.min(hits.length - 1, hits.length * q | 0)];
+    return [Math.max(edge(0, .75), lim[0]), Math.max(edge(1, .75), lim[1]), Math.min(edge(2, .25), lim[2]), Math.min(edge(3, .25), lim[3])];
+  });
   const cache = new Map();
   return {
     fps: d.fps, seqs: d.seqs.map(s => s.name), len: i => d.seqs[i].frames.length,
     label: (si, fi) => d.seqs[si].frames[fi].l.join(' '),
     labels: (si, fi) => d.seqs[si].frames[fi].l,
-    box: i => boxes[i], full: i => full[i],
-    // 取景：[中心 x, 中心 y, 一个单位占多少像素]。全屏技能照游戏镜头铺满；其余把整段动作的包围盒留点边放进画面（pad 是占画面的比例）
-    fit(si, W, H, pad = .9) { const [x0, y0, x1, y1] = boxes[si]; return full[si] ? [CAM.x, CAM.y, camScale(W, H)] : [(x0 + x1) / 2, (y0 + y1) / 2, pad / Math.max((x1 - x0) / W, (y1 - y0) / H)]; },
+    box: i => boxes[i], cam: i => cams[i],   // cam：全屏技能的背景图范围，不是全屏技能就是 null
+    // 取景：[中心 x, 中心 y, 一个单位占多少像素]。全屏技能照它的背景图刚好铺满；其余把整段动作的包围盒留点边放进画面（pad 是占画面的比例）
+    fit(si, W, H, pad = .9) { const [x0, y0, x1, y1] = boxes[si]; return cams[si] ? coverFit(cams[si], W, H) : [(x0 + x1) / 2, (y0 + y1) / 2, pad / Math.max((x1 - x0) / W, (y1 - y0) / H)]; },
     frameBox(si, fi) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const { x, y } of d.seqs[si].frames[fi].v) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return [x0, y0, x1, y1]; },
     dispose() { gl.deleteTexture(tex); cache.clear(); },
     draw(si, fi) {
