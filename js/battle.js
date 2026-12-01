@@ -1,5 +1,5 @@
 // 对战、能力值、属性克制表，以及预览 / 对战 / 图鉴之间的切换
-/* ---------- 对战：我方在左朝右，对方在右镜像；技能命中特效落在 x≈6 处。取景用 render.js 里的游戏镜头 CAM，全屏技能才铺得满 ---------- */
+/* ---------- 对战：我方在左朝右，对方在右镜像；技能命中特效落在 x≈6 处。平时用 render.js 里的游戏镜头 CAM 取景；有一方放全屏技能时，镜头滑到刚好铺满它的背景图，放完再滑回来 ---------- */
 const D = CAM.x * 2;
 // 属性克制：技能属性对防守方属性的倍率。双属性防守方：都克制 ×4，有一项无效取 (a+b)/4，其余取平均
 function effect(moveType, petType) {
@@ -84,7 +84,7 @@ const resetSide = x => Object.assign(x, { stage: [0, 0, 0, 0, 0, 0], miss: false
 const stageMul = n => n >= 0 ? (2 + n) / 2 : 2 / (2 - n);
 const parseFx = m => { let i = 0; return (m.fx || []).map(id => { const n = DATA.fx[id]?.[0] || 0, args = (m.args || []).slice(i, i + n); i += n; return { id, args }; }); };
 const battle = {
-  sides: [mkSide(), mkSide()], active: 0, turn: 1, attacker: -1, auto: false, next: 0, wait: 0, ko: false, free: false, queue: [], pending: 0, skipT: 0, skipSide: 0,
+  sides: [mkSide(), mkSide()], cam: null, active: 0, turn: 1, attacker: -1, auto: false, next: 0, wait: 0, ko: false, free: false, queue: [], pending: 0, skipT: 0, skipSide: 0,
   get ready() { return this.sides.every(s => s.p); },
   get busy() { return !this.ready || !!this.over || this.attacker >= 0 || this.queue.length > 0 || this.pending > 0 || this.skipT > 0; },
   fresh() { this.over = null; this.sides.forEach(s => s.st = newStat()); $('result').hidden = true; },   // 新的一局：清掉上一局的结算和数据
@@ -211,9 +211,9 @@ const battle = {
     $('gl').animate([...Array.from({ length: 6 }, () => ({ transform: `translate(${r()}px,${r()}px)` })), { transform: 'none' }], { duration: 320 });
   },
   float(i, text, heal) {
-    const st = $('stage'), k = camScale(st.clientWidth, st.clientHeight), e = document.createElement('div');
+    const st = $('stage'), [cx, cy, k] = this.view(st.clientWidth, st.clientHeight), e = document.createElement('div');
     e.className = heal ? 'dmg heal' : 'dmg'; e.textContent = text;
-    e.style.left = st.clientWidth / 2 + (i ? D / 2 : -D / 2) * k + 'px'; e.style.top = st.clientHeight / 2 - (1.8 - CAM.y) * k + 'px';
+    e.style.left = st.clientWidth / 2 + ((i ? D : 0) - cx) * k + 'px'; e.style.top = st.clientHeight / 2 - (1.8 - cy) * k + 'px';
     e.onanimationend = () => e.remove(); st.appendChild(e);
   },
   banner(i, text) {   // 喊招横幅
@@ -240,13 +240,22 @@ const battle = {
       const sk = this.sides[this.next].skills, opts = sk.map((_, k) => k).filter(k => sk[k].left > 0);
       if (opts.length) this.cast(this.next, opts[Math.random() * opts.length | 0]);
     }
-    this.draw();
+    this.draw(dt);
   },
-  draw() {
-    const [W, H] = glBegin(), k = 2 * camScale(W, H);
+  // 镜头：[中心 x, 中心 y, 一个单位占多少像素]，坐标按我方的朝向算（对方的要左右对调）。this.cam 存的是 [中心 x, 中心 y, 画面有几个单位高]，画面大小变了也不用重算
+  view(W, H) { const [cx, cy, vh] = this.cam || [CAM.x, CAM.y, H / camScale(W, H)]; return [cx, cy, H / vh]; },
+  // 每帧让镜头朝目标滑过去一点：出招方的动作是全屏技能就对准它的背景图，否则回到平时的位置
+  track(W, H, dt) {
+    const a = this.sides[this.attacker], f = a?.p.cam(a.seq) ? a.p.fit(a.seq, W, H) : [CAM.x, CAM.y, camScale(W, H)];
+    const to = [this.attacker === 1 ? D - f[0] : f[0], f[1], H / f[2]], k = Math.min(1, dt * 9);
+    this.cam = this.cam ? this.cam.map((v, i) => v + (to[i] - v) * k) : to;
+  },
+  draw(dt = 0) {
+    const [W, H] = glBegin(); this.track(W, H, dt);
+    const [cx, cy, u] = this.view(W, H), k = 2 * u;
     for (const i of this.attacker === 0 ? [1, 0] : [0, 1]) {   // 出招方画在上层
       const s = this.sides[i];
-      if (s.p && s.alpha > 0) s.p.paint(s.seq, s.frame, [CAM.x, CAM.y, (i ? -k : k) / W, k / H], s.flash * .9, s.alpha);
+      if (s.p && s.alpha > 0) s.p.paint(s.seq, s.frame, [i ? D - cx : cx, cy, (i ? -k : k) / W, k / H], s.flash * .9, s.alpha);
     }
   },
   ui() {
