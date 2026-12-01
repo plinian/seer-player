@@ -21,8 +21,8 @@ function drawMarks() {
 function drawGuide() {
   const p = state.player, G = $('guide'), on = state.guide && state.mode === 'view' && !!p?.frameBox && !document.body.classList.contains('v-alt');
   G.hidden = !on; if (!on) return;
-  const cv = $('gl'), W = cv.width, H = cv.height, r = devicePixelRatio, [x0, y0, x1, y1] = p.box(state.seq), s = 1.8 / Math.max((x1 - x0) / W, (y1 - y0) / H) * state.zoom / 2, [px, py] = state.pan, dir = state.mirror ? -1 : 1;
-  const X = x => (W / 2 + px + (x - (x0 + x1) / 2) * dir * s) / r, Y = y => (H / 2 + py - (y - (y0 + y1) / 2) * s) / r, fb = p.frameBox(state.seq, state.frame), [seqEl, frmEl, org, txt] = G.children;
+  const cv = $('gl'), W = cv.width, H = cv.height, r = devicePixelRatio, [x0, y0, x1, y1] = p.box(state.seq), [cx, cy, u] = p.fit(state.seq, W, H), s = u * state.zoom, [px, py] = state.pan, dir = state.mirror ? -1 : 1;
+  const X = x => (W / 2 + px + (x - cx) * dir * s) / r, Y = y => (H / 2 + py - (y - cy) * s) / r, fb = p.frameBox(state.seq, state.frame), [seqEl, frmEl, org, txt] = G.children;
   const place = (el, [a, b, c, d]) => Object.assign(el.style, { left: Math.min(X(a), X(c)) + 'px', top: Math.min(Y(b), Y(d)) + 'px', width: Math.abs(X(c) - X(a)) + 'px', height: Math.abs(Y(d) - Y(b)) + 'px' });
   place(seqEl, [x0, y0, x1, y1]); frmEl.hidden = fb[0] > fb[2]; if (!frmEl.hidden) place(frmEl, fb);
   org.style.left = X(0) + 'px'; org.style.top = Y(0) + 'px';
@@ -48,7 +48,7 @@ const resetZoom = () => { state.pan = [0, 0]; state.zoom = 1; setZoom(1); };
 {
   const st = $('stage'), ok = e => state.mode === 'view' && state.view === 'anim' && state.player && !e.target.closest('#zoom, #views'); let drag = null;
   st.addEventListener('wheel', e => {
-    if (!ok(e)) return; e.preventDefault();
+    if (!ok(e) || e.target.closest('#moves')) return; e.preventDefault();   // 技能面板上的滚轮留给它自己滚动
     const r = st.getBoundingClientRect(), d = devicePixelRatio;
     setZoom(state.zoom * Math.exp(-e.deltaY * .0015), (e.clientX - r.left - r.width / 2) * d, (e.clientY - r.top - r.height / 2) * d);
   }, { passive: false });

@@ -14,10 +14,10 @@ try { addNames(JSON.parse(localStorage.getItem('seer-names'))); } catch (e) {}
 // 内置数据（由 tools/config.js 从游戏配置表生成）：导入的精灵按 ID 自动匹配名称、属性、种族值和技能。
 // data.js 是列表要用的，随页面加载；技能相关的（技能表、先制、效果、每只精灵会哪些技能）在 data-moves.js 里，页面画出来以后才到，到之前这几项是空的
 const DATA = window.SEER_DATA || { pets: {}, skins: {}, types: {}, rel: {} };
-for (const k of ['moves', 'pri', 'fx', 'learn']) DATA[k] ||= {};
+for (const k of ['moves', 'pri', 'fx', 'learn', 'soul', 'tags']) DATA[k] ||= {};
 function useMoves() {   // data-moves.js 到了：并进来（用户自己导入的技能名留着），再把已经画出来、用到技能的地方补一遍
   const m = window.SEER_MOVES; if (!m || DATA.learn === m.learn) return;
-  Object.assign(DATA, { moves: { ...DATA.moves, ...m.moves }, pri: m.pri, fx: m.fx, learn: m.learn });
+  Object.assign(DATA, { moves: { ...DATA.moves, ...m.moves }, pri: m.pri, fx: m.fx, learn: m.learn, soul: m.soul || {}, tags: m.tags || {} });
   if (state.mode === 'battle') { battle.sides.forEach(s => { if (s.p) s.skills = buildSkills(s.p, s.item.id); }); battle.ui(); }
   else if (state.cur && state.player) { const seq = state.seq; open(state.cur).then(() => state.player && seq < state.player.seqs.length && pickSeq(seq)); }
 }
@@ -28,19 +28,23 @@ function petInfo(id) {   // 皮肤沿用原精灵的数值和技能
 }
 const moveInfo = id => { const m = DATA.moves[id]; return m && { id: +id, name: names.moves[id] || m[0], cat: m[1], power: m[2], pp: m[3], type: m[4], acc: m[5], fx: m[6] || [], args: m[7] || [], pri: DATA.pri?.[id] || 0 }; };
 const priText = m => m.pri ? `先制 ${m.pri > 0 ? '+' : ''}${m.pri}` : '';
-// 技能效果说明：把技能自带的参数填进说明模板。说明文字在本地的 text.js 里，没有它时只能给出效果的分类标签
+// 技能效果说明：把技能自带的参数填进说明模板。说明文字在本地的 text.js 里，没有它时只有词条
 const TEXT = window.SEER_TEXT || { fx: {}, status: {} };
 const STAT = ['攻击', '防御', '特攻', '特防', '速度', '命中'];
 function moveDesc(m) {
   const out = []; let i = 0;
   for (const id of m.fx || []) {
     const f = DATA.fx[id], n = f ? f[0] : 0, a = m.args.slice(i, i + n), tpl = TEXT.fx[id]; i += n;
-    if (!tpl) { if (f?.[1]) out.push(f[1]); continue; }
+    if (!tpl) continue;
     const lv = tpl.match(/\{(\d+)\}等级\{(\d+)\}/);   // “改变 X 等级 N”：X 是能力序号，N 带正负号
     out.push(tpl.replace(/\{(\d+)\}/g, (_, k) => lv && k === lv[1] ? STAT[a[k]] ?? a[k] : lv && k === lv[2] && a[k] > 0 ? '+' + a[k] : a[k] ?? '?'));
   }
   return [...new Set(out)];
 }
+// 词条：技能的取自它每个效果的分类标签；魂印的是按说明归纳出来的。魂印的说明文字同样只在本地的 text.js 里
+const moveTags = m => [...new Set((m.fx || []).map(id => DATA.fx[id]?.[1]).filter(Boolean))];
+const soulOf = id => { const k = petKey(id), t = DATA.soul[k]; return t && { tags: t.map(x => DATA.tags[x]).filter(Boolean), text: TEXT.soul?.[k] || '' }; };
+const chips = list => { const p = Object.assign(document.createElement('p'), { className: 'tags' }); for (const t of list) p.appendChild(Object.assign(document.createElement('i'), { textContent: t })); return p; };
 // 属性配色：按第一个元素取色，双属性用渐变
 const TYPE_COLOR = { grass: '#5bbf5b', water: '#4a9bf0', fire: '#f0703c', flying: '#8fb7ff', electric: '#f2c531', steel: '#9aa5b5', ground: '#c79a5a', normal: '#a9a9a9', ice: '#7fd6e8', psychic: '#e86aa8', fight: '#d9603a', light: '#f0d75a', dark: '#6b5a8a', myth: '#b07ae8', dragon: '#6a7be8', saint: '#e8c98a', dimension: '#7a5ae8', ancient: '#b08a5a', demon: '#b03a5a', nature: '#7ac96a', king: '#e8b03a', chaos: '#8a4ac0', deity: '#e6cf8f', samsara: '#4ac0b0', insect: '#9ac04a', void: '#5a6a8a' };
 const typeColor = t => { const c = (DATA.types[t] || []).slice(1).map(e => TYPE_COLOR[e]).filter(Boolean); return c.length > 1 ? `linear-gradient(${c[0]} 50%, ${c[1]} 50%)` : c[0] || ''; };
@@ -53,7 +57,8 @@ function skillCard(m, { detail = false, sub = '', pp = '' } = {}) {
   if (m.hidden) b.firstChild.appendChild(Object.assign(document.createElement('u'), { textContent: '第五' }));
   b.lastChild.textContent = sub || moveMeta(m);
   if (pp) { b.lastChild.textContent = ''; b.lastChild.append(Object.assign(document.createElement('em'), { textContent: sub || moveMeta(m) }), Object.assign(document.createElement('i'), { textContent: pp })); }   // 对战里右侧显示剩余 PP；位置不够时省略的是左边的类别和威力，PP 始终完整
-  const lines = moveDesc(m);
+  const lines = moveDesc(m), tags = moveTags(m);
+  if (detail && tags.length) b.appendChild(chips(tags));
   if (detail) for (const t of lines) b.appendChild(Object.assign(document.createElement('p'), { textContent: t }));
   else {   // 悬停片刻才出浮层；点下去出招时立刻收起，出招动画期间也不再弹出，免得挡住战斗
     const hide = () => { clearTimeout(tipTimer); $('tip').hidden = true; };
@@ -66,6 +71,7 @@ function showTip(el, m, lines) {
   const tip = $('tip'); tip.innerHTML = '<h4></h4><div class="meta"></div>'; tip.firstChild.textContent = m.name;
   if (m.hidden) tip.firstChild.appendChild(Object.assign(document.createElement('u'), { textContent: '第五技能' }));
   tip.children[1].textContent = [moveMeta(m), m.acc ? `命中 ${m.acc}` : '', m.pp ? `PP ${m.pp}` : '', priText(m)].filter(Boolean).join(' · ');
+  const tags = moveTags(m); if (tags.length) tip.appendChild(chips(tags));
   for (const t of lines) tip.appendChild(Object.assign(document.createElement('p'), { textContent: t }));
   if (m.fx?.length) tip.appendChild(Object.assign(document.createElement('p'), { className: 'g', textContent: m.fx.every(id => SIM.has(id)) ? '对战里会按这些效果结算' : m.fx.some(id => SIM.has(id)) ? '对战里只结算其中一部分效果' : '对战里只算伤害，附加效果没有模拟' }));
   if (!lines.length) tip.appendChild(Object.assign(document.createElement('p'), { className: 'g', textContent: m.fx?.length ? '有附加效果（本地没有说明文字）' : '没有附加效果' }));
@@ -78,12 +84,13 @@ function showTip(el, m, lines) {
 }
 // 技能用哪段动画：有专属动画（moves_ID）用专属的，否则按类别对应 attack / sa / cp
 const moveSeq = (seqs, m) => { const k = seqs.indexOf('moves_' + m.id); return k >= 0 ? k : seqs.indexOf(['attack', 'sa', 'cp'][m.cat]); };
-// 预览里的技能列表：第五技能在前，其余按学会顺序从新到旧；点一下播放对应动画
-function renderMoves(info) {
+// 预览里的技能列表：最上面是魂印（词条，本地有说明文字时带上说明），然后第五技能在前，其余按学会顺序从新到旧；点一下播放对应动画
+function renderMoves(info, soul) {
   const box = $('moves'), list = box.lastChild; list.innerHTML = '';
   const ids = info ? [...info.hidden, ...info.moves.slice().reverse().filter(id => !info.hidden.includes(id))] : [];
   const ms = ids.map(id => { const m = moveInfo(id); return m && { ...m, hidden: info.hidden.includes(id) }; }).filter(Boolean);
   box.querySelector('small').textContent = ms.length ? `${ms.length} 个，点击播放动画` : '';
+  if (soul && ms.length) { const s = Object.assign(document.createElement('section'), { className: 'soul' }); s.append(Object.assign(document.createElement('b'), { textContent: '魂印' }), chips(soul.tags), Object.assign(document.createElement('p'), { textContent: soul.text || '本地没有魂印的说明文字，只列出词条' })); list.appendChild(s); }
   for (const m of ms) {
     const k = moveSeq(state.player.seqs, m), b = skillCard(m, { detail: true, sub: [moveMeta(m), m.acc ? `命中 ${m.acc}` : '', `PP ${m.pp}`, priText(m)].filter(Boolean).join(' · ') });
     b.disabled = k < 0; b.onclick = () => { pickSeq(k); setPlaying(true); }; list.appendChild(b);
@@ -232,8 +239,8 @@ async function open(item, el) {
         const e = document.createElement('span'); e.innerHTML = '<i></i>'; e.firstChild.textContent = k; e.append(v); box.appendChild(e);
       }
     }
-    const count = renderMoves(pi || null);
-    if (count) { const b = Object.assign(document.createElement('button'), { textContent: `技能 ${count}` }); b.onclick = () => { $('moves').hidden = !$('moves').hidden; state.movesOpen = !$('moves').hidden; }; box.appendChild(b); $('moves').hidden = !state.movesOpen; }
+    const soul = pi && soulOf(item.id), count = renderMoves(pi || null, soul);
+    if (count) { const b = Object.assign(document.createElement('button'), { textContent: (soul ? '魂印 · ' : '') + `技能 ${count}` }); b.onclick = () => { $('moves').hidden = !$('moves').hidden; state.movesOpen = !$('moves').hidden; }; box.appendChild(b); $('moves').hidden = !state.movesOpen; }
     renderLinks(item, box);
     state.title = (item.kind === 'pet' ? '精灵 ' : '装扮 ') + label(item);
     pickSeq(0); syncView();

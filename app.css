@@ -326,6 +326,10 @@ body.battle .transport, body.battle #seqs, body:not(.battle) #hud, body:not(.bat
 .skill p { margin:4px 0 0; font-size:11.5px; line-height:1.55; color:var(--sub); white-space:normal; }
 #tip { position:fixed; z-index:20; width:280px; padding:10px 12px; border-radius:12px; font-size:12.5px; line-height:1.6; color:var(--text); background:var(--panel); border:1px solid var(--line); box-shadow:0 8px 28px rgba(0,0,0,.28); pointer-events:none; }
 #tip[hidden] { display:none; }
+.tags { display:flex; flex-wrap:wrap; gap:4px; } .tags:empty { display:none; }
+.tags i { padding:0 7px; border-radius:99px; font-style:normal; font-size:10.5px; line-height:17px; color:var(--text); background:rgba(110,160,255,.22); white-space:nowrap; }
+.soul { flex-shrink:0; padding:8px 10px; border-radius:10px; border:1px solid rgba(245,197,66,.45); background:rgba(245,197,66,.08); }
+.soul b { font-size:13px; color:#b8860b; } .soul p { margin:5px 0 0; font-size:11.5px; line-height:1.6; color:var(--sub); white-space:pre-line; } .soul .tags i { background:rgba(245,197,66,.22); }
 #tip h4 { margin:0 0 2px; font-size:14px; } #tip h4 u { text-decoration:none; margin-left:6px; padding:0 6px; border-radius:99px; font-size:11px; font-weight:500; color:#b8860b; background:rgba(245,197,66,.22); }
 #tip .meta { color:var(--sub); font-size:12px; margin-bottom:6px; }
 #tip p { margin:4px 0 0; } #tip p.g { color:var(--sub); font-size:11.5px; } #tip p.g b { color:var(--text); font-weight:600; }

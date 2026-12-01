@@ -1,6 +1,6 @@
 // 对战、能力值、属性克制表，以及预览 / 对战 / 图鉴之间的切换
-/* ---------- 对战：我方在左朝右，对方在右镜像；技能命中特效落在 x≈6 处 ---------- */
-const D = 6, VIEW_W = 14, VIEW_H = 9, CY = 0.5;
+/* ---------- 对战：我方在左朝右，对方在右镜像；技能命中特效落在 x≈6 处。取景用 render.js 里的游戏镜头 CAM，全屏技能才铺得满 ---------- */
+const D = CAM.x * 2;
 // 属性克制：技能属性对防守方属性的倍率。双属性防守方：都克制 ×4，有一项无效取 (a+b)/4，其余取平均
 function effect(moveType, petType) {
   const atk = DATA.types[moveType]?.slice(1), def = DATA.types[petType]?.slice(1);
@@ -211,9 +211,9 @@ const battle = {
     $('gl').animate([...Array.from({ length: 6 }, () => ({ transform: `translate(${r()}px,${r()}px)` })), { transform: 'none' }], { duration: 320 });
   },
   float(i, text, heal) {
-    const st = $('stage'), k = Math.min(st.clientWidth / VIEW_W, st.clientHeight / VIEW_H), e = document.createElement('div');
+    const st = $('stage'), k = camScale(st.clientWidth, st.clientHeight), e = document.createElement('div');
     e.className = heal ? 'dmg heal' : 'dmg'; e.textContent = text;
-    e.style.left = st.clientWidth / 2 + (i ? D / 2 : -D / 2) * k + 'px'; e.style.top = st.clientHeight / 2 - (1.8 - CY) * k + 'px';
+    e.style.left = st.clientWidth / 2 + (i ? D / 2 : -D / 2) * k + 'px'; e.style.top = st.clientHeight / 2 - (1.8 - CAM.y) * k + 'px';
     e.onanimationend = () => e.remove(); st.appendChild(e);
   },
   banner(i, text) {   // 喊招横幅
@@ -243,10 +243,10 @@ const battle = {
     this.draw();
   },
   draw() {
-    const [W, H] = glBegin(), k = 2 * Math.min(W / VIEW_W, H / VIEW_H);
+    const [W, H] = glBegin(), k = 2 * camScale(W, H);
     for (const i of this.attacker === 0 ? [1, 0] : [0, 1]) {   // 出招方画在上层
       const s = this.sides[i];
-      if (s.p && s.alpha > 0) s.p.paint(s.seq, s.frame, [D / 2, CY, (i ? -k : k) / W, k / H], s.flash * .9, s.alpha);
+      if (s.p && s.alpha > 0) s.p.paint(s.seq, s.frame, [CAM.x, CAM.y, (i ? -k : k) / W, k / H], s.flash * .9, s.alpha);
     }
   },
   ui() {
@@ -260,6 +260,7 @@ const battle = {
       let stg = el.querySelector('.stg'); if (!stg) el.querySelector('div').appendChild(stg = Object.assign(document.createElement('p'), { className: 'stg' }));   // 能力等级
       stg.innerHTML = ''; s.stage.forEach((v, k) => { if (v) stg.appendChild(Object.assign(document.createElement('span'), { className: v > 0 ? '' : 'down', textContent: `${STAT_S[k]}${v > 0 ? '+' : ''}${v}` })); });
       const chip = (cls, tx) => stg.appendChild(Object.assign(document.createElement('span'), { className: cls, textContent: tx })), B = s.buffs;   // 异常和持续效果，后面的数字是剩余回合
+      const soul = s.item && soulOf(s.item.id); if (soul) chip('soul', '魂印').title = [soul.tags.join(' · '), soul.text, '（对战里没有模拟魂印）'].filter(Boolean).join('\n');
       if (s.status) chip('down', `${s.status.name} ${s.status.turns}`);
       [[B.pri, `先制+${B.priLv}`], [B.immune, B.reflect ? '免疫反弹' : '免疫异常'], [B.noDown, '免疫弱化'], [B.crit, '必暴'], [B.regen, '回复']].forEach(([n, name]) => n > 0 && chip('', `${name} ${n}`));
       el.querySelector('small').textContent = s.p ? `${s.hp} / ${s.max}` : '点这里选精灵';

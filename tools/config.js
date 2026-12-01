@@ -1,4 +1,4 @@
-// 从赛尔号配置包里提取精灵（含进化关系）、皮肤、技能（含先制等级）、技能效果、属性、克制关系和精灵分类，生成播放器内置的数据文件 data.js 和 data-moves.js
+// 从赛尔号配置包里提取精灵（含进化关系）、皮肤、技能（含先制等级）、技能效果、魂印、属性、克制关系和精灵分类，生成播放器内置的数据文件 data.js 和 data-moves.js
 // 用法：node tools/config.js <pgame_configs_bytes 资源包> <输出目录> [配置版本号，写进 data.js 开头，定时任务靠它判断要不要更新]
 //
 // 配置表是游戏自定义的二进制格式，没有字段说明。小表（属性、克制）按结构完整解析；
@@ -113,6 +113,14 @@ function effectInfo(b) {
   }
   return { total, map };
 }
+// 魂印表（petEffectIcon）：[带排版标记的说明][u32][u32 效果 ID][u32 序号][u32 第几档][u32 精灵 ID]，同一只精灵有几档的取最高一档
+function soulMarks(b) {
+  const r = reader(b).skip(1), out = {};
+  for (let i = 0, n = r.u32(); i < n; i++) { const desc = r.str().replace(/<[^>]+>|\r/g, '').trim(); r.skip(12); const lv = r.u32(), pet = r.u32(); if (!(out[pet]?.lv > lv)) out[pet] = { lv, desc }; }
+  return out;
+}
+// 词条表（effectag）：[u32 ID][名称]
+function effectTags(b) { const r = reader(b).skip(1); return Array.from({ length: r.u32() }, () => ({ id: r.u32(), name: r.str() })); }
 // 隐藏技能表：[u32 技能 ID][精灵名][技能名][u32 精灵 ID]
 function hideMoves(b) {
   const r = reader(b).skip(2);
@@ -208,7 +216,7 @@ const sf = U.readSerialized(U.readBundle(new Uint8Array(fs.readFileSync(src)))[0
 for (const o of sf.objects.values()) {
   if (o.type.nodes[0].type !== 'TextAsset') continue;
   const name = sf.readField(o, 'm_Name');
-  if (['monsters', 'moves', 'pet_skin', 'skillTypes', 'typesRelation', 'skill_effect', 'effectDes', 'effectInfo', 'hide_moves', 'sp_hide_moves', 'petbook', 'bossInfo', 'templeHeroes', 'vip_month_monster', 'nature'].includes(name)) tables[name] = Buffer.from(sf.read(o, true).m_Script);
+  if (['monsters', 'moves', 'pet_skin', 'skillTypes', 'typesRelation', 'skill_effect', 'effectDes', 'effectInfo', 'hide_moves', 'sp_hide_moves', 'petbook', 'bossInfo', 'templeHeroes', 'vip_month_monster', 'nature', 'petEffectIcon', 'effectag'].includes(name)) tables[name] = Buffer.from(sf.read(o, true).m_Script);
 }
 const types = skillTypes(tables.skillTypes), typeIds = new Set(types.map(t => t.id)), rel = relation(tables.typesRelation);
 const m = monsters(tables.monsters, typeIds), s = moves(tables.moves, typeIds), k = skins(tables.pet_skin);
@@ -220,6 +228,17 @@ const hideOf = {}; for (const h of [...hidden, ...spHidden.rows]) if (!(hideOf[h
 const fxArgc = Object.fromEntries(fxTable.rows.map(r => [r.id, r.argc])), fxTag = Object.fromEntries(fxTable.rows.map(r => [r.id, r.tag]));
 const fxText = { ...Object.fromEntries(fxTable.rows.map(r => [r.id, r.desc])), ...info.map };
 for (const id in fxText) fxArgc[id] ??= Math.max(-1, ...[...fxText[id].matchAll(/\{(\d+)\}/g)].map(x => +x[1])) + 1;
+// 魂印的词条：配置表里魂印只有一段说明，没有挂词条，这里按说明里的关键字归到词条表的名目下（PVE、辅助、干扰这几个归不出来）。
+// 控制类的异常状态从异常说明表里挑：说明写着「无法行动 / 攻击 / 出手」的
+const STAT_RE = '(攻击|特攻|防御|特防|速度|命中|属性|双攻|双防)(等级)?', CLAUSE = '[^，；。\\n]*', CTL_NAMES = status.rows.filter(x => /无法(行动|攻击|出手)/.test(x.desc) && x.name.length < 5).map(x => x.name);
+const SOUL_TAG = {
+  强攻: /伤害(额外)?(提升|增加|翻倍)|威力(提升|增加|翻倍)|致命一击/, 护盾: /护盾/, 减伤: /伤害(额外)?(减少|降低)/, 恢复: new RegExp(`恢复|吸取${CLAUSE}体力`),
+  免伤: new RegExp(`免疫${CLAUSE}伤害|抵挡`), 免疫异常: new RegExp(`免疫${CLAUSE}异常`), 消回合: new RegExp(`消除${CLAUSE}回合类?效果`), 先制: /先制\+|必定先手/,
+  控制: new RegExp(`(对手|对方)${CLAUSE}(${CTL_NAMES.join('|')})`), 强化: new RegExp(STAT_RE + '\\+\\d|自身提升\\d+点'), 弱化: new RegExp(STAT_RE + '-\\d'), 封属: new RegExp(`属性技能${CLAUSE}(无效|无法)|无法使用属性技能`),
+  额外伤害: /固定伤害|百分比伤害|真实伤害/, 减pp: /PP值?(归零|-\d|减少)/i, 护罩: /护罩/, 闪避: /闪避/, 体力上限: /体力上限/,
+};
+const soul = soulMarks(tables.petEffectIcon), tagList = effectTags(tables.effectag);
+const soulTags = Object.fromEntries(Object.entries(soul).map(([pet, x]) => [pet, tagList.filter(t => SOUL_TAG[t.name]?.test(x.desc)).map(t => t.id)]));
 // 精灵分类。配置表里没有现成的分类字段，从这几处拼出来：
 //   fee / month / peak：图鉴说明开头写着「2026年年费精灵」「2026年包月精灵」「2022年1月巅峰圣战精灵」；英灵殿另有 2015–2019 每年的包月名单。
 //                巅峰圣战只有 2020–2023 年写得全，更早的零星几只，之后的说明里不再写。
@@ -252,9 +271,10 @@ console.log(`皮肤：提取 ${k.rows.length} / 表内 ${k.total}`);
 console.log(`技能效果：说明 ${Object.keys(info.map).length} / 表内 ${info.total}，参数定义 ${fxTable.rows.length}；带效果的技能 ${pct(s.rows, r => r.fx?.length)}，其中效果都能查到说明的 ${pct(s.rows.filter(r => r.fx?.length), r => r.fx.every(e => fxText[e]))}`);
 console.log(`异常状态说明 ${status.rows.length} / 表内 ${status.total}；隐藏技能 ${hidden.length} 条，特殊隐藏技能 ${spHidden.rows.length} / 表内 ${spHidden.total}，涉及精灵 ${Object.keys(hideOf).length} 只`);
 
+console.log(`魂印 ${Object.keys(soul).length} 只，其中归出词条的 ${pct(Object.values(soulTags), t => t.length)}；词条 ${tagList.length} 种，控制类异常 ${CTL_NAMES.length} 种`);
 console.log(`图鉴 ${book.length} 条；分类：年费 ${Object.keys(cat.fee).length}，包月 ${Object.keys(cat.month).length}，巅峰圣战 ${Object.keys(cat.peak).length}，专属关卡 ${Object.keys(cat.stage).length}，Boss ${bosses.length}，雄 ${sexIds(SEX.male).length}，雌 ${sexIds(SEX.female).length}；年份 ${years[0]}–${years.at(-1)}；性格 ${nature.length} 种`);
 // 配置表格式变了的话，上面靠位置猜的解析会大面积落空：这时宁可失败，也不要写出一份残缺的数据（定时任务会直接提交结果）
-if (m.rows.length < m.total * .98 || s.rows.length < s.total * .98 || k.rows.length < k.total * .98 || book.length < 4000 || nature.length < 20) { console.error('提取到的数据明显不全，配置表格式可能变了，没有写入'); process.exit(1); }
+if (m.rows.length < m.total * .98 || s.rows.length < s.total * .98 || k.rows.length < k.total * .98 || book.length < 4000 || nature.length < 20 || Object.keys(soul).length < 800 || tagList.length < 10) { console.error('提取到的数据明显不全，配置表格式可能变了，没有写入'); process.exit(1); }
 
 fs.mkdirSync(out, { recursive: true });
 const tname = Object.fromEntries(types.map(t => [t.id, t.cn]));
@@ -276,6 +296,7 @@ fs.writeFileSync(path.join(out, 'skins.tsv'), tsv(k.rows, ['id', 'name', 'pet'])
 //   pri  ：技能 ID → 先制等级（只收不为 0 的）
 //   fx   ：效果 ID → [参数个数, 分类标签]。效果的说明文字是游戏文案，单独放在 text.js 里，只在本地用，不进仓库
 //   learn：精灵 ID → [可学技能 ID（按学会等级从低到高，第五技能在最后）, 隐藏技能 ID（没有则省略）]
+//   soul ：有魂印的精灵 ID → 魂印的词条 ID 列表（按说明的关键字归纳的；说明文字同样只放在 text.js）；tags：词条 ID → 名称
 const data = {
   pets: Object.fromEntries(m.rows.map(r => [r.id, [r.name, r.type || 0, r.hp, r.atk, r.def, r.spa ?? r.atk, r.spd ?? r.def, r.spe ?? 0]])),
   skins: Object.fromEntries(k.rows.map(r => [r.id, [r.name, r.pet]])),
@@ -290,11 +311,12 @@ const more = {
   pri: Object.fromEntries(s.rows.filter(r => r.pri).map(r => [r.id, r.pri])),
   fx: Object.fromEntries(Object.keys(fxArgc).map(id => [id, [fxArgc[id], fxTag[id] || '']])),
   learn: Object.fromEntries(m.rows.filter(r => r.moves?.length || r.extra.length || hideOf[r.id]).map(r => [r.id, [[...(r.moves || []).sort((a, b) => a[1] - b[1]).map(x => x[0]), ...r.extra], ...(hideOf[r.id] ? [hideOf[r.id]] : [])]])),
+  soul: soulTags, tags: Object.fromEntries(tagList.map(t => [t.id, t.name])),
 };
 const head = `// 由 tools/config.js 从游戏配置表生成${version ? `（版本 ${version}）` : ''}，请勿手改\n`;
 fs.writeFileSync(path.join(out, 'data.js'), `${head}window.SEER_DATA = ${JSON.stringify(data)};\n`);
 fs.writeFileSync(path.join(out, 'data-moves.js'), `${head}window.SEER_MOVES = ${JSON.stringify(more)};\n`);
-// text.js：技能效果的说明模板和异常状态说明（游戏文案，只放本地）。播放器在 downloads/config/text.js 找得到就加载
-const text = { fx: fxText, status: Object.fromEntries(status.rows.map(x => [x.name, x.desc])) };
+// text.js：技能效果的说明模板、异常状态说明和魂印说明（游戏文案，只放本地）。播放器在 downloads/config/text.js 找得到就加载
+const text = { fx: fxText, status: Object.fromEntries(status.rows.map(x => [x.name, x.desc])), soul: Object.fromEntries(Object.entries(soul).map(([pet, x]) => [pet, x.desc])) };
 fs.writeFileSync(path.join(out, 'text.js'), `// 由 tools/config.js 从游戏配置表生成，游戏文案，请勿分发\nwindow.SEER_TEXT = ${JSON.stringify(text)};\n`);
 console.log(`已写入 ${out}，data-moves.js 收录技能 ${Object.keys(more.moves).length} 个`);
