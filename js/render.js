@@ -29,9 +29,9 @@ gl.bindBuffer(gl.ARRAY_BUFFER, buf);
 const U = n => gl.getUniformLocation(prog, n);
 
 const s3tc = gl.getExtension('WEBGL_compressed_texture_s3tc');
-// 游戏的镜头：出招方站在原点、对手在 x = 6，画面中心在两者正中略偏下。全屏技能的背景图是照着这块范围（约 14 × 7）画的，
+// 游戏的镜头：出招方站在原点、对手在 x = 6，画面中心在两者正中、比精灵的身体略高（精灵落在画面中间偏下）。全屏技能的背景图是照着这块范围画的，
 // 所以按「铺满」来缩放才不露边；画面太窄或太扁时退一步，保住两只精灵所在的 safe 范围不被裁掉
-const CAM = { x: 3, y: -.2, w: 14, h: 7, safeW: 10, safeH: 6 };
+const CAM = { x: 3, y: .3, w: 14, h: 6.5, safeW: 10, safeH: 6 };
 const camScale = (W, H) => Math.min(Math.max(W / CAM.w, H / CAM.h), W / CAM.safeW, H / CAM.safeH);   // 素材里的一个单位在画面上占多少像素
 function glBegin() {
   $('gl').style.display = ''; $('c2d').style.display = 'none';
