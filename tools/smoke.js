@@ -33,6 +33,8 @@ async function inPage(petIds, only) {
       check('预览画出了精灵', count(pixels($('gl')), (r, g, b, a) => a > 200) > 2000);
       check('标题是精灵名', $('title').textContent.includes(petName(x.id)), $('title').textContent);
       check('技能面板有内容', petInfo(x.id).moves.length > 3 && /技能 \d+/.test($('petinfo').textContent), $('petinfo').textContent.slice(-12));
+      check('技能卡上有词条', document.querySelectorAll('#moves .skill .tags i').length > 0, document.querySelector('#moves .skill .tags')?.textContent);
+      const so = soulOf(x.id); check('有魂印的精灵列出魂印', !so || document.querySelector('#moves .soul .tags').children.length === so.tags.length && /魂印/.test($('petinfo').textContent), so ? so.tags : '这只没有魂印');
       pickSeq(state.player.seqs.indexOf('attack'));
       const marks = [...document.querySelectorAll('#marks i')];
       check('攻击动作有命中标记', marks.length >= 1 && marks[0].title.includes('命中'), marks.map(m => m.title));

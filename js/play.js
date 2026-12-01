@@ -9,12 +9,12 @@ function reelBg(type, light = 0) {   // 深色底 + 属性色的光晕；light�
   rg.fillStyle = '#070a17'; rg.fillRect(0, 0, RW, RH);
   for (const [x, y, r, c, a] of [[RW * .5, RH * .54, 560, c1, light ? 'd0' : '5a'], [RW * .88, RH * .08, 400, c2, '33']]) { const g = rg.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, c + a); g.addColorStop(1, c + '00'); rg.fillStyle = g; rg.fillRect(0, 0, RW, RH); }
 }
-// 借舞台的 WebGL 画布画一帧：先把画布改成 w×h，按包围盒留边居中画好，返回这张画布，由调用方贴到别处。
+// 借舞台的 WebGL 画布画一帧：先把画布改成 w×h，按包围盒留边居中画好（不指定 box 时全屏技能照游戏镜头铺满），返回这张画布，由调用方贴到别处。
 // 画布大小自己定，不看舞台此刻多大、显没显示（手机上舞台可能正藏在另一个页签后面）；舞台下次自己画的时候会把大小改回去
-function glFrame(p, si, fi, w, h, { box = p.box(si), fit = .84, sil = 0, flash = 0 } = {}) {
-  const cv = $('gl'), [x0, y0, x1, y1] = box, s = 2 * fit / Math.max((x1 - x0) / w, (y1 - y0) / h);
+function glFrame(p, si, fi, w, h, { box, fit = .84, sil = 0, flash = 0 } = {}) {
+  const cv = $('gl'), [cx, cy, u] = box ? [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2, fit / Math.max((box[2] - box[0]) / w, (box[3] - box[1]) / h)] : p.fit(si, w, h, fit), s = 2 * u;
   cv.width = w; cv.height = h; gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clearStencil(0); gl.clear(gl.COLOR_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
-  p.paint(si, fi, [(x0 + x1) / 2, (y0 + y1) / 2, s / w, s / h], flash, 1, sil);
+  p.paint(si, fi, [cx, cy, s / w, s / h], flash, 1, sil);
   return cv;
 }
 const reelPet = (p, si, fi, opt, [x, y, w, h] = [0, 0, RW, RH]) => rg.drawImage(glFrame(p, si, fi, w, h, opt), x, y, w, h);

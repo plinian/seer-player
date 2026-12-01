@@ -29,6 +29,10 @@ gl.bindBuffer(gl.ARRAY_BUFFER, buf);
 const U = n => gl.getUniformLocation(prog, n);
 
 const s3tc = gl.getExtension('WEBGL_compressed_texture_s3tc');
+// 游戏的镜头：出招方站在原点、对手在 x = 6，画面中心在两者正中略偏下。全屏技能的背景图是照着这块范围（约 14 × 7）画的，
+// 所以按「铺满」来缩放才不露边；画面太窄或太扁时退一步，保住两只精灵所在的 safe 范围不被裁掉
+const CAM = { x: 3, y: -.2, w: 14, h: 7, safeW: 10, safeH: 6 };
+const camScale = (W, H) => Math.min(Math.max(W / CAM.w, H / CAM.h), W / CAM.safeW, H / CAM.safeH);   // 素材里的一个单位在画面上占多少像素
 function glBegin() {
   $('gl').style.display = ''; $('c2d').style.display = 'none';
   const cv = $('gl'), W = cv.width = cv.clientWidth * devicePixelRatio, H = cv.height = cv.clientHeight * devicePixelRatio;
@@ -65,19 +69,25 @@ function petPlayer(d) {
   const boxes = d.seqs.map(s => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     for (const f of s.frames) for (const { x, y } of f.v) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
     return [x0, y0, x1, y1]; });
+  // 全屏技能：有一块图在好几帧里盖住了镜头的中间部分（横跨双方站位）。这种动作按游戏镜头取景，背景才能铺满画面
+  const core = [CAM.x - 5, CAM.y - 2.5, CAM.x + 5, CAM.y + 2.5];
+  const full = d.seqs.map(s => s.frames.filter(f => { for (let i = 0; i < f.v.length; i += 4) { const q = f.v.slice(i, i + 4), xs = q.map(p => p.x), ys = q.map(p => p.y);
+    if (Math.min(...xs) <= core[0] && Math.min(...ys) <= core[1] && Math.max(...xs) >= core[2] && Math.max(...ys) >= core[3]) return true; } return false; }).length >= 4);
   const cache = new Map();
   return {
     fps: d.fps, seqs: d.seqs.map(s => s.name), len: i => d.seqs[i].frames.length,
     label: (si, fi) => d.seqs[si].frames[fi].l.join(' '),
     labels: (si, fi) => d.seqs[si].frames[fi].l,
-    box: i => boxes[i],
+    box: i => boxes[i], full: i => full[i],
+    // 取景：[中心 x, 中心 y, 一个单位占多少像素]。全屏技能照游戏镜头铺满；其余把整段动作的包围盒留点边放进画面（pad 是占画面的比例）
+    fit(si, W, H, pad = .9) { const [x0, y0, x1, y1] = boxes[si]; return full[si] ? [CAM.x, CAM.y, camScale(W, H)] : [(x0 + x1) / 2, (y0 + y1) / 2, pad / Math.max((x1 - x0) / W, (y1 - y0) / H)]; },
     frameBox(si, fi) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const { x, y } of d.seqs[si].frames[fi].v) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return [x0, y0, x1, y1]; },
     dispose() { gl.deleteTexture(tex); cache.clear(); },
     draw(si, fi) {
-      const [W, H] = glBegin(), [x0, y0, x1, y1] = boxes[si], s = 1.8 / Math.max((x1 - x0) / W, (y1 - y0) / H) * state.zoom;
+      const [W, H] = glBegin(), [cx, cy, u] = this.fit(si, W, H), s = 2 * u * state.zoom;
       if (state.bg[0] === '#') { gl.clearColor(...[1, 3, 5].map(k => parseInt(state.bg.slice(k, k + 2), 16) / 255), 1); gl.clear(gl.COLOR_BUFFER_BIT); }   // 纯色背景画进画布，导出时带着
       const sx = (state.mirror ? -s : s) / W, sy = s / H, [px, py] = state.pan;   // 平移量是屏幕像素，折算进视图中心
-      this.paint(si, fi, [(x0 + x1) / 2 - 2 * px / W / sx, (y0 + y1) / 2 + 2 * py / H / sy, sx, sy], 0, 1, 0, state.hue);
+      this.paint(si, fi, [cx - 2 * px / W / sx, cy + 2 * py / H / sy, sx, sy], 0, 1, 0, state.hue);
     },
     // view = [中心x, 中心y, x缩放, y缩放]；x 缩放为负即水平镜像。sil = 1 时整只涂成近黑的剪影（猜精灵用）；hue 是色相转多少度（换色用）
     paint(si, fi, view, flash = 0, alpha = 1, sil = 0, hue = 0) {
