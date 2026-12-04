@@ -129,7 +129,8 @@ const music = {
 };
 $('bgm').onclick = () => music.toggle();
 // 默认背景音乐：本地有游戏的对战音乐就用它（文件不随仓库分发），没有则用上面的合成音乐
-{
+// 只在本地打开时才去取，线上没有这个文件，取了也是 404
+if (location.protocol === 'file:' || /^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(location.hostname)) {
   const a = Object.assign(new Audio('downloads/audio/FightBg_Sound.m4a'), { loop: true, volume: .5, preload: 'auto' });
   a.addEventListener('canplay', () => {
     if (music.el) return;   // 用户已经拖入了自己的音频

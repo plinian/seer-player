@@ -28,8 +28,10 @@ function petInfo(id) {   // 皮肤沿用原精灵的数值和技能
 }
 const moveInfo = id => { const m = DATA.moves[id]; return m && { id: +id, name: names.moves[id] || m[0], cat: m[1], power: m[2], pp: m[3], type: m[4], acc: m[5], fx: m[6] || [], args: m[7] || [], pri: DATA.pri?.[id] || 0 }; };
 const priText = m => m.pri ? `先制 ${m.pri > 0 ? '+' : ''}${m.pri}` : '';
-// 技能效果说明：把技能自带的参数填进说明模板。说明文字在本地的 text.js 里，没有它时只有词条
-const TEXT = window.SEER_TEXT || { fx: {}, status: {} };
+// 技能效果说明：把技能自带的参数填进说明模板。说明文字在 text.js 里（七百多 KB），打开技能面板或进入对战时才加载，加载前只有词条
+let TEXT = { fx: {}, status: {} }, textLoad;
+const loadText = () => textLoad ??= new Promise(ok => document.head.appendChild(Object.assign(document.createElement('script'), {
+  src: 'text.js', onload: () => { TEXT = window.SEER_TEXT || TEXT; ok(true); }, onerror: () => ok(false) })));
 const STAT = ['攻击', '防御', '特攻', '特防', '速度', '命中'];
 function moveDesc(m) {
   const out = []; let i = 0;
@@ -74,7 +76,7 @@ function showTip(el, m, lines) {
   const tags = moveTags(m); if (tags.length) tip.appendChild(chips(tags));
   for (const t of lines) tip.appendChild(Object.assign(document.createElement('p'), { textContent: t }));
   if (m.fx?.length) tip.appendChild(Object.assign(document.createElement('p'), { className: 'g', textContent: m.fx.every(id => SIM.has(id)) ? '对战里会按这些效果结算' : m.fx.some(id => SIM.has(id)) ? '对战里只结算其中一部分效果' : '对战里只算伤害，附加效果没有模拟' }));
-  if (!lines.length) tip.appendChild(Object.assign(document.createElement('p'), { className: 'g', textContent: m.fx?.length ? '有附加效果（本地没有说明文字）' : '没有附加效果' }));
+  if (!lines.length) tip.appendChild(Object.assign(document.createElement('p'), { className: 'g', textContent: m.fx?.length ? '有附加效果（暂无说明文字）' : '没有附加效果' }));
   const all = lines.join(''), terms = Object.keys(TEXT.status).filter(k => k.length > 1 && all.includes(k)).slice(0, 3);   // 说明里提到的异常状态，附上解释
   for (const k of terms) { const p = document.createElement('p'); p.className = 'g'; p.innerHTML = '<b></b>'; p.firstChild.textContent = k + '：'; p.append(TEXT.status[k]); tip.appendChild(p); }
   tip.hidden = false;
@@ -90,7 +92,7 @@ function renderMoves(info, soul) {
   const ids = info ? [...info.hidden, ...info.moves.slice().reverse().filter(id => !info.hidden.includes(id))] : [];
   const ms = ids.map(id => { const m = moveInfo(id); return m && { ...m, hidden: info.hidden.includes(id) }; }).filter(Boolean);
   box.querySelector('small').textContent = ms.length ? `${ms.length} 个，点击播放动画` : '';
-  if (soul && ms.length) { const s = Object.assign(document.createElement('section'), { className: 'soul' }); s.append(Object.assign(document.createElement('b'), { textContent: '魂印' }), chips(soul.tags), Object.assign(document.createElement('p'), { textContent: soul.text || '本地没有魂印的说明文字，只列出词条' })); list.appendChild(s); }
+  if (soul && ms.length) { const s = Object.assign(document.createElement('section'), { className: 'soul' }); s.append(Object.assign(document.createElement('b'), { textContent: '魂印' }), chips(soul.tags), Object.assign(document.createElement('p'), { textContent: soul.text || '暂无魂印的说明文字，只列出词条' })); list.appendChild(s); }
   for (const m of ms) {
     const k = moveSeq(state.player.seqs, m), b = skillCard(m, { detail: true, sub: [moveMeta(m), m.acc ? `命中 ${m.acc}` : '', `PP ${m.pp}`, priText(m)].filter(Boolean).join(' · ') });
     b.disabled = k < 0; b.onclick = () => { pickSeq(k); setPlaying(true); }; list.appendChild(b);
@@ -240,7 +242,9 @@ async function open(item, el) {
       }
     }
     const soul = pi && soulOf(item.id), count = renderMoves(pi || null, soul);
-    if (count) { const b = Object.assign(document.createElement('button'), { textContent: (soul ? '魂印 · ' : '') + `技能 ${count}` }); b.onclick = () => { $('moves').hidden = !$('moves').hidden; state.movesOpen = !$('moves').hidden; }; box.appendChild(b); $('moves').hidden = !state.movesOpen; }
+    // 面板打开时才去取说明文字，取到后把列表重画一遍（期间切到了别的精灵就不画）
+    const withText = () => state.movesOpen && !window.SEER_TEXT && loadText().then(ok => ok && state.cur === item && renderMoves(pi, soulOf(item.id)));
+    if (count) { const b = Object.assign(document.createElement('button'), { textContent: (soul ? '魂印 · ' : '') + `技能 ${count}` }); b.onclick = () => { $('moves').hidden = !$('moves').hidden; state.movesOpen = !$('moves').hidden; withText(); }; box.appendChild(b); $('moves').hidden = !state.movesOpen; withText(); }
     renderLinks(item, box);
     state.title = (item.kind === 'pet' ? '精灵 ' : '装扮 ') + label(item);
     pickSeq(0); syncView();
