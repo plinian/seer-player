@@ -259,6 +259,7 @@ const battle = {
     }
   },
   ui() {
+    if (!window.SEER_TEXT && this.sides.some(s => s.p)) loadText().then(ok => ok && state.mode === 'battle' && this.ui());   // 技能浮层和魂印要用说明文字，取到后重画
     document.querySelectorAll('.hp').forEach((el, i) => {
       const s = this.sides[i], ava = el.querySelector('.ava'), src = s.item?.thumb;
       el.classList.toggle('sel', i === this.active); el.classList.toggle('low', s.p && s.hp <= s.max * .3);
