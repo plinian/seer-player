@@ -471,3 +471,69 @@ body.battle #zoom { display:none; }
   #chartbtn, #buildbtn, #funbtn { padding:0 9px; } .dlg { padding:8px; }
   #gallery { padding:0 10px 16px; } #ggrid { grid-template-columns:repeat(auto-fill, minmax(100px, 1fr)); gap:8px; }
 }
+
+/* ==================== 赛尔号风格（飞船控制台）====================
+   整套配色和质感在这里统一覆盖：星空底、蓝色金属面板 + 青色描边发光、橙黄色主按钮、带高光的胶囊按钮。
+   只改颜色、边框、阴影和字重，不动尺寸和排版，所以上面各处的布局（含手机版）照旧 */
+:root { --bg:#040918; --panel:#0b1c46; --panel2:#12306e; --line:#27509c; --text:#eef6ff; --sub:#8fb0e0; --acc:#3fa9ff; --acc2:#1c6fe8; --acc-soft:rgba(63,169,255,.2); --hover:rgba(120,190,255,.14);
+  --edge:#58c2ff; --gold:linear-gradient(180deg, #fff3a8 0%, #ffd23e 38%, #ff9a1a 100%); --gold-ink:#6a2e00; --blue:linear-gradient(180deg, #6cc4ff 0%, #2b86f0 48%, #1552c4 100%);
+  --plate:linear-gradient(180deg, #17408f 0%, #0d2560 55%, #081a47 100%); --gloss:inset 0 1px 0 rgba(255,255,255,.45), inset 0 -2px 0 rgba(0,0,0,.25);
+  --stars:radial-gradient(1.2px 1.2px at 12% 18%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 31% 72%, #bfe3ff 50%, transparent 51%), radial-gradient(1.4px 1.4px at 58% 26%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 74% 61%, #9fd4ff 50%, transparent 51%), radial-gradient(1.2px 1.2px at 88% 14%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 44% 44%, #d6ecff 50%, transparent 51%), radial-gradient(1px 1px at 6% 86%, #fff 50%, transparent 51%), radial-gradient(1.3px 1.3px at 93% 83%, #bfe3ff 50%, transparent 51%); }
+body { font-family:"PingFang SC","Microsoft YaHei","Heiti SC",sans-serif; background:var(--stars), radial-gradient(ellipse at 50% 0%, #10306f 0%, #040918 70%); }
+/* 侧栏：一整块控制台面板，右边一条发光的青色边 */
+aside { background:linear-gradient(180deg, #123579 0%, #0a1f52 34%, #06133a 100%); border-right:2px solid #0a2a6c; box-shadow:inset -1px 0 0 var(--edge), inset -14px 0 24px -16px rgba(88,194,255,.55); }
+.brand b { font-weight:900; font-style:italic; font-size:17px; letter-spacing:.06em; color:#ffe66b; text-shadow:0 2px 0 #7a3b00, 0 0 12px rgba(255,190,60,.55); }
+.brand small { color:#9fd0ff; letter-spacing:.08em; }
+.brand svg { filter:drop-shadow(0 0 8px rgba(88,194,255,.9)); }
+/* 主按钮：橙黄渐变 + 深棕描边；次按钮：蓝色渐变 */
+#import, #play, .pbar button:not(.ghost), #hint #gosearch, #showui button.pri, #result footer button:first-child, #toast .act { background:var(--gold); color:var(--gold-ink); border:1.5px solid #8a4200; box-shadow:var(--gloss), 0 0 0 1.5px #ffe9a0, 0 3px 0 #7a3b00, 0 6px 14px rgba(255,150,30,.35); font-weight:800; text-shadow:0 1px 0 rgba(255,255,255,.55); }
+#import.on, #import.ask { background:var(--plate); color:#bfe6ff; border-color:var(--edge); box-shadow:var(--gloss); text-shadow:none; }
+#play { box-shadow:var(--gloss), 0 0 0 2px #ffe9a0, 0 0 0 5px rgba(255,170,40,.28), 0 3px 0 #7a3b00; } #play svg { fill:var(--gold-ink); color:var(--gold-ink); }
+#q, .filt select, .calc select, #gsort, #build .calc input[type=number], #brows input[type=number] { background-color:#061437; border:1.5px solid var(--line); box-shadow:inset 0 2px 6px rgba(0,0,0,.6), 0 1px 0 rgba(120,190,255,.25); color:var(--text); }
+#q:focus { border-color:var(--edge); box-shadow:inset 0 2px 6px rgba(0,0,0,.6), 0 0 0 3px rgba(88,194,255,.3), 0 0 14px rgba(88,194,255,.5); }
+.chip, .ctl .chip, .ctl button, #speed, #export, #chartbtn, #buildbtn, #funbtn, #bgm, .item .dl, a.item.get > b, #hint button, #showui button, #build .calc button, .pbar .ghost, #toast .ghost, #result footer button { background:var(--plate); border:1.5px solid #3b78d8; color:#d6ecff; box-shadow:var(--gloss); font-weight:700; }
+.chip:hover, .ctl button:hover, #speed:hover, #export:hover, #chartbtn:hover, #buildbtn:hover, #funbtn:hover, #bgm:hover, #hint button:hover, a.item.get:hover > b { background:var(--blue); border-color:#bfe6ff; color:#fff; }
+.chip:has(input:checked), #bgm.on, .tog:has(input:checked), .tog.on { background:var(--blue); border-color:#d6f0ff; color:#fff; box-shadow:var(--gloss), 0 0 10px rgba(88,194,255,.7); }
+/* 列表：每一行是一块蓝玻璃牌子，选中的那行亮起来、左边一道黄条 */
+#list h3 { color:#7fd0ff; font-weight:800; letter-spacing:.12em; } #list h3::after { background:linear-gradient(90deg, var(--edge), transparent); height:2px; }
+.item { border:1.5px solid transparent; } .item:hover { background:rgba(40,110,220,.28); border-color:rgba(88,194,255,.5); }
+.item.on { background:linear-gradient(90deg, #2f7ff0 0%, #1a4cb8 60%, rgba(18,48,110,.6) 100%); border-color:#9fdcff; box-shadow:inset 4px 0 0 #ffd23e, var(--gloss), 0 0 14px rgba(63,169,255,.55); }
+.item.on span small { color:#d6ecff; } .item span b { font-weight:800; }
+.item.foe { background:linear-gradient(90deg, #e2504a 0%, #a02734 60%, rgba(90,20,40,.6) 100%); border-color:#ffc2bd; box-shadow:inset 4px 0 0 #ffd23e, var(--gloss), 0 0 14px rgba(239,90,82,.5); }
+.item.me.foe { background:linear-gradient(90deg, #2f7ff0, #a02734); }
+.th, .gcard img, #rsides h5 img { background:radial-gradient(circle at 50% 38%, #4f9bff 0%, #173a8c 55%, #071540 100%); border-radius:10px; box-shadow:inset 0 0 0 1.5px #9fdcff, 0 0 0 1.5px #0a2a6c; }
+.item em { background:var(--gold); color:var(--gold-ink); font-weight:900; box-shadow:0 0 0 1px #8a4200; } .item.foe em { background:linear-gradient(180deg, #ff9d94, #d9362c); color:#fff; }
+.hint { background:linear-gradient(180deg, rgba(40,110,220,.45), rgba(12,40,110,.6)); border:1.5px solid #3b78d8; box-shadow:inset 4px 0 0 var(--edge), var(--gloss); } .hint b { color:#ffe66b; }
+.hint.foe { background:linear-gradient(180deg, rgba(210,70,70,.4), rgba(90,20,40,.6)); border-color:#d9645c; box-shadow:inset 4px 0 0 #ff8a80, var(--gloss); }
+kbd { background:#061437; border-color:var(--line); color:#bfe6ff; } .tip, #clear { color:#7fa6de; }
+/* 顶栏和底部操作条：金属蓝面板，交界处一条青色光带 */
+.top { background:linear-gradient(180deg, #1a4aa4 0%, #0e2a6c 52%, #081a4a 100%); border-bottom:2px solid #06133a; box-shadow:inset 0 1px 0 rgba(255,255,255,.3), inset 0 -1px 0 var(--edge), 0 4px 18px rgba(20,90,220,.45); position:relative; z-index:2; }
+#title { font-weight:900; font-style:italic; letter-spacing:.05em; color:#ffe66b; text-shadow:0 2px 0 #06133a, 0 0 10px rgba(255,200,70,.4); }
+.transport, .battlebar, .pbar { background:linear-gradient(180deg, #123579 0%, #0a1f52 40%, #06133a 100%); border-top:2px solid #06133a; box-shadow:inset 0 1px 0 var(--edge), inset 0 14px 22px -16px rgba(88,194,255,.55); }
+#seqs button { background:var(--plate); border:1.5px solid #3b78d8; color:#d6ecff; box-shadow:var(--gloss); font-weight:700; }
+#seqs button:hover { background:var(--blue); border-color:#bfe6ff; }
+#seqs button.on, .mode button.on, #views button.on, #petinfo .lnk.cur { background:var(--gold); color:var(--gold-ink); border-color:#8a4200; box-shadow:var(--gloss), 0 0 0 1.5px #ffe9a0, 0 0 12px rgba(255,170,40,.5); font-weight:900; text-shadow:0 1px 0 rgba(255,255,255,.5); }
+.mode { background:#061437; border:1.5px solid #3b78d8; box-shadow:inset 0 2px 6px rgba(0,0,0,.6); } .mode button { color:#9fc4f5; font-weight:700; }
+/* 舞台：太空 + 脚下一圈能量场 */
+#stage { background:var(--stars), radial-gradient(ellipse 60% 16% at 50% 86%, rgba(88,194,255,.38), transparent 70%), radial-gradient(ellipse at 50% 40%, #1f4fae 0%, #0b1f58 46%, #040918 82%); }
+#stage::before { background:linear-gradient(rgba(120,190,255,.07) 1px,transparent 1px), linear-gradient(90deg, rgba(120,190,255,.07) 1px,transparent 1px); background-size:48px 48px; -webkit-mask-image:linear-gradient(180deg, transparent 30%, #000 100%); mask-image:linear-gradient(180deg, transparent 30%, #000 100%); }
+#petinfo, #views, #zoom, #info { background:linear-gradient(180deg, rgba(20,64,150,.88), rgba(8,26,74,.9)); border:1.5px solid #3b78d8; box-shadow:var(--gloss), 0 0 12px rgba(40,120,240,.4); }
+#petinfo b { background:var(--blue); box-shadow:var(--gloss); } #petinfo i { color:#9fd0ff; } #petinfo .lnk { background:rgba(63,169,255,.28); box-shadow:inset 0 0 0 1px rgba(159,220,255,.55); } #petinfo button:not(.lnk) { background:var(--blue); box-shadow:var(--gloss); }
+#views button { color:#9fc4f5; font-weight:700; }
+.ib, .tog { color:#9fc4f5; } .ib:hover, .tog:hover { background:rgba(63,169,255,.25); color:#fff; } .sep { background:#27509c; }
+#frame::-webkit-slider-runnable-track { height:6px; background:linear-gradient(90deg, #ffd23e var(--p,0%), #061437 var(--p,0%)); box-shadow:inset 0 0 0 1px #3b78d8; }
+#frame::-webkit-slider-thumb { margin-top:-4px; background:radial-gradient(circle at 50% 35%, #fff, #9fdcff 60%, #2b86f0); box-shadow:0 0 0 2px #0a2a6c, 0 0 10px rgba(88,194,255,.9); }
+#count { color:#9fd0ff; }
+.bhead h4 { color:#9fd0ff; font-weight:700; } .bhead h4 b { font-weight:900; color:#fff; }
+/* 图鉴、弹窗、提示：同一种面板 */
+#gallery, #gallery header { background:var(--stars), linear-gradient(180deg, #0b2460, #040918); } #gallery header b { font-style:italic; font-weight:900; color:#ffe66b; }
+.gcard { background:var(--plate); border:1.5px solid #3b78d8; box-shadow:var(--gloss); } .gcard b { font-weight:800; }
+.gcard:hover, .gcard:focus-visible, .gcard.on { border-color:#bfe6ff; box-shadow:var(--gloss), 0 0 16px rgba(88,194,255,.7); }
+.dlg > div, #result > div, #moves, #tip, .menu > div, #toast, #hint > div { background:linear-gradient(180deg, #17408f 0%, #0c2460 30%, #071640 100%); border:2px solid #0a2a6c; box-shadow:inset 0 0 0 1.5px var(--edge), inset 0 1px 0 2px rgba(255,255,255,.15), 0 0 28px rgba(40,120,240,.5), 0 20px 60px rgba(0,0,0,.6); color:var(--text); }
+#hint > div { border-style:solid; } #hint h2, .dlg header b, #moves header b, #tip h4 { color:#ffe66b; font-weight:900; font-style:italic; } #hint section > i { background:var(--gold); color:var(--gold-ink); font-weight:900; }
+.menu > div button:hover, .menu > div label:hover { background:rgba(63,169,255,.3); }
+.skill { background:#061437; border-color:var(--line); }
+#tabs { background:linear-gradient(180deg, #123579, #06133a); border-top:2px solid #06133a; box-shadow:inset 0 1px 0 var(--edge); } #tabs button { font-weight:700; } #tabs button.on { color:#ffe66b; text-shadow:0 0 10px rgba(255,200,70,.6); }
+::-webkit-scrollbar { width:8px; height:8px; } ::-webkit-scrollbar-thumb { background:#27509c; border-radius:99px; } ::-webkit-scrollbar-thumb:hover { background:var(--edge); }
+#gallery header { background:linear-gradient(180deg, #0b2460, #0a2057); }
+@media (max-width:720px) { .ctl .chip, .ctl button { font-weight:600; white-space:nowrap; padding-left:4px; padding-right:4px; letter-spacing:-.02em; } }
