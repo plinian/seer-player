@@ -22,7 +22,8 @@ jobs:
         run: |
           set -euo pipefail
           BASE=https://newseer.61.com/Assets/WebGL/PetAnimPackage
-          VERSION=$($CURL --max-time 60 "$BASE/PackageManifest_PetAnimPackage.version")
+          # 版本文件带一个每次不同的参数：官方 CDN 会把它缓存很多天，不带参数常常读到上一期的版本号，新精灵就一直加不上
+          VERSION=$($CURL --max-time 60 "$BASE/PackageManifest_PetAnimPackage.version?t=$(date +%s)")
           [[ $VERSION =~ ^[0-9]{14}$ ]] || { echo "unexpected version: ${VERSION:0:40}"; exit 1; }
           if grep -qF "\"version\":\"$VERSION\"" hashes.js 2>/dev/null; then echo "already at $VERSION"; exit 0; fi
           $CURL --max-time 300 -o "$RUNNER_TEMP/manifest.bytes" "$BASE/PackageManifest_PetAnimPackage_$VERSION.bytes"
@@ -35,7 +36,7 @@ jobs:
         run: |
           set -euo pipefail
           BASE=https://newseer.61.com/Assets/StandaloneWindows64/ConfigPackage
-          VERSION=$($CURL --max-time 60 "$BASE/PackageManifest_ConfigPackage.version")
+          VERSION=$($CURL --max-time 60 "$BASE/PackageManifest_ConfigPackage.version?t=$(date +%s)")
           [[ $VERSION =~ ^[0-9]{14}$ ]] || { echo "unexpected version: ${VERSION:0:40}"; exit 1; }
           if head -c 200 data.js | grep -qF "版本 $VERSION"; then echo "already at $VERSION"; exit 0; fi
           $CURL --max-time 300 -o "$RUNNER_TEMP/config.bytes" "$BASE/PackageManifest_ConfigPackage_$VERSION.bytes"
