@@ -10,10 +10,11 @@ function effect(moveType, petType) {
 }
 // 给一只精灵配技能：有专属动画的技能、第五技能，再加上它最后学会的几个技能，凑满对战栏的 8 格（第五技能的按钮占两格）；
 // 配置表里查不到的精灵，退回到按动作序列生成
-function buildSkills(p, id) {
+function buildSkills(p, id, mine = customOf(id).moves) {   // mine：自己挑的技能（编号）；传 null 就按默认的配法
   const info = petInfo(id), seqs = p.seqs, out = [];
-  const add = (m, seq, hidden) => { if (m && seq >= 0 && !out.some(x => x.id === m.id)) out.push({ ...m, seq, hidden, left: m.pp || 5 }); };
+  const add = (m, seq, hidden) => { if (m && seq >= 0 && !out.some(x => x.id === m.id)) { m = { ...m, ...editOf(id, m) }; out.push({ ...m, seq, hidden, left: m.pp || 5 }); } };   // 动作按原技能找，编辑过的数值后盖上去
   const hid = info?.hidden || [];
+  if (mine) { for (const mid of mine) { const m = moveInfo(mid); if (m) add(m, moveSeq(seqs, m), hid.includes(+mid)); } if (out.length) return out; }
   for (const n of seqs) if (n.startsWith('moves_')) add(moveInfo(n.slice(6)), seqs.indexOf(n), hid.includes(+n.slice(6)));   // 专属动画
   for (const mid of hid) { const m = moveInfo(mid); if (m) add(m, moveSeq(seqs, m), true); }                                  // 第五技能
   for (const mid of (info?.moves || []).slice().reverse()) { if (out.reduce((n, x) => n + (x.hidden ? 2 : 1), 0) >= 8) break; const m = moveInfo(mid); if (m) add(m, moveSeq(seqs, m), false); }
@@ -34,7 +35,16 @@ function calcStats(id, b = buildOf(id)) {
   const f = petInfo(id) || {}, n = NATURES[b?.n] || [];
   return Object.fromEntries(STATK.map((k, i) => { const v = (f[k] || 100) * 2 + (b ? b.iv + (b.ev[i] >> 2) : 94); return [k, i ? Math.floor((v + 5) * (10 + (n[1] === i) - (n[2] === i)) / 10) : v + 110]; }));
 }
-let buildPet = null, buildDirty = false;
+// 属性和对战技能的自定义：和能力值分开存，免得只改了属性就被当成「配过学习力」。{ type: 属性编号, moves: [技能编号] }，没改的那项不存
+let customs = {}; try { customs = JSON.parse(localStorage.getItem('seer-custom')) || {}; } catch (e) {}
+const customOf = id => customs[petKey(id)] || {}, typeOf = id => customOf(id).type || petInfo(id)?.type || 0, SLOTS = 8, slot = m => m.hidden ? 2 : 1;
+// 技能编辑：改这只精灵带的某个技能的名称、属性、类别、威力、次数、命中、先制和附加效果，只在对战里生效；动画不变。存 { edits: { 技能编号: { 改过的项 } } }，效果存成和配置表一样的 fx（效果编号）+ args（参数连着排）
+const EDIT = { name: v => String(v).trim().slice(0, 12), type: v => DATA.types[v] ? +v : 0, cat: v => clampInt(v, 2), power: v => clampInt(v, 999), pp: v => Math.max(1, clampInt(v, 99)), acc: v => clampInt(v, 100), pri: v => Math.max(-8, Math.min(8, Math.round(+v) || 0)) };
+const nums = v => Array.isArray(v) ? v.map(Number).filter(Number.isFinite) : [];
+const editOf = (id, m) => { const e = customOf(id).edits?.[m.id] || {}; return { ...Object.fromEntries(Object.entries(e).filter(([k, v]) => EDIT[k] && v !== '').map(([k, v]) => [k, EDIT[k](v)])), ...(e.fx ? { fx: nums(e.fx), args: nums(e.args) } : null) }; };   // 读出来再过一遍范围，存的东西坏了也不出错
+let buildPet = null, buildDirty = false, buildP = null, buildSide = -1, buildMove = 0, buildDraft = false;   // buildMove：技能编辑里选中的技能；buildDraft：改了还没点「确认」   // buildP：这只精灵的动画（挑技能要看它有哪些动作）；buildSide：对战里配的是哪一方，不在对战里是 -1
+for (const [id, v] of Object.entries(DATA.types)) { $('btype').add(new Option(v[0], id)); $('bmtype').add(new Option(v[0], id)); }
+CAT.forEach((c, i) => $('bmcat').add(new Option(c, i)));
 const natureText = ([name, up, down]) => name + (up ? `（${GSTAT[STATK[up]]}↑ ${GSTAT[STATK[down]]}↓）` : '（不增不减）');
 NATURES.forEach((n, i) => $('bnature').add(new Option(natureText(n), i)));
 $('brows').innerHTML = STATK.map(k => `<label><span>${GSTAT[k]}</span><i title="种族值"></i><input type="range" min="0" max="${EV_MAX}"><input type="number" min="0" max="${EV_MAX}" title="学习力"><b></b></label>`).join('');
@@ -42,32 +52,67 @@ function drawBuild(skip) {   // skip：正在输入的那个框不回填，免�
   const id = buildPet.id, saved = buildOf(id), b = saved || newBuild(), f = petInfo(id), st = calcStats(id, b), n = NATURES[b.n] || [];
   $('bnature').value = b.n; if (skip !== $('biv')) $('biv').value = b.iv;
   [...$('brows').children].forEach((row, i) => { const [, base, range, num, out] = row.children; base.textContent = f[STATK[i]]; range.value = b.ev[i]; if (skip !== num) num.value = b.ev[i]; out.textContent = st[STATK[i]]; out.className = n[1] === i ? 'up' : n[2] === i ? 'down' : ''; });
-  $('bleft').textContent = EV_SUM - b.ev.reduce((a, v) => a + v, 0); $('bnote').textContent = saved ? '' : '　还没配置，对战里按每项学习力 252 算'; $('breset').hidden = !saved;
+  $('bleft').textContent = EV_SUM - b.ev.reduce((a, v) => a + v, 0); $('bnote').textContent = saved ? '' : '　还没配置，对战里按每项学习力 252 算'; $('breset').hidden = !saved && !customs[petKey(id)];
+  $('btype').options[0].textContent = `默认（${typeName(f.type) || '无'}）`; $('btype').value = customOf(id).type || '';
+  $('bhuebox').hidden = buildSide < 0; if (buildSide >= 0) $('bhue').value = battle.sides[buildSide].hue;
+  // 可选的技能：默认配上的那几个排前面，后面是第五技能和学得会的（新的在前）；这只精灵放不了的（没有对应动作）不列
+  const cur = buildP ? buildSkills(buildP, id) : [], on = new Set(cur.map(m => m.id)), used = cur.reduce((n, m) => n + slot(m), 0), pool = new Map();
+  if (buildP) for (const mid of [...buildSkills(buildP, id, null).map(m => m.id), ...f.hidden, ...f.moves.slice().reverse()]) { const m = moveInfo(mid); if (m && !pool.has(m.id) && moveSeq(buildP.seqs, m) >= 0) pool.set(m.id, { ...m, ...editOf(id, m), hidden: f.hidden.includes(m.id) }); }
+  $('bmhead').hidden = $('bmoves').hidden = !pool.size; $('bslots').textContent = `${used} / ${SLOTS}`;
+  $('bmoves').replaceChildren(...[...pool.values()].map(m => { const l = Object.assign(document.createElement('label'), { className: m.hidden ? 'chip five' : 'chip', title: (m.hidden ? '第五技能 · ' : '') + moveMeta(m) }), box = Object.assign(document.createElement('input'), { type: 'checkbox', value: m.id, checked: on.has(m.id) });
+    box.disabled = !box.checked && used + slot(m) > SLOTS; l.append(box, m.name); return l; }));
+  if (!on.has(buildMove)) { buildMove = cur[0]?.id; buildDraft = false; }
+  const em = pool.size && cur.find(m => m.id === buildMove); $('bmedit').hidden = !em;
+  if (em) $('bmsel').replaceChildren(...cur.map(m => new Option(m.name, m.id, false, m.id === buildMove)));
+  if (em && !buildDraft) { for (const k in EDIT) $('bm' + k).value = em[k] ?? ''; $('bmfx').replaceChildren(...parseFx(em).map(f => fxRow(f.id, f.args))); $('bmundo').hidden = !customOf(id).edits?.[em.id]; }   // 改到一半的不回填
 }
+function editCustom(fn) { const k = petKey(buildPet.id), c = customs[k] || {}; fn(c); if (Object.keys(c).length) customs[k] = c; else delete customs[k]; buildDirty = true; try { localStorage.setItem('seer-custom', JSON.stringify(customs)); } catch (e) {} drawBuild(); }
+$('btype').onchange = e => editCustom(c => { if (e.target.value) c.type = +e.target.value; else delete c.type; });
+$('bmoves').onchange = () => editCustom(c => { const ids = [...$('bmoves').querySelectorAll('input:checked')].map(e => +e.value); if (ids.length) c.moves = ids; else delete c.moves; });   // 一个都不勾 = 回到默认的配法
+const editMove = fn => editCustom(c => { c.edits ||= {}; fn(c.edits); if (!Object.keys(c.edits).length) delete c.edits; });
+const draft = () => { buildDraft = true; };
+$('bmedit').oninput = draft;
+$('bmedit').onchange = e => {
+  if (e.target === $('bmsel')) { buildMove = +e.target.value; buildDraft = false; return drawBuild(); }   // 换一个技能编辑，没确认的就丢掉
+  if (e.target.className === 'fxid') e.target.parentNode.replaceWith(fxRow(+e.target.value));           // 换了效果，参数换成这种效果的
+  draft();
+};
+$('bmfx').onclick = e => { if (e.target.className === 'fxdel') { e.target.parentNode.remove(); draft(); } };
+$('bmadd').onclick = () => { if ($('bmfx').children.length >= FX_MAX) return toast(`一个技能最多 ${FX_MAX} 个效果`); $('bmfx').append(fxRow(FXEDIT.keys().next().value)); draft(); };
+$('bmok').onclick = () => {   // 点了「确认」才存，存完关掉弹窗（对战里随即生效）；和原技能一样的项不存
+  if (!buildDraft) return closeBuild();
+  const o = moveInfo(buildMove), d = {}, f = readFx(), flat = m => JSON.stringify(parseFx(m).map(x => [x.id, ...x.args]));
+  for (const k in EDIT) { const v = EDIT[k]($('bm' + k).value); if (v !== '' && v !== (o[k] ?? 0)) d[k] = v; }
+  if (flat(f) !== flat(o)) Object.assign(d, f);
+  buildDraft = false; editMove(ed => { if (Object.keys(d).length) ed[buildMove] = d; else delete ed[buildMove]; }); closeBuild();
+};
+$('bmundo').onclick = () => { buildDraft = false; editMove(ed => delete ed[buildMove]); };
+$('bhue').oninput = e => { if (buildSide >= 0) battle.sides[buildSide].hue = +e.target.value; };
 function editBuild(fn, skip) { const k = petKey(buildPet.id), b = builds[k] || newBuild(); fn(b); builds[k] = b; buildDirty = true; try { localStorage.setItem('seer-build', JSON.stringify(builds)); } catch (e) {} drawBuild(skip); }
 const clampInt = (v, max) => Math.min(max, Math.max(0, Math.round(+v) || 0));
 $('bnature').onchange = e => editBuild(b => b.n = +e.target.value);
 $('biv').oninput = e => editBuild(b => b.iv = clampInt(e.target.value, IV_MAX), e.target);
 $('brows').oninput = e => { const i = [...$('brows').children].indexOf(e.target.closest('label')); editBuild(b => { const rest = EV_SUM - b.ev.reduce((a, v, j) => a + (j === i ? 0 : v), 0); b.ev[i] = clampInt(e.target.value, Math.min(EV_MAX, rest)); }, e.target.type === 'number' ? e.target : null); };
 $('brows').onchange = $('biv').onchange = () => drawBuild();   // 输入完再把超出范围的数字改回来
-$('breset').onclick = () => { delete builds[petKey(buildPet.id)]; buildDirty = true; try { localStorage.setItem('seer-build', JSON.stringify(builds)); } catch (e) {} drawBuild(); };
+$('breset').onclick = () => { delete builds[petKey(buildPet.id)]; delete customs[petKey(buildPet.id)]; buildDirty = true; try { localStorage.setItem('seer-build', JSON.stringify(builds)); localStorage.setItem('seer-custom', JSON.stringify(customs)); } catch (e) {} drawBuild(); };
 function openBuild() {
   const x = state.mode === 'battle' ? battle.sides[battle.active]?.item : state.cur;
-  if (x?.kind !== 'pet' || !petInfo(x.id)) return toast('先选一只精灵（要有种族值数据），再配性格和学习力');
-  buildPet = x; buildDirty = false;
-  $('bname').textContent = [petName(x.id) || x.id, sexMark(x.id), '· 能力值'].filter(Boolean).join(' '); drawBuild(); $('build').hidden = false;
+  if (x?.kind !== 'pet' || !petInfo(x.id)) return toast('先选一只精灵（要有种族值数据），再配属性、能力值和技能');
+  const inBattle = state.mode === 'battle';
+  buildPet = x; buildDirty = buildDraft = false; buildSide = inBattle ? battle.active : -1; buildP = inBattle ? battle.sides[battle.active].p : state.player;
+  $('bname').textContent = [inBattle && ['我方 ·', '对方 ·'][buildSide], petName(x.id) || x.id, sexMark(x.id), '· 配置'].filter(Boolean).join(' '); drawBuild(); $('build').hidden = false;
 }
 function closeBuild() {   // 对战里正在场上的那只改过配置，就让它重新上场（等于重开一局）
   if ($('build').hidden) return; $('build').hidden = true;
   if (buildDirty) syncView();   // 资料卡上有能力值
-  if (buildDirty && state.mode === 'battle') battle.sides.forEach((sd, i) => sd.item && petKey(sd.item.id) == petKey(buildPet.id) && battle.assign(sd.item, i));
+  if (buildDirty && state.mode === 'battle') { battle.attacker = -1; battle.skipT = 0; battle.sides.forEach((sd, i) => sd.item && petKey(sd.item.id) == petKey(buildPet.id) && battle.assign(sd.item, i)); }   // 正放着技能也照样重开，不然改了不生效
 }
-$('buildbtn').onclick = openBuild; $('buildx').onclick = closeBuild; $('build').onclick = e => e.target === $('build') && closeBuild();
+$('buildbtn').onclick = $('bcfg').onclick = openBuild; $('buildx').onclick = closeBuild; $('build').onclick = e => e.target === $('build') && closeBuild();
 addEventListener('keydown', e => { if (e.key === 'Escape') closeBuild(); });
 $('buildbtn').hidden = !NATURES.length;
 
 const newStat = () => ({ dmg: 0, max: 0, maxName: '', moves: 0, crit: 0, heal: 0 });   // 一方这一局的数据，结算时用
-const mkSide = () => ({ st: newStat(), item: null, p: null, seq: 0, frame: 0, acc: 0, hp: 0, max: 0, flash: 0, alpha: 1, info: null, skills: [], cur: null, stage: [0, 0, 0, 0, 0, 0], miss: false, status: null, buffs: newBuffs() });
+const mkSide = () => ({ st: newStat(), item: null, p: null, seq: 0, frame: 0, acc: 0, hp: 0, max: 0, flash: 0, alpha: 1, hue: 0, info: null, skills: [], cur: null, stage: [0, 0, 0, 0, 0, 0], miss: false, status: null, buffs: newBuffs() });
 /* 对战里结算的技能效果（按出现次数挑的最常见的几种，其余只显示说明）：
    4 / 5：一定概率改变自己 / 对手某项能力的等级；585：直接改变自己六项能力的等级；3：解除自己的能力下降；33：消除对手的能力提升；
    1：造成伤害的一半回复给自己；2：对手体力不到一半时威力翻倍。
@@ -82,6 +127,34 @@ const AILMENT = { 10: '麻痹', 11: '中毒', 12: '烧伤', 14: '冻伤', 15: '�
 const newBuffs = () => ({ pri: 0, priLv: 0, immune: 0, reflect: false, noDown: 0, crit: 0, regen: 0, regenDiv: 8 });   // 各项是剩余回合数
 const resetSide = x => Object.assign(x, { stage: [0, 0, 0, 0, 0, 0], miss: false, status: null, buffs: newBuffs() });
 const stageMul = n => n >= 0 ? (2 + n) / 2 : 2 / (2 - n);
+/* 技能编辑里能加的效果：就是上面对战里会结算的那些，异常状态排前面。每项是 效果编号 → [名称, 各个参数…]，参数的个数和顺序同配置表；
+   参数写成 [说明, 默认值, 最小, 最大]，'stat' 是选一项能力 */
+const FX_P = ['概率 %', 100, 0, 100], FX_T = ['回合', 2, 1, 9], FX_MAX = 6;
+const FXEDIT = new Map([
+  [10, ['麻痹', FX_P]], [11, ['中毒', FX_P]], [12, ['烧伤', FX_P]], [14, ['冻伤', FX_P]], [15, ['害怕', FX_P]], [16, ['睡眠', FX_P]], [22, ['对手疲惫', FX_P, FX_T]], [20, ['自己疲惫', FX_P, FX_T]],
+  [4, ['自己的能力等级', 'stat', FX_P, ['等级', 1, -6, 6]]], [5, ['对手的能力等级', 'stat', FX_P, ['等级', -1, -6, 6]]], [585, ['自己六项能力的等级', ...STAT_S.map(n => [n, 0, -6, 6])]],
+  [3, ['解除自己的能力下降']], [33, ['消除对手的能力提升']], [1, ['伤害的一半回复给自己']], [2, ['对手体力不到一半时威力翻倍']],
+  [843, ['之后几回合先制', FX_T, ['先制 +', 1, 1, 8]]], [48, ['免疫异常', FX_T]], [191, ['免疫并反弹异常', FX_T]], [47, ['免疫能力下降', FX_T]], [58, ['必定暴击', FX_T]], [57, ['每回合回复体力', FX_T, ['最大体力的 1 /', 8, 1, 16]]],
+]);
+const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+// 效果编辑里的一行：选哪种效果 + 它的参数 + 删除。对战里不结算的原有效果也列出来（参数原样留着），可以换掉或删掉
+function fxRow(id, args = []) {
+  const spec = FXEDIT.get(id), sel = el('select', { className: 'fxid', title: '效果' }, ...[...FXEDIT].map(([k, v]) => new Option(v[0], k)));
+  if (!spec) sel.add(new Option(`${DATA.fx[id]?.[1] || '其他效果'}（对战里不结算）`, id)); sel.value = id;
+  const row = el('div', { className: 'fxrow' }, sel, ...(spec || []).slice(1).map((a, k) => a === 'stat'
+    ? el('select', { title: '哪一项能力' }, ...STAT_S.map((n, i) => new Option(n, i, false, i === (args[k] ?? 0))))
+    : el('label', {}, a[0], el('input', { type: 'number', min: a[2], max: a[3], value: args[k] ?? a[1] }))), el('button', { className: 'fxdel', title: '去掉这个效果', textContent: '×' }));
+  if (!spec) row.dataset.args = JSON.stringify(args);
+  return row;
+}
+const readFx = () => {   // 把编辑里的几行读成 { fx, args }，数字按各自的范围收一下
+  const fx = [], args = [];
+  for (const row of $('bmfx').children) {
+    const id = +row.querySelector('.fxid').value, spec = FXEDIT.get(id); fx.push(id);
+    args.push(...(spec ? [...row.querySelectorAll('label input, select:not(.fxid)')].map((e, k) => { const a = spec[k + 1]; return a === 'stat' ? clampInt(e.value, 5) : Math.max(a[2], Math.min(a[3], Math.round(+e.value) || 0)); }) : nums(JSON.parse(row.dataset.args || '[]'))));
+  }
+  return { fx, args };
+};
 const parseFx = m => { let i = 0; return (m.fx || []).map(id => { const n = DATA.fx[id]?.[0] || 0, args = (m.args || []).slice(i, i + n); i += n; return { id, args }; }); };
 const battle = {
   sides: [mkSide(), mkSide()], active: 0, turn: 1, attacker: -1, auto: false, next: 0, wait: 0, ko: false, free: false, queue: [], pending: 0, skipT: 0, skipSide: 0,
@@ -99,10 +172,11 @@ const battle = {
     if (item.kind !== 'pet') return void ($('info').textContent = '对战模式只能选择精灵');
     if (this.attacker >= 0) return;
     const s = this.sides[i], o = this.sides[1 - i];
+    if (s.item !== item) s.hue = 0;   // 换了一只，色相还原
     try { Object.assign(s, { item, p: ensurePlayer(item) }); item.thumb ||= makeThumb(item); }   // 调用方已 prepare
     catch (e) { return void ($('info').textContent = `${item.id} 解析失败：${e.message}`); }
     const st = calcStats(item.id);   // 100 级能力值，配过性格和学习力的按配置算
-    s.info = { ...st, type: petInfo(item.id)?.type || 0 };
+    s.info = { ...st, type: typeOf(item.id) };   // 属性可以在「配置」里改
     s.max = st.hp; s.skills = buildSkills(s.p, item.id);
     this.enter(s); o.hp = o.max; resetSide(o); this.turn = 1; this.ko = false; this.queue = []; this.pending = 0; this.fresh();   // 换人即重开一局
     if (!o.p) this.active = 1 - i;
@@ -249,7 +323,7 @@ const battle = {
     const [cx, cy, u] = this.view(W, H), k = 2 * u;
     for (const i of this.attacker === 0 ? [1, 0] : [0, 1]) {   // 出招方画在上层
       const s = this.sides[i];
-      if (s.p && s.alpha > 0) s.p.paint(s.seq, s.frame, [i ? D - cx : cx, cy, (i ? -k : k) / W, k / H], s.flash * .9, s.alpha);
+      if (s.p && s.alpha > 0) s.p.paint(s.seq, s.frame, [i ? D - cx : cx, cy, (i ? -k : k) / W, k / H], s.flash * .9, s.alpha, 0, s.hue);
     }
   },
   ui() {
