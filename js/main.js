@@ -12,7 +12,7 @@ requestAnimationFrame(function tick(now) {
   last = now; requestAnimationFrame(tick);
 });
 const ICON = { play: '<svg viewBox="0 0 16 16"><path d="M4.5 2.5v11l9-5.5z"/></svg>', pause: '<svg viewBox="0 0 16 16"><path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/></svg>' };
-const setPlaying = v => { state.playing = v; $('play').innerHTML = v ? ICON.pause : ICON.play; };
+const setPlaying = v => { state.playing = v; $('play').innerHTML = v ? ICON.pause : ICON.play; document.body.classList.toggle('playing', v); };
 const syncEmpty = () => document.querySelector('.transport').inert = !state.player;   // 还没有动画时播放条不可用
 // 上下键：在左侧已导入的动画之间切换
 function stepItem(d) {
