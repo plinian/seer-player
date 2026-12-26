@@ -94,7 +94,7 @@ function petPlayer(d) {
     fps: d.fps, seqs: d.seqs.map(s => s.name), len: i => d.seqs[i].frames.length,
     label: (si, fi) => d.seqs[si].frames[fi].l.join(' '),
     labels: (si, fi) => d.seqs[si].frames[fi].l,
-    box: i => boxes[i], cam: i => cams[i],   // cam：全屏技能的背景图范围，不是全屏技能就是 null
+    box: i => boxes[i],
     // 取景：[中心 x, 中心 y, 一个单位占多少像素]。全屏技能照它的背景图刚好铺满；其余把整段动作的包围盒留点边放进画面（pad 是占画面的比例）
     fit(si, W, H, pad = .9) { const [x0, y0, x1, y1] = boxes[si]; return cams[si] ? coverFit(cams[si], W, H) : [(x0 + x1) / 2, (y0 + y1) / 2, pad / Math.max((x1 - x0) / W, (y1 - y0) / H)]; },
     frameBox(si, fi) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const { x, y } of d.seqs[si].frames[fi].v) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return [x0, y0, x1, y1]; },

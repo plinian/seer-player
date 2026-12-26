@@ -35,6 +35,7 @@ function render() {
   $('frame').value = state.frame; $('frame').style.setProperty('--p', (p.len(state.seq) > 1 ? state.frame / (p.len(state.seq) - 1) * 100 : 0) + '%');
   if (!state.gallery) $('title').textContent = state.title;
   $('count').textContent = `${state.frame + 1} / ${p.len(state.seq)}`;
+  $('track').classList.toggle('short', p.len(state.seq) / (p.fps * state.speed) < 2.5);   // 一圈不到 2.5 秒：播放时滑块飞得太快，样式里把它收起来
   $('info').textContent = p.label(state.seq, state.frame);
   drawGuide();
 }
