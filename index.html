@@ -82,6 +82,8 @@
         <label class="chip" title="关掉回合制：点哪个技能就放哪个，不分先后手"><input type="checkbox" id="free">自由出招</label>
         <label class="chip" title="属性技能和击败时的提示音"><input type="checkbox" id="sfx" checked>音效</label>
         <label class="chip" title="只看演出：伤害数字照常飘，但不扣体力，打不死"><input type="checkbox" id="nodmg">不扣血</label>
+        <button id="bcfg" title="配置选中的那只精灵（点血条换选中的一方）：属性、能力值、技能（可以编辑）、色相">配置</button>
+        <button id="bzen" title="全屏，只留战场和技能栏（F）">全屏</button>
         <button id="rematch" title="双方体力和 PP 回满，从第 1 回合开始">重新开始</button>
       </div>
       <h4 class="r"><b></b>对方<i></i></h4>
@@ -110,10 +112,17 @@
 <div id="tip" hidden></div>
 <div id="show" hidden><header><b id="showtitle"></b><small>Esc 退出</small><button id="showx" title="退出（Esc）">×</button></header><canvas id="reel" width="1280" height="720"></canvas><div id="showui"></div></div>
 <div id="build" class="dlg" hidden><div>
-  <header><b id="bname">能力值</b><small>100 级 · 学习力每项最多 255，合计 510</small><button id="buildx" title="关闭">×</button></header>
+  <header><b id="bname">配置</b><small>按 100 级算</small><button id="buildx" title="关闭">×</button></header>
+  <div class="calc">属性<select id="btype" title="只在对战里生效：克制关系和本系加成都按这里选的算"><option value=""></option></select><label id="bhuebox" title="只改这一方在对战里的颜色，换一只精灵就还原">色相<input type="range" id="bhue" min="0" max="360"></label></div>
   <div class="calc">性格<select id="bnature"></select>个体<input id="biv" type="number" min="0" max="31"></div>
   <div id="brows"></div>
-  <div class="calc">剩余学习力 <b id="bleft"></b><span id="bnote"></span><button id="breset" title="删掉这只精灵的配置">恢复默认</button></div>
+  <div class="calc">剩余学习力 <b id="bleft"></b><span id="bnote"></span></div>
+  <div class="calc" id="bmhead">对战技能 <b id="bslots"></b><span>最多 8 格，第五技能占 2 格</span><button id="breset" title="删掉这只精灵的配置：属性、能力值和技能都还原">恢复默认</button></div>
+  <div id="bmoves"></div>
+  <div class="calc" id="bmedit" title="改的是这只精灵带的这个技能，只在对战里生效，动画不变；改完点「确认」才保存">技能编辑<select id="bmsel" title="选一个已经带上的技能"></select><input id="bmname" maxlength="12" title="名称" aria-label="技能名称">
+    <select id="bmtype" title="技能属性" aria-label="技能属性"></select><select id="bmcat" title="类别" aria-label="类别"></select><label>威力<input id="bmpower" type="number" min="0" max="999"></label><label>次数<input id="bmpp" type="number" min="1" max="99"></label><label title="0 或 100 是必中">命中<input id="bmacc" type="number" min="0" max="100"></label><label>先制<input id="bmpri" type="number" min="-8" max="8"></label>
+    <div id="bmfx"></div>
+    <button id="bmadd" title="加一个对战里会结算的效果：异常状态、能力等级升降、回复、先制、免疫……">＋ 效果</button><button id="bmundo" title="这个技能还原成原来的样子">还原</button><button id="bmok" title="保存对这个技能的修改并关掉弹窗。不点确认，换一个技能或直接关掉就丢掉">确认</button></div>
 </div></div>
 <script src="unity.js"></script>
 <script src="data.js"></script>

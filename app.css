@@ -252,7 +252,7 @@ body.battle .transport, body.battle #seqs, body:not(.battle) #hud, body:not(.bat
 #showui button.pri { border-color:transparent; background:#3d6fe0; color:#fff; font-weight:600; } #showui button.ok { border-color:transparent; background:#1f9d62; color:#fff; opacity:1; } #showui button.no { border-color:transparent; background:#c9453c; color:#fff; opacity:1; }
 #showx { width:34px; height:34px; border:1px solid rgba(255,255,255,.18); border-radius:50%; background:rgba(10,14,26,.7); color:#fff; font-size:20px; line-height:1; cursor:pointer; }
 /* 能力值面板：每项一行 —— 名称、种族值、学习力滑块、学习力数字、算出来的能力值 */
-#build > div { width:460px; } #build .calc input[type=number], #brows input[type=number] { width:58px; height:30px; padding:0 6px; border:1px solid transparent; border-radius:9px; background:var(--panel2); color:var(--text); font-size:13px; text-align:center; outline:none; }
+#build > div { width:460px; } #build .calc input[type=number], #bmname, #brows input[type=number] { width:58px; height:30px; padding:0 6px; border:1px solid transparent; border-radius:9px; background:var(--panel2); color:var(--text); font-size:13px; text-align:center; outline:none; }
 #build input:focus-visible { border-color:var(--acc); } #build .calc button { height:30px; padding:0 12px; margin-left:auto; border:1px solid var(--line); border-radius:99px; background:none; color:var(--sub); font-size:12.5px; cursor:pointer; }
 #brows { display:grid; gap:8px; padding:2px 18px 14px; overflow:auto; } #brows label { display:grid; grid-template-columns:34px 34px 1fr 58px 48px; align-items:center; gap:10px; font-size:13px; }
 #brows i { font-style:normal; color:var(--sub); text-align:right; } #brows input[type=range] { min-width:0; accent-color:var(--acc); } #brows b { text-align:right; font-size:15px; font-variant-numeric:tabular-nums; }
@@ -488,7 +488,7 @@ button:focus-visible, select:focus-visible, a:focus-visible, .chip:has(:focus-vi
 /* —— 切角：--c1 是左上切口的边长，--c2 是右下；--e 描边色，--f 填充色（--fi 可以换成一段渐变）；--ar 是叠在最上面的一层（下拉框的箭头），没有就空着。
    clip-path 切出形状，斜边上那道描边靠两层渐变补。各种状态只改这几个变量 —— */
 .chip, .filt select, #import, #seqs button, .mode, #views, #chartbtn, #buildbtn, #funbtn, #bgm, #speed, #export, .ctl .chip, .ctl button, #hint button, #showui button,
-#build .calc button, #build .calc input[type=number], #brows input[type=number], .calc select, #gsort, .pbar button, .pbar .ghost, #toast .ghost, #toast .act, #result footer button, a.item.get > b,
+#build .calc button, #build .calc input[type=number], #bmname, #brows input[type=number], .calc select, #gsort, .pbar button, .pbar .ghost, #toast .ghost, #toast .act, #result footer button, a.item.get > b,
 #zoom, #info, #petinfo, .gcard, .dlg > div, #result > div, #rsides section, #moves, #tip, .menu > div, #toast, #hint > div, .hint, .skill, .skills .skill, .soul {
   --c1:0px; --c2:8px; --e:var(--ln2); --f:var(--panel2); --fi:initial;
   --ch:var(--ar,) linear-gradient(135deg, var(--e) calc(var(--c1)*.7071 + 1px), #0000 calc(var(--c1)*.7071 + 1.6px)) border-box, linear-gradient(315deg, var(--e) calc(var(--c2)*.7071 + 1px), #0000 calc(var(--c2)*.7071 + 1.6px)) border-box, var(--fi, linear-gradient(var(--f), var(--f))) padding-box;
@@ -622,11 +622,24 @@ body.drag #hint > div { --e:var(--cy); }
 .dlg > div { --c1:16px; --c2:16px; --f:var(--panel); background:linear-gradient(90deg, #0000 16px, var(--cy) 16px 112px, #0000 112px 118px, var(--cy) 118px 126px, #0000 126px) 0 0/100% 2px no-repeat border-box, var(--ch); }
 .dlg header { padding:16px 18px 12px 24px; align-items:center; } .dlg header b, #moves header b, #show header b { font:italic 800 17px/1.3 var(--fd); letter-spacing:.08em; color:#fff; }
 .dlg header button, #moves header button, #tclose { width:28px; height:28px; border-radius:0; } .dlg header button:hover, #moves header button:hover, #tclose:hover { color:var(--cy); background:var(--hover); }
-.calc { padding:0 24px 12px; } .calc select, #build .calc input[type=number], #brows input[type=number] { --c2:6px; --f:var(--well); color:var(--text); } #build .calc button { --c2:6px; --f:#0000; }
+.calc { padding:0 24px 12px; } .calc select, #build .calc input[type=number], #bmname, #brows input[type=number] { --c2:6px; --f:var(--well); color:var(--text); } #build .calc button { --c2:6px; --f:#0000; }
 /* 下拉框：系统画的箭头贴着右边，正好落在切角上；换成自己画的，离右边 12px */
 .filt select, .calc select, #gsort { -webkit-appearance:none; appearance:none; padding:0 30px 0 10px; text-overflow:ellipsis;
   --ar:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6' fill='none' stroke='%2300e5ff' stroke-width='1.6' stroke-linecap='square'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 12px center / 10px 6px padding-box,; }
 #brows { padding:2px 24px 14px; } #brows b { font-family:var(--fd); }
+/* 配置弹窗里新加的几样：色相滑块靠右；对战技能是一排可勾的小牌子，第五技能用品红，格子满了剩下的变暗 */
+#build > div { width:500px; } #bname { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#bhuebox { display:flex; align-items:center; gap:8px; margin-left:auto; cursor:pointer; } #bhue { width:132px; accent-color:var(--cy); }
+#bhuebox[hidden], #bmhead[hidden], #bmoves[hidden], #bmedit[hidden] { display:none; }
+#bmoves { padding-bottom:12px !important; } #bmedit { padding-bottom:20px; } #bmname { flex:1; min-width:90px; text-align:left; padding:0 10px; } #bmsel { max-width:150px; } #bmedit label { display:flex; align-items:center; gap:6px; }
+#bmfx { flex-basis:100%; display:grid; gap:8px; } #bmfx:empty { display:none; } .fxrow { position:relative; display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding-right:38px; } .fxrow .fxid { max-width:190px; } #build .fxrow input { width:46px; }
+#build .fxrow .fxdel { position:absolute; right:0; top:0; width:30px; padding:0; font-size:16px; line-height:1; } #build #bmadd, #build #bmok { margin-left:0; } #build #bmok { --e:var(--cy); border-color:var(--cy); color:var(--cy); }
+#build > div { overflow-y:auto; } #brows { flex-shrink:0; overflow:visible; } #build header { position:sticky; top:0; z-index:1; margin-bottom:10px; padding-bottom:10px; background:var(--panel); }   /* 加了技能编辑后内容比小屏高，整块一起滚，能力值那几行不再被挤没 */
+#bmhead span { font-size:12px; }
+#bmoves { flex-shrink:0; display:flex; flex-wrap:wrap; gap:6px; max-height:136px; overflow:auto; padding:0 24px 20px; }
+#bmoves .chip { --c2:6px; --f:var(--well); height:28px; padding:0 10px; letter-spacing:.02em; }
+#bmoves .chip.five { color:#ff8cc0; } #bmoves .chip.five:has(input:checked) { --e:var(--mg); --f:var(--mg-f); border-color:var(--e); background:var(--ch); color:#ff8cc0; }
+#bmoves .chip:has(input:disabled) { opacity:.38; cursor:not-allowed; }
 #calcout b { border-radius:0; font-family:var(--fd); letter-spacing:.04em; color:#9ff5ff; background:rgba(0,229,255,.15); } #calcout b.lo { color:#ffa6cd; background:rgba(255,45,143,.17); } #calcout b.no { color:#a4b0bd; background:rgba(255,255,255,.08); }
 #calcout span { border-radius:0; background:rgba(255,255,255,.06); } #calcout span::before, #chartgrid .h i { border-radius:0; transform:skewX(-14deg); }
 /* 克制表：克制是实心的青色菱形，微弱是空心的品红菱形 */

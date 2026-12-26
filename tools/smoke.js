@@ -109,6 +109,23 @@ async function inPage(petIds, only) {
       check('击败后出结算', over && !$('result').hidden && $('result').querySelector('h2').textContent === '胜利' && $('rsides').children.length === 2, $('result').textContent.slice(0, 120));
       check('结算期间不能出招', battle.busy);
       $('again').click(); await sleep(200); check('再来一局', !battle.over && $('result').hidden && battle.sides.every(s => s.hp === s.max && s.st.dmg === 0));
+      // 配置：换属性、换技能、改色相，关掉弹窗后对战里生效；恢复默认能还原
+      { battle.active = 0; const s0 = battle.sides[0], was = { type: s0.info.type, ids: s0.skills.map(k => k.id) }; $('bcfg').click();
+        const fire = Object.entries(DATA.types).find(([, v]) => v[1] === 'fire' && v.length === 2)[0]; $('btype').value = fire; $('btype').dispatchEvent(new Event('change'));
+        const off = $('bmoves').querySelector('.chip:not(.five) input:checked'), dropped = +off.value; off.checked = false; off.dispatchEvent(new Event('change', { bubbles: true }));
+        $('bhue').value = 120; $('bhue').dispatchEvent(new Event('input')); $('buildx').click();
+        check('配置：属性、技能、色相生效', s0.info.type == fire && !s0.skills.some(k => k.id === dropped) && s0.skills.length === was.ids.length - 1 && s0.hue === 120 && battle.sides[1].hue === 0, `属性 ${was.type} → ${s0.info.type}，技能 ${was.ids.length} → ${s0.skills.length}`);
+        // 技能编辑：改名字、威力，加一个必中的麻痹，点了「确认」才生效；别的技能不动
+        $('bcfg').click(); const mid = +$('bmsel').value, other = s0.skills.find(k => k.id !== mid); $('bmname').value = '测试技'; $('bmpower').value = 9999; $('bmacc').value = 100; $('bmpower').dispatchEvent(new Event('change', { bubbles: true })); $('buildx').click();
+        check('配置：技能编辑不点确认不生效', !s0.skills.some(k => k.name === '测试技'));
+        $('bcfg').click(); $('bmname').value = '测试技'; $('bmpower').value = 9999; $('bmacc').value = 100; $('bmfx').replaceChildren(); $('bmadd').click(); $('bmok').click(); const closed = $('build').hidden;
+        const em = s0.skills.find(k => k.id === mid), o2 = s0.skills.find(k => k.id === other.id);
+        check('配置：技能编辑点确认后关闭并生效', closed && em?.name === '测试技' && em.power === 999 && o2.name === other.name && o2.power === other.power && [...document.querySelectorAll('.skills .skill')].some(b => b.textContent.includes('测试技')), `${em?.name} 威力 ${em?.power}`);
+        set('nodmg', true); await until(() => !battle.busy, 15000); battle.cast(0, s0.skills.indexOf(em)); const para = await until(() => battle.sides[1].status?.name === '麻痹', 15000); await until(() => !battle.busy, 15000); set('nodmg', false);
+        check('配置：加的异常状态在对战里结算', para && em.fx.join() === '10' && em.args.join() === '100', JSON.stringify([em.fx, em.args, battle.sides[1].status]));
+        $('bcfg').click(); $('breset').click(); $('buildx').click();
+        check('配置：恢复默认', s0.info.type === was.type && s0.skills.map(k => k.id).join() === was.ids.join() && !s0.skills.some(k => k.name === '测试技')); }
+      $('bzen').click(); check('对战里全屏', document.body.classList.contains('zen') && $('bzen').classList.contains('on')); $('bzen').click();
       await until(() => !battle.busy, 15000); $('free').checked = false; $('free').onchange({ target: $('free') }); await setMode('view');
     },
     async 玩法() {
