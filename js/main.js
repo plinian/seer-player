@@ -60,11 +60,11 @@ try { const v = localStorage.getItem(BG_KEY) || ''; if (v === 'checker' || /^#[0
 $('guideon').onchange = e => { state.guide = e.target.checked; drawGuide(); };
 // 全屏沉浸：藏起侧栏和顶栏，能进浏览器全屏就一起进；退出浏览器全屏时一并还原
 function setZen(v) {
-  document.body.classList.toggle('zen', v); $('zen').classList.toggle('on', v);
+  document.body.classList.toggle('zen', v); $('zen').classList.toggle('on', v); $('bzen').classList.toggle('on', v);
   if (v) document.documentElement.requestFullscreen?.().catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen();
   setTimeout(() => state.mode === 'view' && render(), 60);   // 舞台大小变了，重画一遍
 }
-$('zen').onclick = () => setZen(!document.body.classList.contains('zen'));
+$('zen').onclick = $('bzen').onclick = () => setZen(!document.body.classList.contains('zen'));
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('zen')) setZen(false); });
 addEventListener('keydown', e => { if (e.target.matches?.('input,select,textarea') || state.show) return; if (e.key === 'f' || e.key === 'F') setZen(!document.body.classList.contains('zen')); else if (e.key === 'Escape' && document.body.classList.contains('zen')) setZen(false); });
 addEventListener('resize', () => state.mode === 'view' && render());
