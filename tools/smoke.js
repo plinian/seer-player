@@ -125,6 +125,53 @@ async function inPage(petIds, only) {
         check('配置：加的异常状态在对战里结算', para && em.fx.join() === '10' && em.args.join() === '100', JSON.stringify([em.fx, em.args, battle.sides[1].status]));
         $('bcfg').click(); $('breset').click(); $('buildx').click();
         check('配置：恢复默认', s0.info.type === was.type && s0.skills.map(k => k.id).join() === was.ids.join() && !s0.skills.some(k => k.name === '测试技')); }
+      // 借别的精灵的技能、新建技能：先腾两个格子，借一个、建一个，新建的用技能编辑改成特攻
+      { battle.active = 0; const s0 = battle.sides[0], f0 = petInfo(s0.item.id), own = new Set([...f0.moves, ...f0.hidden]), can = m => m && !own.has(m.id) && !s0.p.seqs.includes('moves_' + m.id) && moveSeq(s0.p.seqs, m) >= 0;
+        const lend = petInfo(battle.sides[1].item.id).moves.map(moveInfo).find(can) || Object.keys(DATA.moves).slice(0, 500).map(moveInfo).find(can);
+        const drop = () => { const off = $('bmoves').querySelector('.chip:not(.five) input:checked'); off.checked = false; off.dispatchEvent(new Event('change', { bubbles: true })); };
+        $('bcfg').click(); drop(); drop(); $('bmq').value = `${lend.name} #${lend.id}`; $('bmborrow').click(); $('bmnew').click();
+        const nid = +$('bmsel').value; $('bmname').value = '自创技'; $('bmpower').value = 150; $('bmcat').value = 1; $('bmpower').dispatchEvent(new Event('change', { bubbles: true })); $('bmok').click();
+        const nw = s0.skills.find(k => k.id === nid);
+        check('配置：借别的精灵的技能', s0.skills.some(k => k.id === lend.id), lend.name);
+        check('配置：新建技能', nid < 0 && nw?.name === '自创技' && nw.power === 150 && nw.cat === 1 && s0.p.seqs[nw.seq] === 'sa', JSON.stringify(nw));
+        $('bcfg').click(); $('breset').click(); $('buildx').click();
+        check('配置：恢复默认后借的和新建的都没了', !s0.skills.some(k => k.id === lend.id || k.id < 0) && !customs[petKey(s0.item.id)]); }
+      // 伤害计算和自动选招
+      { await until(() => !battle.busy, 15000); const [a, t] = battle.sides, atk = a.skills.filter(k => k.cat !== 2), sk = atk.find(k => damage(a, t, k) > 0), exp = k => damage(a, t, k, .92) * (k.acc > 0 && k.acc < 100 ? k.acc / 100 : 1);
+        $('dmgbtn').click(); const rows = [...$('dmgout').querySelectorAll('section:first-child tr')].slice(1), row = rows[atk.indexOf(sk)];
+        check('伤害计算：列出每个攻击技能', !$('dmg').hidden && rows.length === atk.length && row.children[2].textContent === `${damage(a, t, sk, .85)} ~ ${damage(a, t, sk, 1)}` && damage(a, t, sk, 1, true) > damage(a, t, sk, 1) && $('dmgout').children.length === 2, row?.textContent);
+        $('dmgx').click();
+        t.hp = 1; const p1 = Array.from({ length: 20 }, () => a.skills[battle.choose(0)]); t.hp = t.max;
+        check('自动选招：能打倒时直接打', p1.every(k => k && k.cat !== 2 && damage(a, t, k) > 0), [...new Set(p1.map(k => k?.name))]);
+        const best = Math.max(...atk.map(exp)), p2 = Array.from({ length: 20 }, () => a.skills[battle.choose(0)]);
+        check('自动选招：攻击技能里不挑明显弱的', p2.every(k => k.cat === 2 || exp(k) >= best * .8), [...new Set(p2.map(k => `${k.name} ${Math.round(exp(k))}`))] + ` 最高 ${Math.round(best)}`); }
+      // 魂印：从说明里认句式，认出来的在对战里结算
+      { const [s0, s1] = battle.sides, keep = s0.soul, sk = s0.skills.find(k => k.cat !== 2 && damage(s0, s1, k) > 0), base = damage(s0, s1, sk);
+        const P = parseSoul('常驻效果：\n自身造成的攻击伤害提升100%，受到的攻击伤害减少15%，战斗阶段结束时恢复自身100点体力\n\n攻击技能额外效果：\n自身攻击命中后50%令对手麻痹，未触发则附加200点固定伤害\n\n回合开始效果：\n回合开始时：\n若自身体力低于对手则所有技能先制+1\n\n黯天之尘：\n造成的攻击伤害提升80%\n\n限定效果（每场战斗限1次）：\n免疫所有异常状态');
+        const got = P.map(e => e.k + '@' + e.when + (e.els ? '!' : '') + (e.cond ? '?' : '')).join();
+        check('魂印：认出固定句式，带名字的状态和限定效果不算', got === 'up@always,down@always,heal@end,ail@atk,hurt@atk!,pri@start?', got);
+        s0.soul = P; const up = damage(s0, s1, sk); s0.hp = 1; const low = soulSum(s0, s1, 'pri'); battle.soul(0, 'end'); const healed = s0.hp; s0.hp = s0.max; s1.hp = 1; const high = soulSum(s0, s1, 'pri'); s1.hp = s1.max; s0.soul = keep;
+        check('魂印：增伤、行动后回复、带条件的先制', Math.abs(up / base - 2) < .05 && healed === 101 && low === 1 && high === 0, `伤害 ${base} → ${up}，体力 1 → ${healed}，先制 ${low} / ${high}`);
+        const n = Object.keys(TEXT.soul || {}).filter(k => parseSoul(TEXT.soul[k]).length).length;
+        check('魂印：真实数据里认得出一批', n > 150, `${n} / ${Object.keys(TEXT.soul || {}).length} 只`); }
+      // 组队：加人、换人占回合、倒下换下一只、全队倒下才结算、我方自己挑替补、地址带整队
+      { set('free', false); await until(() => !battle.busy, 15000); const [x0, x1] = petIds.map(id => library.get('pet:' + id)), plus = () => document.querySelector('.hp .team .plus').click();
+        plus(); await open(x1); plus(); battle.join(x0, 1);
+        check('组队：加进后排，地址记下整队', battle.teams.map(t => t.length).join() === '2,2' && battle.sides[0].item === x0 && !battle.add && location.hash === `#vs/${x0.id},${x1.id}/${x1.id},${x0.id}` && document.querySelectorAll('.team button:not(.plus)').length === 4, location.hash);
+        const m0 = battle.sides[1].st.moves, t0 = battle.turn; document.querySelectorAll('.hp .team button')[1].click(); await until(() => !battle.busy && battle.sides[1].st.moves > m0, 20000);
+        check('组队：换人占一回合，对方照常出招', battle.sides[0] === battle.teams[0][1] && battle.sides[1].st.moves === m0 + 1 && battle.turn === t0 + 1, `场上 ${battle.sides[0].item.id}，对方出招 ${battle.sides[1].st.moves - m0} 次，回合 ${t0} → ${battle.turn}`);
+        set('free', true); const foe = battle.sides[1];
+        for (let n = 0; n < 6 && battle.sides[1] === foe; n++) { foe.hp = 1; battle.cast(0, pick()); await until(() => !battle.busy, 20000); }
+        check('组队：倒下一只换下一只，不结算', battle.sides[1] === battle.teams[1][1] && !battle.over && battle.sides[1].hp === battle.sides[1].max && !foe.hp, `${battle.sides[1].item.id} ${battle.sides[1].hp}`);
+        for (let n = 0; n < 6 && !battle.over; n++) { battle.sides[1].hp = 1; battle.cast(0, pick()); await until(() => battle.over || !battle.busy, 20000); }
+        check('组队：全队倒下才结算，数据按整队合计', battle.over?.winner === 0 && /剩余精灵0 \/ 2/.test($('rsides').textContent), $('rsides').textContent.slice(-60));
+        $('again').click(); await sleep(200); set('free', false);
+        const extra = mkSide(); battle.load(extra, x1); battle.teams[0].push(extra);   // 凑第三只（正常加不了重复的）：我方倒下时还剩两只，才会让自己挑
+        battle.sides[0].hp = 0; battle.fall(); const waiting = battle.need === 0 && battle.busy; battle.ui(); document.querySelectorAll('.hp .team button')[2].click();
+        check('组队：我方倒下后自己挑下一只', waiting && battle.need < 0 && battle.sides[0] === extra, `need ${battle.need}`);
+        await until(() => !battle.busy, 15000); await followLink({ vs: [[String(x1.id), String(x0.id)], [String(x0.id)]] });
+        check('组队：按地址摆出整队', battle.teams.map(t => t.map(m => m.item.id).join()).join('/') === `${x1.id},${x0.id}/${x0.id}` && battle.sides[0].item === x1, battle.teams.map(t => t.map(m => m.item.id).join()).join('/'));
+        await until(() => !battle.busy, 15000); set('free', true); }
       $('bzen').click(); check('对战里全屏', document.body.classList.contains('zen') && $('bzen').classList.contains('on')); $('bzen').click();
       await until(() => !battle.busy, 15000); $('free').checked = false; $('free').onchange({ target: $('free') }); await setMode('view');
     },
