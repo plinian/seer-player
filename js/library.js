@@ -275,17 +275,31 @@ function renderLinks(item, box) {
   if (skins.length) row('皮肤', [btn(base, '原版'), ...skins.map(sid => btn(sid, DATA.skins[sid][0]))]);
 }
 /* ---------- 资料面板：还没导入的精灵没有动画，但名称、属性、种族值、技能和魂印是内置的，点开先看资料，不用先下载 ---------- */
-function closePeek() { if (!state.peek) return; state.peek = null; $('peek').hidden = true; idleTitle(); }
-addEventListener('keydown', e => { if (e.key === 'Escape') closePeek(); });
+let peekFrom = null, shut = false;   // peekFrom：打开资料前在哪个页签（手机上关掉要回去）；shut：正在整个关掉，退到的那一格即使还是资料也不再打开
+function closePeek() { if (!state.peek) return; state.peek = peekFrom = null; $('peek').hidden = true; idleTitle(); }
+// × 和 Esc：退回打开资料之前的那一格历史，地址里的编号跟着去掉（不然刷新又弹出来），手机上回到原来的页签
+function shutPeek() { if (!state.peek) return; const from = peekFrom, n = history.state?.peek; closePeek(); setTab(from); shut = true; if (n) history.go(-n); else onPop(); }
+// 浏览器的后退 / 前进、手改地址：先收起资料，再按地址走（上一只的资料、已导入的精灵，或什么都不开）
+function onPop() {
+  const from = peekFrom; closePeek(); link = null; let t = readLink();
+  if (shut && t && !linkReady(t)) { history.replaceState(null, '', location.pathname + location.search); t = null; }
+  shut = false;
+  if (t) followLink(t);
+  if (state.peek) peekFrom = from || peekFrom; else if (from) setTab(from);   // 退到的不是另一只的资料：回到打开资料前的页签
+}
+addEventListener('popstate', onPop);
+addEventListener('keydown', e => { if (e.key === 'Escape') shutPeek(); });
 function peek(id) {
   id = String(id); const pi = petInfo(id); if (!pi) return focusSearch(id);
+  if (!state.peek) peekFrom = document.body.classList.contains('tab-list') ? 'list' : 'play';
   closeShow(); showGallery(false); setTab('play');
   const box = $('peek'), el = (tag, className = '', textContent = '') => Object.assign(document.createElement(tag), { className, textContent });
   const sec = (title, ...nodes) => { const s = el('section'); s.append(el('h3', '', title), ...nodes); box.appendChild(s); return s; };
   if (state.peek !== id) box.scrollTop = 0;
   state.peek = id; box.hidden = false; box.textContent = '';
-  $('title').textContent = `资料 ${id} ${petName(id) || ''}`; history.replaceState(null, '', '#' + id); link = readLink();   // 地址带上这只：能分享给别人，导入后也会自动打开
-  const sk = DATA.skins[id], tkeys = (DATA.types[pi.type] || []).slice(1), head = el('header'), tags = el('p', 'tags'), x = Object.assign(el('button', 'x', '×'), { title: '关闭（Esc）', onclick: closePeek });
+  $('title').textContent = `资料 ${id} ${petName(id) || ''}`; if (location.hash !== '#' + id) history.pushState({ peek: (history.state?.peek || 0) + 1 }, '', '#' + id);   // 新开一格历史并记下连开了几只：浏览器后退是回上一只或收起资料，而不是离开网站
+  link = readLink();   // 地址带上这只：能分享给别人，导入后也会自动打开
+  const sk = DATA.skins[id], tkeys = (DATA.types[pi.type] || []).slice(1), head = el('header'), tags = el('p', 'tags'), x = Object.assign(el('button', 'x', '×'), { title: '关闭（Esc）', onclick: shutPeek });
   (typeName(pi.type) || '').split(' ').filter(Boolean).forEach((t, i) => { const e = el('i', 't', t); e.style.background = TYPE_COLOR[tkeys[i]] || ''; tags.appendChild(e); });
   for (const t of petMarks(id)) tags.appendChild(el('i', '', t));
   head.append(el('small', '', `${sk ? '皮肤 · 原精灵 ' + (DATA.pets[sk[1]]?.[0] || sk[1]) : '精灵'} · No.${id}`), el('h2', '', petName(id) || id), tags);
