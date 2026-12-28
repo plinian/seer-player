@@ -48,8 +48,10 @@
       <div id="turn"><span></span><i></i><span></span><b></b></div>
       <div class="hp r"><img class="ava" alt=""><div><b></b><i><s></s><small></small></i></div><u></u></div>
     </div>
+    <div id="peek" hidden></div>
     <div id="hint"><div>
       <h2>还没有动画，两步开始</h2>
+      <p class="lead"><span>想先随便看看？点<span class="d">左侧列表</span><span class="m">「精灵库」</span>里任意一只精灵，直接看它的属性、种族值、技能和魂印，不用下载。</span></p>
       <section class="dlstep"><i></i><div><b>挑一只精灵，下载它的资源包</b>在<span class="d">左侧列表</span><span class="m">「精灵库」</span>里挑，或搜索名称 / ID，点右边的「下载」
         <p><button id="gosearch"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>搜索精灵</button>试试<button class="eg">雷伊</button><button class="eg">盖亚</button><button class="eg">布布</button></p>
       </div></section>
@@ -107,7 +109,7 @@
 <div id="toast" hidden></div>
 <div id="chart" class="dlg" hidden><div>
   <header><b>属性克制表</b><small>点表头的属性，算它挨打是几倍</small><button id="chartx" title="关闭">×</button></header>
-  <div class="calc">防守方的属性<select id="cdef1"></select><select id="cdef2"></select><div id="calcout"></div></div>
+  <div class="calc">防守方的属性<select id="cdef1"></select><select id="cdef2"></select><div id="calcout" class="weak"></div></div>
   <div id="chartlegend"><i class="x2">克制 ×2</i><i class="xh">微弱 ×½</i><i class="x0">无效 ×0</i><span>空格是 1 倍</span><span id="chartread"></span></div>
   <div id="chartwrap"><div id="chartgrid"></div></div>
 </div></div>
