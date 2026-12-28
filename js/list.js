@@ -349,7 +349,6 @@ async function followLink(t = readLink()) {
   const k = t.seq ? state.player?.seqs.indexOf(t.seq) : 0;
   if (state.cur === item && k > 0 && k !== state.seq) pickSeq(k);
 }
-addEventListener('hashchange', () => followLink());
 // 拖放：支持文件和文件夹（递归）
 const walk = entry => new Promise(ok => {
   if (entry.isFile) return entry.file(f => { f._rel = entry.fullPath.replace(/^\//, ''); ok([f]); }, () => ok([]));   // 拖进来的文件夹：记下相对路径，之后好告诉用户它在哪
