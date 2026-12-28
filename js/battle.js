@@ -640,10 +640,10 @@ addEventListener('keydown', e => { if (e.key === 'Escape') $('dmg').hidden = tru
 /* 属性克制表 */
 const TYPES1 = Object.values(DATA.types).filter(v => v.length === 2);   // 单属性：[中文名, 英文名]
 const mulKeys = (a, defs) => { const m = defs.map(d => DATA.rel[a]?.[d] ?? 1); return m.length < 2 ? m[0] : m[0] === 2 && m[1] === 2 ? 4 : m.includes(0) ? (m[0] + m[1]) / 4 : (m[0] + m[1]) / 2; };   // 和 effect() 同一套双属性算法
-function chartCalc() {
-  const defs = [$('cdef1').value, $('cdef2').value].filter(Boolean), out = $('calcout'), groups = {}; out.innerHTML = '';
-  if (!defs.length) return;
-  for (const [cn, k] of TYPES1) { const m = mulKeys(k, [...new Set(defs)]); if (m !== 1) (groups[m] ??= []).push([cn, k]); }
+function chartCalc() { const defs = [...new Set([$('cdef1').value, $('cdef2').value].filter(Boolean))]; if (defs.length) weakRows(defs, $('calcout')); else $('calcout').textContent = ''; }
+function weakRows(defs, out) {   // 各属性打这组防守属性是几倍，按倍率分组；克制表下面的计算和资料面板共用
+  const groups = {}; out.textContent = '';
+  for (const [cn, k] of TYPES1) { const m = mulKeys(k, defs); if (m !== 1) (groups[m] ??= []).push([cn, k]); }
   for (const m of Object.keys(groups).map(Number).sort((x, y) => y - x)) { const d = document.createElement('div'); d.appendChild(Object.assign(document.createElement('b'), { textContent: '×' + m, className: m > 1 ? '' : m ? 'lo' : 'no' })); for (const [cn, k] of groups[m]) { const sp = Object.assign(document.createElement('span'), { textContent: cn }); sp.style.setProperty('--c', TYPE_COLOR[k] || '#5b6a8a'); d.appendChild(sp); } out.appendChild(d); }
   if (!out.children.length) out.textContent = '所有属性打它都是 1 倍';
 }
@@ -671,7 +671,7 @@ $('chart').onclick = e => { if (e.target === $('chart')) $('chart').hidden = tru
 addEventListener('keydown', e => { if (e.key === 'Escape') $('chart').hidden = true; });
 $('free').onchange = e => battle.free = e.target.checked;
 async function setMode(m) {
-  state.mode = m; document.body.classList.toggle('battle', m === 'battle');
+  closePeek(); state.mode = m; document.body.classList.toggle('battle', m === 'battle');
   document.querySelectorAll('.mode button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
   $('info').textContent = '';
   if (m === 'battle') {
