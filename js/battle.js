@@ -328,7 +328,7 @@ const battle = {
   choose(i) {
     const a = this.sides[i], t = this.sides[1 - i];
     const worth = sk => {
-      if (sk.cat !== 2) { const n = damage(a, t, sk, .92); return (n >= t.hp ? t.max * (2 + (sk.pri || 0) / 10) : n) * (sk.acc > 0 && sk.acc < 100 ? sk.acc / 100 : 1); }
+      if (sk.cat !== 2) { const n = damage(a, t, sk, .92); return (n >= t.hp + t.shield ? t.max * (2 + (sk.pri || 0) / 10) : n) * (sk.acc > 0 && sk.acc < 100 ? sk.acc / 100 : 1); }
       let v = 0, known = false;
       for (const { id, args: g } of parseFx(sk)) {
         if (!SIM.has(id)) continue; known = true;
@@ -625,10 +625,10 @@ $('fillbtn').onclick = () => battle.fill();
 function drawDmg() {
   const td = (tx, cls = '') => el('td', { textContent: tx, className: cls }), name = s => petName(s.item.id) || s.item.id;
   $('dmgout').replaceChildren(...battle.sides.map((a, i) => {
-    const t = battle.sides[1 - i], hits = n => Math.max(1, Math.ceil(t.hp / n)), pct = n => Math.round(n / t.max * 100) + '%';
+    const t = battle.sides[1 - i], hits = n => Math.max(1, Math.ceil((t.hp + t.shield) / n)), pct = n => Math.round(n / t.max * 100) + '%';
     const rows = a.skills.filter(sk => sk.cat !== 2).map(sk => {
       const lo = damage(a, t, sk, .85), hi = damage(a, t, sk, 1), eff = effect(sk.type, t.info.type);
-      return el('tr', { className: lo >= t.hp && lo ? 'ko' : '' }, td(sk.name), td('×' + eff, eff > 1 ? 'up' : eff < 1 ? 'down' : ''), td(`${lo} ~ ${hi}`), td(`${pct(lo)} ~ ${pct(hi)}`), td(`${damage(a, t, sk, .85, true)} ~ ${damage(a, t, sk, 1, true)}`), td(!hi ? '打不动' : hits(hi) === hits(lo) ? `${hits(lo)} 下` : `${hits(hi)} ~ ${hits(lo)} 下`));
+      return el('tr', { className: lo >= t.hp + t.shield && lo ? 'ko' : '' }, td(sk.name), td('×' + eff, eff > 1 ? 'up' : eff < 1 ? 'down' : ''), td(`${lo} ~ ${hi}`), td(`${pct(lo)} ~ ${pct(hi)}`), td(`${damage(a, t, sk, .85, true)} ~ ${damage(a, t, sk, 1, true)}`), td(!hi ? '打不动' : hits(hi) === hits(lo) ? `${hits(lo)} 下` : `${hits(hi)} ~ ${hits(lo)} 下`));
     });
     return el('section', { className: i ? 'r' : '' }, el('h5', {}, `${i ? '对方' : '我方'} ${name(a)} 打 ${name(t)}`, el('small', { textContent: `体力 ${t.hp} / ${t.max}` })),
       el('table', {}, el('tr', {}, ...['技能', '克制', '伤害', '占体力上限', '暴击时', '打倒还要'].map(h => el('th', { textContent: h }))), ...rows));
