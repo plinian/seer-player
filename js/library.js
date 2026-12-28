@@ -18,7 +18,7 @@ for (const k of ['moves', 'pri', 'fx', 'learn', 'soul', 'tags']) DATA[k] ||= {};
 function useMoves() {   // data-moves.js 到了：并进来（用户自己导入的技能名留着），再把已经画出来、用到技能的地方补一遍
   const m = window.SEER_MOVES; if (!m || DATA.learn === m.learn) return;
   Object.assign(DATA, { moves: { ...DATA.moves, ...m.moves }, pri: m.pri, fx: m.fx, learn: m.learn, soul: m.soul || {}, tags: m.tags || {} });
-  if (state.mode === 'battle') { battle.sides.forEach(s => { if (s.p) s.skills = buildSkills(s.p, s.item.id); }); battle.ui(); }
+  if (state.mode === 'battle') { battle.teams.flat().forEach(s => s.skills = buildSkills(s.p, s.item.id)); battle.ui(); }
   else if (state.cur && state.player) { const seq = state.seq; open(state.cur).then(() => state.player && seq < state.player.seqs.length && pickSeq(seq)); }
 }
 const CAT = ['物理', '特殊', '属性'];
@@ -208,9 +208,9 @@ async function loadData(item) {
 const recent = [];
 function touch(item) {
   const i = recent.indexOf(item); if (i >= 0) recent.splice(i, 1); recent.push(item);
-  const inUse = x => x === state.cur || battle.sides.some(s => s.item === x) || !!state.show?.pins?.includes(x) || x === deskItem;
+  const inUse = x => x === state.cur || battle.teams.flat().some(s => s.item === x) || !!state.show?.pins?.includes(x) || x === deskItem;
   for (let k = 0; recent.length > 6 && k < recent.length;) {
-    const x = recent[k]; if (inUse(x)) { k++; continue; }
+    const x = recent[k]; if (x === item || inUse(x)) { k++; continue; }   // 刚解析的这只也留着：对战组队时在用的不止 6 只，轮到它时它还没进队
     x.player?.dispose?.(); x.player = x.data = null; recent.splice(k, 1);
   }
 }

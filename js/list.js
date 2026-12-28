@@ -48,7 +48,7 @@ $('ftype').onchange = e => { filt.type = e.target.value; $('list').scrollTop = 0
 $('fmine').onchange = e => { filt.mine = e.target.checked; $('list').scrollTop = 0; renderList(); };
 const DL = '<svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"/></svg>';
 function libRow(x) {   // 已导入的一行
-  const vs = state.mode === 'battle', me = vs && battle.sides[0].item === x, foe = vs && battle.sides[1].item === x;
+  const vs = state.mode === 'battle', me = vs && battle.teams[0].some(m => m.item === x), foe = vs && battle.teams[1].some(m => m.item === x);
   const e = document.createElement('div'); e.className = 'item' + (vs ? (me ? ' on me' : '') + (foe ? ' on foe' : '') : x === state.cur ? ' on' : '');
   e.innerHTML = `<img class="th" alt=""><span></span>${me || foe ? `<em>${me && foe ? '双方' : me ? '我方' : '对方'}</em>` : ''}<button class="dl fav${favs.has(keyOf(x)) ? ' on' : ''}" title="收藏 / 取消收藏">${STAR}</button><button class="dl save" title="下载到本地（之后可以重新导入）">${DL}</button><button class="dl rm" title="从列表里移除（不会删除你电脑上的文件）"><svg viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>`;
   rowText(e.children[1], x.id, '', x.kind === 'cloth'); e.title = `${label(x)}\n本地文件：${fileLabel(x)}`;
@@ -67,7 +67,7 @@ function removeItem(x) {
   library.delete(x.kind + ':' + x.id);
   const r = recent.indexOf(x); if (r >= 0) recent.splice(r, 1);
   if (![...library.values()].some(y => y.file === x.file)) store('readwrite', st => st.delete(x.file.name)).catch(() => {});   // 一个资源包里可能有多个动画，都移除了才删存储
-  battle.sides.forEach((sd, k) => { if (sd.item === x) battle.sides[k] = mkSide(); });
+  battle.forget(x);
   const wasCur = state.cur === x;
   if (wasCur) { state.cur = state.player = null; }
   x.player?.dispose?.(); x.player = x.data = null;
@@ -109,7 +109,7 @@ function renderList() {
   const group = (ids, make) => { let shown; for (const id of ids) { const sk = DATA.skins[id], sub = !!sk && shown === String(sk[1]); if (!sk) shown = String(id); count++; rows.push(() => { const e = make(id); if (sub) e.classList.add('sub'); return e; }); } };
   if (state.mode === 'battle' && [...library.values()].some(x => x.kind === 'pet')) {   // 对战时说明点列表会换哪一方
     const foe = battle.active === 1;
-    rows.push(() => Object.assign(document.createElement('div'), { className: foe ? 'hint foe' : 'hint', innerHTML: `点一只精灵，换上 <b>${foe ? '对方' : '我方'}</b>。要换另一方，先点舞台上它的血条。` }));
+    rows.push(() => Object.assign(document.createElement('div'), { className: foe ? 'hint foe' : 'hint', innerHTML: battle.add ? `点一只精灵，加进 <b>${foe ? '对方' : '我方'}</b> 的队伍（最多 6 只）。加完点血条下的「完成」。` : `点一只精灵，换上 <b>${foe ? '对方' : '我方'}</b>。要换另一方，先点舞台上它的血条；要组队，点血条下的「编队」。` }));
   }
   if (!q && !filt.type && !filt.cat && !filt.fav && state.mode === 'view') {   // 最近查看的几只，方便来回切
     const xs = viewed.map(k => library.get(k)).filter(Boolean).slice(0, 6);
@@ -308,19 +308,19 @@ if (!window.showDirectoryPicker) document.body.classList.add('nowatch');
 else store('readonly', s => s.get('watch'), 'kv').then(async d => { if (!d) return; if (await d.queryPermission({ mode: 'read' }) === 'granted') await watchUse(d); else { watch.ask = d; watchUI(); } }).catch(() => {});
 watchUI(); setInterval(watchScan, 4000);
 
-/* ---------- 地址记住当前状态：预览是 #4766 或 #4766/sa（装扮写成 #cloth:123），对战是 #vs/我方编号/对方编号（空位写 -）。
+/* ---------- 地址记住当前状态：预览是 #4766 或 #4766/sa（装扮写成 #cloth:123），对战是 #vs/我方编号/对方编号（空位写 -；一队有几只就用逗号隔开，最多 6 只）。
    刷新页面或把地址发给别人，打开后回到同一只精灵、同一个模式；目标还没导入时先提示一句，等导入后自动打开 ---------- */
 let link = null;   // 地址指向、但还没导入的目标
 const readLink = () => {
   if (location.hash === '#gallery') return { gallery: true };
-  const h = location.hash.slice(1), v = h.match(/^vs\/(\d{1,10}|-)\/(\d{1,10}|-)$/), m = h.match(/^(?:(pet|cloth):)?(\d{1,10})(?:\/(\w{1,40}))?$/);
-  return v ? { vs: [v[1], v[2]].map(x => x === '-' ? null : x) } : m && { kind: m[1] || 'pet', id: m[2], key: (m[1] || 'pet') + ':' + m[2], seq: m[3] };
+  const h = location.hash.slice(1), v = h.match(/^vs\/((?:\d{1,10},){0,5}\d{1,10}|-)\/((?:\d{1,10},){0,5}\d{1,10}|-)$/), m = h.match(/^(?:(pet|cloth):)?(\d{1,10})(?:\/(\w{1,40}))?$/);
+  return v ? { vs: [v[1], v[2]].map(x => x === '-' ? [] : x.split(',')) } : m && { kind: m[1] || 'pet', id: m[2], key: (m[1] || 'pet') + ':' + m[2], seq: m[3] };
 };
-const linkReady = t => t.gallery ? true : t.vs ? t.vs.every(id => !id || library.has('pet:' + id)) : library.has(t.key);
+const linkReady = t => t.gallery ? true : t.vs ? t.vs.flat().every(id => library.has('pet:' + id)) : library.has(t.key);
 function writeLink() {
   if (state.gallery) return void history.replaceState(null, '', '#gallery');
   let h;
-  if (state.mode === 'battle') h = 'vs/' + battle.sides.map(s => s.item?.id || '-').join('/');
+  if (state.mode === 'battle') h = 'vs/' + battle.teams.map(t => t.map(m => m.item.id).join(',') || '-').join('/');
   else { const x = state.cur, p = state.player; if (!x || !p) return; h = (x.kind === 'pet' ? '' : x.kind + ':') + x.id + (state.seq ? '/' + p.seqs[state.seq] : ''); }
   history.replaceState(null, '', '#' + h);
 }
@@ -329,15 +329,15 @@ async function followLink(t = readLink()) {
   if (t.gallery) { link = null; return showGallery(true); }
   showGallery(false);
   if (!linkReady(t)) {
-    link = t; const id = t.vs ? t.vs.find(x => x && !library.has('pet:' + x)) : t.id, pet = t.vs || t.kind === 'pet';
+    link = t; const id = t.vs ? t.vs.flat().find(x => !library.has('pet:' + x)) : t.id, pet = t.vs || t.kind === 'pet';
     return void ($('info').textContent = `地址里的 ${pet && petName(id) || id} 还没导入` + (pet && HASH?.pets[id] ? '，可以在左侧搜索它并下载，导入后会自动打开' : ''));
   }
   link = null;
   if (t.vs) {   // 对战：两边按地址摆好再进对战模式
-    const items = t.vs.map(id => id ? library.get('pet:' + id) : null);
-    if (state.mode === 'battle' && items.every((x, i) => x === battle.sides[i].item)) return;
-    try { for (const x of items) if (x) await prepare(x); } catch (e) { return void ($('info').textContent = `解析失败：${e.message}`); }
-    items.forEach((x, i) => x && battle.sides[i].item !== x && battle.assign(x, i));
+    if (state.mode === 'battle' && JSON.stringify(t.vs) === JSON.stringify(battle.teams.map(tm => tm.map(m => String(m.item.id))))) return;
+    await loadText(); Object.assign(battle, { add: false, attacker: -1, teams: [[], []], sides: [mkSide(), mkSide()] });
+    try { for (const [i, ids] of t.vs.entries()) for (const id of ids) { const x = library.get('pet:' + id); await prepare(x); battle.join(x, i); } }   // 一只一只来：先都解析完再上场的话，早解析的会被当成没在用的释放掉
+    catch (e) { return void ($('info').textContent = `解析失败：${e.message}`); }
     if (state.mode !== 'battle') await setMode('battle'); else writeLink();
     return;
   }
