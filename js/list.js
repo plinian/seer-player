@@ -93,10 +93,10 @@ function removeItem(x) {
 }
 function getRow(id) {   // 还没导入的一行：官方地址的下载链接
   const mb = (HASH.pets[id][1] / 1048576).toFixed(1) + ' MB', a = document.createElement('a'); a.className = 'item get'; a.href = petUrl(id); a.target = '_blank'; a.rel = 'noopener noreferrer'; a.download = '';
-  a.title = `${petName(id) || id}\n从官方地址下载这一只的资源包（${mb}），文件名是 ${HASH.pets[id][0]}`;
+  a.title = `${petName(id) || id}\n点这一行看资料；点「下载」从官方地址下载这一只的资源包（${mb}），文件名是 ${HASH.pets[id][0]}`;
   a.innerHTML = `<i></i><span></span><b>${DL}下载</b>`;
   a.firstChild.style.background = typeColor(petInfo(id)?.type) || ''; rowText(a.children[1], id, mb);
-  a.addEventListener('click', () => askPick(id));   // 不拦下载，只是顺手提示下一步
+  a.addEventListener('click', ev => { if (a.lastChild.contains(ev.target)) return askPick(id); ev.preventDefault(); peek(id); });   // 点「下载」不拦，只顺手提示下一步；点别处先看资料
   return a;
 }
 function renderList() {
@@ -129,7 +129,7 @@ function renderList() {
     head(`可下载（${found.length}）${plain ? ' · 新的在前' : ''}`);
     const news = HASH.news?.[0];   // 最近一次更新多了哪些，点一下筛出来
     if (plain && !filt.cat && news && !$('fcat').hidden) rows.push(() => Object.assign(document.createElement('div'), { className: 'hint go', innerHTML: `${newsDate(news.version)}更新，新增 <b>${news.ids.length}</b> 只精灵和皮肤　<b>查看 ›</b>`, onclick: () => { $('fcat').value = news.version; $('fcat').onchange({ target: $('fcat') }); } }));
-    if (plain && !library.size) rows.push(() => Object.assign(document.createElement('div'), { className: 'hint', innerHTML: '点 <b>下载</b> 从官方地址取回资源包，再<span class="d">把下载到的文件拖进页面</span><span class="m">点底部弹出的「选择文件」选中它</span>。' }));
+    if (plain && !library.size) rows.push(() => Object.assign(document.createElement('div'), { className: 'hint', innerHTML: '点精灵先看资料（属性、种族值、技能、魂印）。看动画：点 <b>下载</b> 从官方地址取回资源包，再<span class="d">把下载到的文件拖进页面</span><span class="m">点底部弹出的「选择文件」选中它</span>。' }));
     group(found, getRow);
   }
   const tail = Object.assign(document.createElement('div'), { className: 'empty' }); L.appendChild(tail);
@@ -177,12 +177,13 @@ function renderGallery() {
   const grow = () => { const f = document.createDocumentFragment(); for (const x of items.slice(n, n += 90)) f.appendChild(galleryCard(x, key)); G.appendChild(f); galleryMore = n < items.length ? grow : null; };
   grow();
 }
+const idleTitle = () => $('title').textContent = state.mode === 'battle' ? '对战模式' : state.player ? state.title : '未选择动画';   // 图鉴、资料面板关掉后，标题回到原来的
 function showGallery(v) {
   if (v === !!state.gallery && !v) return;
   state.gallery = v; document.body.classList.toggle('gallery', v); $('gallery').hidden = !v;
   document.querySelectorAll('.mode button').forEach(b => b.classList.toggle('on', b.dataset.m === (v ? 'gallery' : state.mode)));
   if (v) { $('gallery').style.top = document.querySelector('.top').offsetHeight + 'px'; setTab('play'); $('tip').hidden = true; $('title').textContent = '图鉴'; renderGallery(); }
-  else $('title').textContent = state.mode === 'battle' ? '对战模式' : state.player ? state.title : '未选择动画';
+  else idleTitle();
   writeLink();
 }
 addEventListener('resize', () => { if (state.gallery) $('gallery').style.top = document.querySelector('.top').offsetHeight + 'px'; });
@@ -330,6 +331,7 @@ async function followLink(t = readLink()) {
   showGallery(false);
   if (!linkReady(t)) {
     link = t; const id = t.vs ? t.vs.flat().find(x => !library.has('pet:' + x)) : t.id, pet = t.vs || t.kind === 'pet';
+    if (!t.vs && pet && petInfo(id)) return peek(id);   // 有数据的先给资料看，导入后照样自动打开
     return void ($('info').textContent = `地址里的 ${pet && petName(id) || id} 还没导入` + (pet && HASH?.pets[id] ? '，可以在左侧搜索它并下载，导入后会自动打开' : ''));
   }
   link = null;

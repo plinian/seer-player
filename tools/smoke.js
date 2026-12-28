@@ -93,6 +93,20 @@ async function inPage(petIds, only) {
       check('克制表：火打草是克制', cell('火', '草').classList.contains('x2')); check('克制表：电打地面无效', cell('电', '地面').classList.contains('x0'));
       check('克制表行列对齐', G.children.length === (N + 1) * (N + 1), G.children.length); $('chart').hidden = true;
     },
+    async 资料面板() {   // 没导入的精灵：点行看资料，点「下载」才下载
+      const cur = state.cur, hash = location.hash, id = Object.keys(HASH.pets).find(k => !library.has('pet:' + k) && petInfo(k)?.hp && movesOf(petInfo(k)).length > 3 && (soulOf(k) || !Object.keys(DATA.soul).length)), P = $('peek');   // 整套跑时前面的「技能数据晚到」会把魂印词条清掉，那时不挑有魂印的
+      $('q').value = petName(id); renderList(); let row; while (!(row = [...document.querySelectorAll('#list a.item.get')].find(a => a.href === petUrl(id))) && listMore) listMore();   // 列表是分批画的，没画到就接着画
+      if (!row) { $('q').value = ''; renderList(); return check('列表里有没导入的那一行', false, `${id} ${petName(id)} mine=${filt.mine} fav=${filt.fav} 行数=${document.querySelectorAll('#list a.item.get').length}`); }
+      const click = el => { let pv; document.addEventListener('click', e => { pv = e.defaultPrevented; e.preventDefault(); }, { once: true }); el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); return pv; };   // 记下页面有没有拦住默认动作，再拦掉，免得真去下载
+      check('点没导入的精灵：不下载，出资料面板', click(row.children[1]) === true && !P.hidden && P.querySelector('h2').textContent === petName(id), id + ' ' + P.querySelector('h2')?.textContent);
+      check('资料面板：种族值、挨打倍率、魂印、技能都有', P.querySelectorAll('.stats div').length === 6 && P.querySelectorAll('.weak b').length > 0 && !!P.querySelector('.soul') === !!soulOf(id) && P.querySelectorAll('.moves .skill').length === movesOf(petInfo(id)).length, `${P.querySelectorAll('.stats div').length} / ${P.querySelectorAll('.weak b').length} / ${P.querySelectorAll('.moves .skill').length}`);
+      check('资料面板：有下载入口，地址带上这只', P.querySelector('.get a')?.href === petUrl(id) && location.hash === '#' + id && $('title').textContent.includes(petName(id)), location.hash);
+      $('toast').hidden = true; check('点「下载」照常下载并提示下一步', click(row.lastChild) === false && !$('toast').hidden, $('toast').textContent); $('toast').hidden = true;
+      dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); check('Esc 关掉资料面板，标题还原', P.hidden && !state.peek && $('title').textContent === state.title, $('title').textContent);
+      await followLink({ kind: 'pet', id, key: 'pet:' + id }); check('地址指向没导入的精灵：直接出资料', !P.hidden && state.peek === id);
+      link = null; await open(cur); await until(() => state.player && state.cur === cur); check('打开已导入的精灵时资料面板收起', P.hidden);
+      $('q').value = ''; renderList(); history.replaceState(null, '', hash);
+    },
     async 对战() {
       await setMode('battle'); for (const [id, i] of petIds.map((id, i) => [id, i])) { const x = library.get('pet:' + id); await prepare(x); battle.assign(x, i); }
       await until(() => battle.sides.every(s => s.p) && !battle.busy, 12000);
