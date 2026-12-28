@@ -98,11 +98,15 @@ async function inPage(petIds, only) {
       $('q').value = petName(id); renderList(); let row; while (!(row = [...document.querySelectorAll('#list a.item.get')].find(a => a.href === petUrl(id))) && listMore) listMore();   // 列表是分批画的，没画到就接着画
       if (!row) { $('q').value = ''; renderList(); return check('列表里有没导入的那一行', false, `${id} ${petName(id)} mine=${filt.mine} fav=${filt.fav} 行数=${document.querySelectorAll('#list a.item.get').length}`); }
       const click = el => { let pv; document.addEventListener('click', e => { pv = e.defaultPrevented; e.preventDefault(); }, { once: true }); el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); return pv; };   // 记下页面有没有拦住默认动作，再拦掉，免得真去下载
+      setTab('list');
       check('点没导入的精灵：不下载，出资料面板', click(row.children[1]) === true && !P.hidden && P.querySelector('h2').textContent === petName(id), id + ' ' + P.querySelector('h2')?.textContent);
       check('资料面板：种族值、挨打倍率、魂印、技能都有', P.querySelectorAll('.stats div').length === 6 && P.querySelectorAll('.weak b').length > 0 && !!P.querySelector('.soul') === !!soulOf(id) && P.querySelectorAll('.moves .skill').length === movesOf(petInfo(id)).length, `${P.querySelectorAll('.stats div').length} / ${P.querySelectorAll('.weak b').length} / ${P.querySelectorAll('.moves .skill').length}`);
       check('资料面板：有下载入口，地址带上这只', P.querySelector('.get a')?.href === petUrl(id) && location.hash === '#' + id && $('title').textContent.includes(petName(id)), location.hash);
       $('toast').hidden = true; check('点「下载」照常下载并提示下一步', click(row.lastChild) === false && !$('toast').hidden, $('toast').textContent); $('toast').hidden = true;
       dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); check('Esc 关掉资料面板，标题还原', P.hidden && !state.peek && $('title').textContent === state.title, $('title').textContent);
+      await until(() => location.hash === hash); check('关掉资料面板：地址回到打开之前，回到精灵库页签', location.hash === hash && P.hidden && document.body.classList.contains('tab-list'), location.hash);
+      setTab('list'); click(row.children[1]); const depth = history.state?.peek; history.back(); await until(() => P.hidden);
+      check('浏览器后退：收起资料面板，留在站内并回到精灵库页签', depth === 1 && P.hidden && !state.peek && location.hash === hash && document.body.classList.contains('tab-list'), depth + ' ' + location.hash);
       await followLink({ kind: 'pet', id, key: 'pet:' + id }); check('地址指向没导入的精灵：直接出资料', !P.hidden && state.peek === id);
       link = null; await open(cur); await until(() => state.player && state.cur === cur); check('打开已导入的精灵时资料面板收起', P.hidden);
       $('q').value = ''; renderList(); history.replaceState(null, '', hash);
