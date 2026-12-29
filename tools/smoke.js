@@ -279,7 +279,7 @@ async function inPage(petIds, only) {
   // 转发脚本（worker.mjs）：线上由 Cloudflare 跑，这里直接调它，把它去官方取文件的那一步换成读本地的两只。先单独查它的几条限制，再挂到下面的本地服务上给页面用
   const relay = (await import(require('url').pathToFileURL(path.join(ROOT, 'worker.mjs')))).default, real = fetch, asked = [], H = hashes.pets[PETS[0]][0], side = [];
   globalThis.fetch = async (url, init) => { if (!String(url).startsWith('https://newseer.61.com/')) return real(url, init); asked.push(String(url)); const id = PETS.find(id => String(url).endsWith('/' + hashes.pets[id][0])); return id ? new Response(fs.readFileSync(pets[id])) : new Response(null, { status: 404 }); };
-  const ask = (p, { method = 'GET', site = 'same-origin', env = { PKG_LIMIT: { limit: async () => ({ success: true }) } } } = {}) => relay.fetch(new Request('http://x' + p, { method, headers: site ? { 'sec-fetch-site': site } : {} }), env);
+  const ask = (p, { method = 'GET', site = 'same-origin', ip, env = { PKG_LIMIT: { limit: async () => ({ success: true }) } } } = {}) => relay.fetch(new Request('http://x' + p, { method, headers: { ...site && { 'sec-fetch-site': site }, ...ip && { 'cf-connecting-ip': ip } } }), env);
   { const tell = (name, ok, detail = '') => side.push({ name: '转发脚本：' + name, ok: !!ok, detail: String(detail) });
     const bad = await Promise.all(['/pkg/' + H.slice(1), '/pkg/' + H + '0', '/pkg/' + H.toUpperCase(), '/pkg/../' + H, '/pkg/' + H + '/x', '/pkg/x/' + H, '/other', '/pkg/' + H.replace(/.$/, '%2f')].map(p => ask(p)));
     tell('文件名不是 32 位十六进制的一律 404，不去官方', bad.every(r => r.status === 404) && !asked.length, bad.map(r => r.status) + ' ' + asked);
@@ -287,6 +287,8 @@ async function inPage(petIds, only) {
     tell('只收 GET、只给本站页面、超过限额不取，都不去官方', post.status === 405 && cross.status === 403 && bare.status === 403 && limited.status === 429 && !asked.length, [post.status, cross.status, bare.status, limited.status] + ' ' + asked);
     const ok = await ask('/pkg/' + H), body = Buffer.from(await ok.arrayBuffer());
     tell('正常：只去官方精灵动画目录取同名文件，原样转回，带长缓存且不开跨域', ok.status === 200 && asked.join() === `${BASE}PetAnimPackage/${H}` && body.equals(fs.readFileSync(pets[PETS[0]])) && /immutable/.test(ok.headers.get('cache-control')) && !ok.headers.has('access-control-allow-origin') && ok.headers.get('cross-origin-resource-policy') === 'same-origin', `${ok.status} ${asked} ${ok.headers.get('cache-control')}`);
+    const burst = [], was = asked.length; for (let i = 0; i < 31; i++) burst.push((await ask('/pkg/' + H, { ip: '203.0.113.7' })).status); const other = await ask('/pkg/' + H, { ip: '203.0.113.8' });
+    tell('官方限额放行时自己也数：同一个 IP 一分钟第 31 个起 429 且不去官方，别的 IP 不受影响', burst.slice(0, 30).every(c => c === 200) && burst[30] === 429 && asked.length - was === 31 && other.status === 200, burst.slice(28) + ' ' + other.status + ' ' + (asked.length - was));
     const miss = await ask('/pkg/' + '0'.repeat(32)); tell('官方没有这个文件：502（404 留给「这里没有转发」）', miss.status === 502, miss.status); }
   // 本地起一个只读的静态服务
   const server = http.createServer(async (req, res) => {
