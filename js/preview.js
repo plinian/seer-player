@@ -47,7 +47,7 @@ function setZoom(z, cx = 0, cy = 0) {   // cx, cy：缩放中心相对舞台中�
 }
 const resetZoom = () => { state.pan = [0, 0]; state.zoom = 1; setZoom(1); };
 {
-  const st = $('stage'), ok = e => state.mode === 'view' && state.view === 'anim' && state.player && !e.target.closest('#zoom, #views'); let drag = null;
+  const st = $('stage'), ok = e => state.mode === 'view' && state.view === 'anim' && state.player && !e.target.closest('#zoom, #views, #peek'); let drag = null;   // 资料面板盖在舞台上：上面的滚轮和拖动是它自己的滚动，不是缩放底下的动画
   st.addEventListener('wheel', e => {
     if (!ok(e) || e.target.closest('#moves')) return; e.preventDefault();   // 技能面板上的滚轮留给它自己滚动
     const r = st.getBoundingClientRect(), d = devicePixelRatio;

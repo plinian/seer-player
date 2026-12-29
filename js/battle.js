@@ -630,7 +630,7 @@ function drawDmg() {
       const lo = damage(a, t, sk, .85), hi = damage(a, t, sk, 1), eff = effect(sk.type, t.info.type);
       return el('tr', { className: lo >= t.hp + t.shield && lo ? 'ko' : '' }, td(sk.name), td('×' + eff, eff > 1 ? 'up' : eff < 1 ? 'down' : ''), td(`${lo} ~ ${hi}`), td(`${pct(lo)} ~ ${pct(hi)}`), td(`${damage(a, t, sk, .85, true)} ~ ${damage(a, t, sk, 1, true)}`), td(!hi ? '打不动' : hits(hi) === hits(lo) ? `${hits(lo)} 下` : `${hits(hi)} ~ ${hits(lo)} 下`));
     });
-    return el('section', { className: i ? 'r' : '' }, el('h5', {}, `${i ? '对方' : '我方'} ${name(a)} 打 ${name(t)}`, el('small', { textContent: `体力 ${t.hp} / ${t.max}` })),
+    return el('section', { className: i ? 'r' : '' }, el('h5', {}, `${i ? '对方' : '我方'} ${name(a)} 打 ${name(t)}`, el('small', { textContent: `体力 ${t.hp} / ${t.max}` + (t.shield ? ` · 护盾 ${t.shield}` : '') })),
       el('table', {}, el('tr', {}, ...['技能', '克制', '伤害', '占体力上限', '暴击时', '打倒还要'].map(h => el('th', { textContent: h }))), ...rows));
   }));
 }
