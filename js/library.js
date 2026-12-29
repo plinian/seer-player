@@ -198,6 +198,11 @@ function parseManifest(u8) {   // YooAsset 1.5.x 清单，和 tools/manifest.js 
   return { name, version, pets };
 }
 const petUrl = id => HASH?.pets[id] && `${BASE}${HASH.name}/${HASH.pets[id][0]}`;
+// 转发：线上另有一层 /pkg/<文件名>（worker.mjs）替页面把官方资源包取回来，点一下就能播放，不用下载再拖进来。
+// 本地双击打开、别处托管时没有这一层：试一次拿到 404 就记下，之后照旧只给下载链接
+let relay = location.protocol !== 'file:';
+const grabbing = new Map();   // 正在取回的精灵：编号 → 进度
+const PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></svg>';
 
 // 导入时只识别不解析；真正用到某个动画时才把整个资源包读进来解析
 async function loadData(item) {
@@ -284,30 +289,38 @@ function onPop() {
   const from = peekFrom; closePeek(); link = null; let t = readLink();
   if (shut && t && !linkReady(t)) { history.replaceState(null, '', location.pathname + location.search); t = null; }
   shut = false;
-  if (t) followLink(t);
+  if (t) followLink(t); else { showGallery(false); if (state.mode === 'battle') setMode('view'); }   // 退到的那一格什么都没开：开资料之后才进的图鉴、对战也一起退出，不然地址变了画面没变
   if (state.peek) peekFrom = from || peekFrom; else if (from) setTab(from);   // 退到的不是另一只的资料：回到打开资料前的页签
 }
 addEventListener('popstate', onPop);
 addEventListener('keydown', e => { if (e.key === 'Escape') shutPeek(); });
 function peek(id) {
   id = String(id); const pi = petInfo(id); if (!pi) return focusSearch(id);
-  if (!state.peek) peekFrom = document.body.classList.contains('tab-list') ? 'list' : 'play';
+  const vs = state.mode === 'battle', was = state.peek;
+  if (!was) peekFrom = document.body.classList.contains('tab-list') ? 'list' : 'play';
   closeShow(); showGallery(false); setTab('play');
   const box = $('peek'), el = (tag, className = '', textContent = '') => Object.assign(document.createElement(tag), { className, textContent });
   const sec = (title, ...nodes) => { const s = el('section'); s.append(el('h3', '', title), ...nodes); box.appendChild(s); return s; };
   if (state.peek !== id) box.scrollTop = 0;
   state.peek = id; box.hidden = false; box.textContent = '';
-  $('title').textContent = `资料 ${id} ${petName(id) || ''}`; if (location.hash !== '#' + id) history.pushState({ peek: (history.state?.peek || 0) + 1 }, '', '#' + id);   // 新开一格历史并记下连开了几只：浏览器后退是回上一只或收起资料，而不是离开网站
-  link = readLink();   // 地址带上这只：能分享给别人，导入后也会自动打开
+  $('title').textContent = `资料 ${id} ${petName(id) || ''}`; // 新开一格历史并记下连开了几只：浏览器后退是回上一只或收起资料，而不是离开网站。
+  // 对战时地址留给双方的队伍：只在打开时压一格、地址不变，也不把这只记成「导入后自动打开」
+  if (vs ? !was : location.hash !== '#' + id) history.pushState({ peek: (history.state?.peek || 0) + 1 }, '', vs ? location.href : '#' + id);
+  if (!vs) link = readLink();   // 地址带上这只：能分享给别人，导入后也会自动打开
   const sk = DATA.skins[id], tkeys = (DATA.types[pi.type] || []).slice(1), head = el('header'), tags = el('p', 'tags'), x = Object.assign(el('button', 'x', '×'), { title: '关闭（Esc）', onclick: shutPeek });
   (typeName(pi.type) || '').split(' ').filter(Boolean).forEach((t, i) => { const e = el('i', 't', t); e.style.background = TYPE_COLOR[tkeys[i]] || ''; tags.appendChild(e); });
   for (const t of petMarks(id)) tags.appendChild(el('i', '', t));
   head.append(el('small', '', `${sk ? '皮肤 · 原精灵 ' + (DATA.pets[sk[1]]?.[0] || sk[1]) : '精灵'} · No.${id}`), el('h2', '', petName(id) || id), tags);
   const get = el('div', 'get'), url = petUrl(id);
   if (url) {
-    const a = Object.assign(el('a'), { href: url, target: '_blank', rel: 'noopener noreferrer', download: '', onclick: () => askPick(id) });
-    a.innerHTML = DL; a.append('下载资源包，看它的动画', el('small', '', (HASH.pets[id][1] / 1048576).toFixed(1) + ' MB'));
-    get.append(a, el('span', '', '这一页是内置的资料。动画在官方的资源包里，下载后导入，就能播放、对战、导出动图'));
+    const a = Object.assign(el('a'), { href: url, target: '_blank', rel: 'noopener noreferrer', download: '', onclick: () => askPick(id) }), mb = (HASH.pets[id][1] / 1048576).toFixed(1) + ' MB';
+    if (relay) {   // 能转发：点一下取回并播放，下载链接退到说明里
+      const b = Object.assign(el('button'), { innerHTML: PLAY, onclick: () => grab(id) }), tip = el('span', '', `这一页是内置的资料。点「播放」从官方取回它的动画（${mb}），存在你的浏览器里，之后还能对战、导出动图。也可以`);
+      b.dataset.grab = id; b.append(grabbing.get(id) || '播放'); a.textContent = '下载资源包'; tip.append(a, '自己导入'); get.append(b, tip);
+    } else {
+      a.innerHTML = DL; a.append('下载资源包，看它的动画', el('small', '', mb));
+      get.append(a, el('span', '', '这一页是内置的资料。动画在官方的资源包里，下载后导入，就能播放、对战、导出动图'));
+    }
   } else get.append(el('span', '', '官方清单里暂时没有这只的资源包，只能看资料'));
   box.append(x, head, get);
   const stats = [['体力', pi.hp], ['攻击', pi.atk], ['防御', pi.def], ['特攻', pi.spa], ['特防', pi.spd], ['速度', pi.spe]].filter(s => s[1] > 0);
@@ -320,7 +333,7 @@ function peek(id) {
   const rel = el('div'); renderLinks({ kind: 'pet', id }, rel); if (rel.children.length) sec('进化和皮肤', rel);
   const soul = soulOf(id), ms = movesOf(pi);
   if (soul) box.appendChild(soulBox(soul));
-  if (ms.length) { const g = el('div', 'moves'); for (const m of ms) g.appendChild(Object.assign(skillCard(m, { detail: true, sub: moveSub(m) }), { tabIndex: -1 })); sec(`技能 · ${ms.length} 个`, g); }
+  if (ms.length) { const g = el('div', 'moves'); for (const m of ms) g.appendChild(Object.assign(skillCard(m, { detail: true, sub: moveSub(m) }), { disabled: true })); sec(`技能 · ${ms.length} 个`, g); }
   if (!window.SEER_TEXT) loadText().then(ok => ok && state.peek === id && peek(id));   // 技能效果和魂印的说明文字是另一个文件，取到后重画一遍
 }
 // 缩略图：滚动到可见才生成，排队逐个处理。精灵用待机第一帧，画完立刻释放贴图，避免十几张大图同时占显存

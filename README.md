@@ -2,7 +2,7 @@
 
 纯前端的赛尔号（Unity 版）动画播放器：把游戏的 AssetBundle 资源包拖进浏览器，直接解包并播放精灵技能动画和装扮骨骼动画。
 
-A pure front-end viewer for Seer (赛尔号) Unity AssetBundles. Drop the raw bundles into the browser to parse and play pet skill animations and DragonBones outfits — no backend, no build step, no dependencies.
+A pure front-end viewer for Seer (赛尔号) Unity AssetBundles. Drop the raw bundles into the browser to parse and play pet skill animations and DragonBones outfits — no build step, no dependencies. The only server-side piece is an optional Cloudflare Worker (`worker.mjs`) that relays official bundles so the hosted site can play a pet in one click; the page works without it.
 
 > 本仓库不包含游戏的图片、动画和音频资源，只附带一份从配置表整理出的数据（`data.js` 和 `data-moves.js`：精灵和技能的名称、属性、种族值、可学技能、第五技能、技能效果的编号和词条、魂印的词条、克制关系、性格和精灵分类）。技能效果和魂印的说明文字是游戏文案，不在仓库里，需要用 `tools/config.js` 在本地生成。游戏内容的版权归官方所有，请仅用于个人学习研究。
 
@@ -34,7 +34,8 @@ A pure front-end viewer for Seer (赛尔号) Unity AssetBundles. Drop the raw bu
   - 动作并排对比：两只精灵同一个动作从第 0 帧一起放，可以暂停、逐帧
   - 合影相机：摄像头画面里摆上当前精灵，拖动换位置、双指或滚轮缩放，可以让它放个动作，拍照或录视频（没有空间定位，精灵跟着屏幕走）
   - 桌面宠物：把当前精灵放进一个置顶的小窗口里待机，点一下换个动作（要 Chrome / Edge 的画中画窗口）
-- **资料面板**：还没导入的精灵，在列表里点一下先看资料（属性、种族值、别的属性打它是几倍、进化和皮肤、魂印、全部技能和效果说明），不用先下载；面板顶上是这一只的下载入口。地址栏会带上它的编号，把链接发给别人，对方打开直接看到这一页。浏览器的后退是回到上一只的资料或收起面板，不会离开网站；点 × 或按 Esc 整个关掉，地址里的编号一起去掉，手机上回到精灵库
+- **资料面板**：还没导入的精灵，在列表里点一下先看资料（属性、种族值、别的属性打它是几倍、进化和皮肤、魂印、全部技能和效果说明），不用先下载；面板顶上是这一只的「播放」（没有转发时是下载入口）。地址栏会带上它的编号，把链接发给别人，对方打开直接看到这一页。浏览器的后退是回到上一只的资料或收起面板，不会离开网站；点 × 或按 Esc 整个关掉，地址里的编号一起去掉，手机上回到精灵库
+- **点一下就播放**：在线版本里，没导入的精灵旁边是「播放」：由本站的一层转发（`worker.mjs`，Cloudflare Worker）从官方资源地址取回这一只的资源包，存进浏览器并直接打开，不用下载再拖进来；对战时点「播放」是把它加进当前这一方。转发只认官方精灵动画目录下、文件名是 32 位十六进制的文件，只收 GET，只给本站自己的页面用（不开跨域），同一个 IP 每分钟 30 个。取不到时给官方的下载链接；本地打开或别处托管没有这一层，试一次就改回下面的下载入口
 - **下载入口**：在搜索框输入名称或 ID，就能看到还没导入的精灵和它在官方资源地址上的下载链接；点击由浏览器直接下载这一只，下载后把文件拖进页面即可查看。对照表是仓库里的 `hashes.js`，由 GitHub Actions 在每周官方更新后（北京时间周四 20:09，另有每天一次兜底）从官方清单重新生成（官方资源没有开跨域，页面无法直接读取清单）；也可以直接把清单文件拖进页面
 - **下载和移除**：列表里每一项都可以下载到本地，也可以从列表里移除；移除时会告诉你它对应的本地文件名，绑定文件夹里的还可以顺手把文件删掉，导入的资源包原样存回，之后可以重新导入
 - **技能列表**：预览精灵时可以打开技能面板，查看它的全部技能和第五技能，点击播放对应动画；每个技能带词条（先制、施加异常、消除强化这类，取自技能效果的分类）；有魂印的精灵最上面列出魂印的词条（按魂印说明的关键字归纳的）；打开技能面板后还会显示技能效果和魂印的说明
@@ -53,7 +54,7 @@ A pure front-end viewer for Seer (赛尔号) Unity AssetBundles. Drop the raw bu
 
 ## 使用
 
-在线使用：<https://seer.erupt.xyz/>，把资源包文件或整个文件夹拖进页面即可。文件只在浏览器本地解析，不会上传。
+在线使用：<https://seer.erupt.xyz/>，搜一只精灵点「播放」，或者把资源包文件、整个文件夹拖进页面。文件只在浏览器本地解析，不会上传。
 
 本地使用：下载仓库后直接用浏览器打开 `index.html`，不需要启动任何服务。
 
@@ -74,7 +75,8 @@ A pure front-end viewer for Seer (赛尔号) Unity AssetBundles. Drop the raw bu
 | `js/play.js` | 玩法：猜精灵、连播、并排对比、合影相机、桌面宠物 |
 | `js/audio.js` | 背景音乐和提示音 |
 | `js/main.js` | 主循环、快捷键、播放条上的小开关 |
-| `tools/smoke.js` | 冒烟测试：用无头 Chrome 把页面跑一遍，每个 PR 自动执行 |
+| `tools/smoke.js` | 冒烟测试：用无头 Chrome 把页面跑一遍，连同转发脚本的几条限制，每个 PR 自动执行 |
+| `worker.mjs` | 资源包转发（Cloudflare Worker）：`/pkg/<文件名>` 从官方地址取回一只精灵的资源包。只在线上有，页面没有它也能用 |
 | `unity.js` | Unity AssetBundle 解析器，浏览器和 Node 通用 |
 | `data.js` | 内置数据里列表要用的部分（名称、属性、种族值、进化、皮肤、分类），随页面加载。由 `tools/config.js` 生成；定时任务在官方配置更新后会自动重新生成 |
 | `data-moves.js` | 内置数据里技能相关的部分（技能表、先制、效果、每只精灵会哪些技能、魂印的词条），占了八成多，页面画出来以后才在后台加载。同样由 `tools/config.js` 生成 |
