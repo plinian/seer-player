@@ -85,4 +85,6 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.ser
   $('install').onclick = () => { ask?.prompt(); ask = null; $('install').hidden = true; };
 }
 syncEmpty(); renderList();   // 还没导入任何资源时也要把「可下载」的入口画出来
+// 恢复上次存下的精灵。放在最后这个脚本里：读库是异步的，慢网时会插在后面几个脚本到达之前跑完，那时 open() 要用的函数还没定义
+store('readonly', s => s.getAll()).then(fs => fs?.length && addFiles(fs, true)).catch(() => {});
 followLink();
