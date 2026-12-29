@@ -93,12 +93,12 @@ function removeItem(x) {
 }
 function getRow(id) {   // 还没导入的一行：官方地址的下载链接
   const mb = (HASH.pets[id][1] / 1048576).toFixed(1) + ' MB', a = document.createElement('a'); a.className = 'item get'; a.href = petUrl(id); a.target = '_blank'; a.rel = 'noopener noreferrer'; a.download = '';
-  a.title = `${petName(id) || id}\n点这一行看资料；` + (relay ? `点「播放」从官方取回这一只的动画（${mb}）并打开` : `点「下载」从官方地址下载这一只的资源包（${mb}），文件名是 ${HASH.pets[id][0]}`);
-  a.innerHTML = `<i></i><span></span><b>${relay ? PLAY : DL}</b>`; a.lastChild.append(relay ? grabbing.get(id) || '播放' : '下载'); if (relay) a.lastChild.dataset.grab = id;
+  a.title = `${petName(id) || id}\n点这一行看资料；` + (relay ? `点「播放」从官方取回这一只的动画（${mb}）并打开，旁边的箭头是下载资源包` : `点「下载」从官方地址下载这一只的资源包（${mb}），文件名是 ${HASH.pets[id][0]}`);
+  a.innerHTML = `<i></i><span></span>${relay ? `<u title="下载这一只的资源包（${mb}）">${DL}</u>` : ''}<b>${relay ? PLAY : DL}</b>`; a.lastChild.append(relay ? '' : '下载'); if (relay) { a.lastChild.dataset.grab = id; grabShow(a.lastChild, id); }   // 能转发时「播放」旁边留着下载：转发被官方拦了也还有路
   a.firstChild.style.background = typeColor(petInfo(id)?.type) || ''; rowText(a.children[1], id, mb);
   a.addEventListener('click', ev => {
+    if (ev.target.closest('u') || !relay && a.lastChild.contains(ev.target)) return askPick(id);   // 点「下载」不拦，浏览器照常下载，只顺手提示下一步
     if (!a.lastChild.contains(ev.target)) { ev.preventDefault(); return peek(id); }   // 点行上别处先看资料
-    if (!relay) return askPick(id);   // 没有转发：点「下载」不拦，浏览器照常下载，只顺手提示下一步
     ev.preventDefault(); grab(id);
   });
   return a;
@@ -130,7 +130,7 @@ function renderList() {
     const plain = !q && !filt.type;
     const found = downloadIndex().filter(e => !library.has('pet:' + e.id) && hit(e.id) && (!filt.type || e.types.includes(filt.type)) && (!filt.cat || catHas(e.id, filt.cat)))
       .sort(plain ? (a, b) => b.main - a.main || b.key - a.key || a.skin - b.skin || a.n - b.n : (a, b) => a.key - b.key || a.skin - b.skin || a.n - b.n).map(e => e.id);
-    head(`可下载（${found.length}）${plain ? ' · 新的在前' : ''}`);
+    head(`${relay ? '未导入' : '可下载'}（${found.length}）${plain ? ' · 新的在前' : ''}`);
     const news = HASH.news?.[0];   // 最近一次更新多了哪些，点一下筛出来
     if (plain && !filt.cat && news && !$('fcat').hidden) rows.push(() => Object.assign(document.createElement('div'), { className: 'hint go', innerHTML: `${newsDate(news.version)}更新，新增 <b>${news.ids.length}</b> 只精灵和皮肤　<b>查看 ›</b>`, onclick: () => { $('fcat').value = news.version; $('fcat').onchange({ target: $('fcat') }); } }));
     if (plain && !library.size) rows.push(() => Object.assign(document.createElement('div'), { className: 'hint', innerHTML: '点精灵先看资料（属性、种族值、技能、魂印）。看动画：' + (relay ? '点 <b>播放</b>，从官方取回这一只的资源包并打开。' : '点 <b>下载</b> 从官方地址取回资源包，再<span class="d">把下载到的文件拖进页面</span><span class="m">点底部弹出的「选择文件」选中它</span>。') }));
@@ -199,23 +199,31 @@ document.querySelectorAll('#hint .eg').forEach(b => b.onclick = () => focusSearc
 function askPick(id) {
   toast(`「${petName(id) || id}」下载好后，${mobile.matches ? '点右边选中它' : '把它拖进页面，或点右边选中它'}`, [{ label: '选择文件', fn: () => $('files').click() }]);
 }
-// 「播放」：经本站转发取回官方资源包，当作刚导入的文件（存进浏览器、自动打开）。取不到就给官方的下载链接，和没有转发时一样
-const grabSay = (id, t) => { t ? grabbing.set(id, t) : grabbing.delete(id); document.querySelectorAll(`[data-grab="${id}"]`).forEach(e => e.lastChild.textContent = t || '播放'); };   // 行里和资料面板里的按钮一起显示进度
+// 「播放」：经本站转发取回官方资源包，当作刚导入的文件存进浏览器。取不到就给官方的下载链接，和没有转发时一样
+let GRAB_IDLE = 15000;   // 这么久没收到新数据就当连接卡死，中断并给下载链接。按「没有新数据」算而不是总时长，慢网不受影响
+const grabShow = (e, id) => { const t = grabbing.get(id); e.classList.toggle('busy', t != null); e.lastChild.textContent = t != null ? `取回中 ${t}%` : '播放'; return e; };   // 行里和资料面板里的按钮共用，取回时一起显示进度
+const grabSay = (id, t) => { t == null ? grabbing.delete(id) : grabbing.set(id, t); document.querySelectorAll(`[data-grab="${id}"]`).forEach(e => grabShow(e, id)); };
+// 打开刚取回的这只。预览时先压一格历史：浏览器后退是回到点「播放」之前（手机上回到当时的页签，记在退回去的那一格上），而不是离开网站。资料面板开着时它已经压过一格
+const openGrabbed = x => { if (state.mode === 'view' && !state.peek) { history.replaceState({ ...history.state, tab: document.body.classList.contains('tab-list') ? 'list' : 'play' }, ''); history.pushState(null, ''); } showGallery(false); link = null; return open(x); };
 async function grab(id) {
   if (grabbing.has(id)) return;
-  const [hash, size] = HASH.pets[id], name = petName(id) || id; let status = 0;
-  grabSay(id, '0%');
+  const [hash, size] = HASH.pets[id], name = petName(id) || id, ac = new AbortController(); let status = 0, idle;
+  const where = () => [state.peek, state.cur && keyOf(state.cur), state.mode, !!state.gallery, !!state.show].join(), at = where(), alive = () => { clearTimeout(idle); idle = setTimeout(() => ac.abort(), GRAB_IDLE); };
+  grabSay(id, 0); alive();
   try {
-    const r = await fetch('pkg/' + hash); status = r.status; if (!r.ok) throw new Error(status);
+    const r = await fetch('pkg/' + hash, { signal: ac.signal }); status = r.status; if (!r.ok) throw new Error(status);
     const parts = []; let n = 0;
-    for (const rd = r.body.getReader(); ;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); grabSay(id, Math.min(99, (n += value.length) / size * 100 | 0) + '%'); }
-    await addFiles([new File(parts, hash)]);
-    if (!library.has('pet:' + id)) throw new Error('取回的不是资源包');
+    for (const rd = r.body.getReader(); ;) { const { done, value } = await rd.read(); if (done) break; alive(); parts.push(value); grabSay(id, Math.min(99, (n += value.length) / size * 100 | 0)); }
+    clearTimeout(idle); if (link?.key === 'pet:' + id) link = null;   // 打不打开由下面决定，不走「地址里那只导入后自动打开」
+    await addFiles([new File(parts, hash)], false, false, [], false);
+    const x = library.get('pet:' + id); if (!x) throw new Error('取回的不是资源包');
+    if (where() === at) openGrabbed(x);   // 还停在点「播放」的地方：直接打开。取回期间去看别的了：只存好，说一声，不打断
+    else toast(`「${name}」取好了`, [{ label: '打开', fn: () => { $('toast').hidden = true; openGrabbed(x); } }]);
   } catch (e) {
-    if (status === 404 || status === 405) relay = false;   // 这里没有转发这一层
+    if ([403, 404, 405].includes(status)) relay = false;   // 这里没有转发这一层，或者这个浏览器带不上转发要认的请求头（403）：之后照旧只给下载
     toast(status === 429 ? `取得太快了，过一分钟再点「播放」；也可以直接下载「${name}」的资源包` : `没能直接取回「${name}」的动画，可以从官方地址下载它的资源包`, [{ label: '下载', fn: () => { Object.assign(document.createElement('a'), { href: petUrl(id), target: '_blank', rel: 'noopener noreferrer', download: '' }).click(); askPick(id); } }]);
   }
-  grabSay(id); if (!relay) { renderList(); if (state.peek) peek(state.peek); }
+  clearTimeout(idle); grabSay(id); if (!relay) { renderList(); if (state.peek) peek(state.peek); }
 }
 // 页面底部的提示条：一句话加几个按钮
 function toast(text, acts = []) {

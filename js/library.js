@@ -289,8 +289,9 @@ function onPop() {
   const from = peekFrom; closePeek(); link = null; let t = readLink();
   if (shut && t && !linkReady(t)) { history.replaceState(null, '', location.pathname + location.search); t = null; }
   shut = false;
-  if (t) followLink(t); else { showGallery(false); if (state.mode === 'battle') setMode('view'); }   // 退到的那一格什么都没开：开资料之后才进的图鉴、对战也一起退出，不然地址变了画面没变
-  if (state.peek) peekFrom = from || peekFrom; else if (from) setTab(from);   // 退到的不是另一只的资料：回到打开资料前的页签
+  if (t) followLink(t); else { showGallery(false); if (state.mode === 'battle') setMode('view'); else writeLink(); }   // 退到的那一格什么都没开：之后才进的图鉴、对战一起退出；正放着的动画留着，地址跟上它。总之画面和地址要对得上
+  const tab = from || history.state?.tab || (t ? '' : 'list');   // 回到打开资料前、点「播放」前的页签；什么都没开的那一格回精灵库
+  if (state.peek) peekFrom = from || peekFrom; else if (tab) setTab(tab);
 }
 addEventListener('popstate', onPop);
 addEventListener('keydown', e => { if (e.key === 'Escape') shutPeek(); });
@@ -316,7 +317,7 @@ function peek(id) {
     const a = Object.assign(el('a'), { href: url, target: '_blank', rel: 'noopener noreferrer', download: '', onclick: () => askPick(id) }), mb = (HASH.pets[id][1] / 1048576).toFixed(1) + ' MB';
     if (relay) {   // 能转发：点一下取回并播放，下载链接退到说明里
       const b = Object.assign(el('button'), { innerHTML: PLAY, onclick: () => grab(id) }), tip = el('span', '', `这一页是内置的资料。点「播放」从官方取回它的动画（${mb}），存在你的浏览器里，之后还能对战、导出动图。也可以`);
-      b.dataset.grab = id; b.append(grabbing.get(id) || '播放'); a.textContent = '下载资源包'; tip.append(a, '自己导入'); get.append(b, tip);
+      b.dataset.grab = id; b.append(''); grabShow(b, id); a.textContent = '下载资源包'; tip.append(a, '自己导入'); get.append(b, tip);
     } else {
       a.innerHTML = DL; a.append('下载资源包，看它的动画', el('small', '', mb));
       get.append(a, el('span', '', '这一页是内置的资料。动画在官方的资源包里，下载后导入，就能播放、对战、导出动图'));

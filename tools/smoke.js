@@ -119,8 +119,25 @@ async function inPage(petIds, only) {
       const click = el => { let pv; document.addEventListener('click', e => { pv = e.defaultPrevented; e.preventDefault(); }, { once: true }); el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); return pv; };
       removeItem(library.get('pet:' + id)); $('toast').hidden = true; let row = rowOf(id);
       check('没导入的行上是「播放」', relay && row?.lastChild.textContent === '播放' && document.body.classList.contains('relay'), row?.lastChild.textContent);
-      const pv = click(row.lastChild), got = await until(() => library.has('pet:' + id) && state.cur?.id === id && state.player, 15000);
-      check('点「播放」：取回、导入并打开，不走浏览器下载', pv === true && got && $('toast').hidden && !grabbing.size && library.get('pet:' + id).file.name === HASH.pets[id][0], `拦住=${pv} 导入=${library.has('pet:' + id)} ${$('toast').textContent}`);
+      check('「播放」旁边留着下载：点了照常下载并提示下一步', click(row.querySelector('u')) === false && !$('toast').hidden && !library.has('pet:' + id), $('toast').textContent); $('toast').hidden = true;
+      setTab('list'); const prev = location.hash, pv = click(row.lastChild), got = await until(() => library.has('pet:' + id) && state.cur?.id === id && state.player && location.hash === '#' + id, 15000);
+      check('点「播放」：取回、导入并打开，不走浏览器下载', pv === true && got && $('toast').hidden && !grabbing.size && library.get('pet:' + id).file.name === HASH.pets[id][0] && !document.body.classList.contains('tab-list'), `拦住=${pv} 导入=${library.has('pet:' + id)} ${$('toast').textContent}`);
+      history.back(); await until(() => document.body.classList.contains('tab-list') && location.hash === prev); await sleep(300);
+      check('看完按后退：留在站内，回到精灵库，搜索词还在，地址和画面对得上', document.body.classList.contains('tab-list') && $('q').value === id && location.hash === prev && prev.startsWith('#' + state.cur?.id), `${prev} → ${location.hash} 画面=${state.cur?.id} q=${$('q').value}`);
+      // 取回途中去看别的：取完不打断，只提示；点「打开」才过去
+      { const x = library.get('pet:' + id), real = fetch; let go; window.fetch = async (...a) => { await new Promise(r => go = r); return real(...a); };
+        removeItem(x); $('toast').hidden = true; row = rowOf(id); click(row.lastChild); await until(() => go); const busy = row.lastChild.textContent, icon = getComputedStyle(row.lastChild.firstChild).display;
+        peek(other); go(); window.fetch = real; await until(() => library.has('pet:' + id) && !grabbing.size && !$('toast').hidden);
+        check('取回中的按钮写「取回中」、不带播放图标', busy === '取回中 0%' && icon === 'none', busy + ' ' + icon);
+        check('取回途中去看别的：取完只提示，不打断', state.peek === other && !$('peek').hidden && state.cur?.id !== id && /取好了/.test($('toast').textContent), `${state.peek} ${$('toast').textContent}`);
+        $('toast').querySelector('.act').click(); await until(() => state.cur?.id === id && state.player);
+        check('点提示里的「打开」才过去', state.cur?.id === id && !state.peek && $('toast').hidden); }
+      // 连接卡住：一段时间没有新数据就中断，给下载链接
+      { const real = fetch, idle = GRAB_IDLE; GRAB_IDLE = 300; window.fetch = (u, o) => new Promise((_, no) => o.signal.addEventListener('abort', () => no(new DOMException('', 'AbortError'))));
+        $('toast').hidden = true; row = rowOf(other); click(row.lastChild); const cut = await until(() => !$('toast').hidden && !grabbing.size, 3000); window.fetch = real; GRAB_IDLE = idle;
+        check('连接卡住：中断并给下载链接，按钮还原，转发照常留着', cut && relay && /下载/.test($('toast').textContent) && rowOf(other).lastChild.textContent === '播放', $('toast').textContent); $('toast').hidden = true; }
+      { const real = fetch; window.fetch = async () => new Response(null, { status: 403 }); row = rowOf(other); click(row.lastChild); await until(() => !$('toast').hidden && !grabbing.size); window.fetch = real;
+        check('浏览器带不上转发要认的请求头（403）：之后只给下载', !relay && rowOf(other).lastChild.textContent === '下载', rowOf(other).lastChild.textContent); relay = true; $('toast').hidden = true; }
       row = rowOf(other); click(row.lastChild); const fell = await until(() => !$('toast').hidden && !grabbing.size);
       check('官方取不到：给下载链接，转发照常留着', fell && relay && /下载/.test($('toast').textContent) && !library.has('pet:' + other) && row.lastChild.textContent === '播放', $('toast').textContent);
       window.fetch = async () => new Response(null, { status: 404 }); $('toast').hidden = true; click(row.lastChild); await until(() => !$('toast').hidden && !grabbing.size); window.fetch = real;
