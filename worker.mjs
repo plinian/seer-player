@@ -10,7 +10,7 @@ export default {
     if (!m) return no(404);
     if (req.method !== 'GET') return no(405, { allow: 'GET' });
     if (req.headers.get('sec-fetch-site') !== 'same-origin') return no(403);   // 浏览器自己带的，别的网站的页面和链接过不来
-    if (env.PKG_LIMIT && !(await env.PKG_LIMIT.limit({ key: req.headers.get('cf-connecting-ip') || '' })).success) return no(429, { 'retry-after': '60' });
+    if (!(await env.PKG_LIMIT.limit({ key: req.headers.get('cf-connecting-ip') || '' })).success) return no(429, { 'retry-after': '60' });   // 没配上限额就报错不转发，不会变成不限量
     const r = await fetch(UP + m[1], { cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': 30 * DAY, '300-599': 0 } } }).catch(() => null);
     if (!r?.ok) return no(502);   // 官方连不上或没有这个文件；不用 404，页面拿 404 当「这里没有转发」
     return new Response(r.body, { headers: { 'content-type': 'application/octet-stream', 'cache-control': `public, max-age=${365 * DAY}, immutable`, 'cross-origin-resource-policy': 'same-origin', 'x-content-type-options': 'nosniff' } });

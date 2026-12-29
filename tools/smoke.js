@@ -254,7 +254,7 @@ async function inPage(petIds, only) {
   // 转发脚本（worker.mjs）：线上由 Cloudflare 跑，这里直接调它，把它去官方取文件的那一步换成读本地的两只。先单独查它的几条限制，再挂到下面的本地服务上给页面用
   const relay = (await import(require('url').pathToFileURL(path.join(ROOT, 'worker.mjs')))).default, real = fetch, asked = [], H = hashes.pets[PETS[0]][0], side = [];
   globalThis.fetch = async (url, init) => { if (!String(url).startsWith('https://newseer.61.com/')) return real(url, init); asked.push(String(url)); const id = PETS.find(id => String(url).endsWith('/' + hashes.pets[id][0])); return id ? new Response(fs.readFileSync(pets[id])) : new Response(null, { status: 404 }); };
-  const ask = (p, { method = 'GET', site = 'same-origin', env = {} } = {}) => relay.fetch(new Request('http://x' + p, { method, headers: site ? { 'sec-fetch-site': site } : {} }), env);
+  const ask = (p, { method = 'GET', site = 'same-origin', env = { PKG_LIMIT: { limit: async () => ({ success: true }) } } } = {}) => relay.fetch(new Request('http://x' + p, { method, headers: site ? { 'sec-fetch-site': site } : {} }), env);
   { const tell = (name, ok, detail = '') => side.push({ name: '转发脚本：' + name, ok: !!ok, detail: String(detail) });
     const bad = await Promise.all(['/pkg/' + H.slice(1), '/pkg/' + H + '0', '/pkg/' + H.toUpperCase(), '/pkg/../' + H, '/pkg/' + H + '/x', '/pkg/x/' + H, '/other', '/pkg/' + H.replace(/.$/, '%2f')].map(p => ask(p)));
     tell('文件名不是 32 位十六进制的一律 404，不去官方', bad.every(r => r.status === 404) && !asked.length, bad.map(r => r.status) + ' ' + asked);
