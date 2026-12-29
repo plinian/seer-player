@@ -210,7 +210,7 @@ async function grab(id) {
   if (grabbing.has(id)) return;
   const [hash, size] = HASH.pets[id], name = petName(id) || id, ac = new AbortController(); let status = 0, idle;
   const where = () => [state.peek, state.cur && keyOf(state.cur), state.mode, !!state.gallery, !!state.show].join(), at = where(), tab = tabNow(), alive = () => { clearTimeout(idle); idle = setTimeout(() => ac.abort(), GRAB_IDLE); };
-  grabSay(id, 0); alive();
+  grabSay(id, 0); alive(); $('toast').hidden = true;   // 上一次失败的提示先收掉
   try {
     const r = await fetch('pkg/' + hash, { signal: ac.signal }); status = r.status; if (!r.ok) throw new Error(status);
     const parts = []; let n = 0;

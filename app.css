@@ -535,7 +535,7 @@ aside { background:linear-gradient(90deg, var(--cy) 0 44px, #0000 44px) 0 0/100%
 .item.sub::before { border-radius:0; border-color:var(--ln2); }
 a.item.get i { width:40px; height:40px; margin:0; border-radius:0; clip-path:polygon(11px 11px, 19px 11px, 28px 20px, 19px 29px, 11px 29px, 20px 20px); }   /* 没有缩略图的行：一个属性色的箭头，占同样的位置 */
 a.item.get > b { --c2:6px; --f:#0000; height:26px; padding:0 10px 0 8px; color:var(--cy); font-weight:600; }
-a.item.get > u { display:inline-flex; align-items:center; justify-content:center; width:28px; height:26px; flex-shrink:0; color:var(--sub); text-decoration:none; } a.item.get > u:hover { color:var(--cy); }
+a.item.get > u { display:inline-flex; align-items:center; justify-content:center; align-self:stretch; width:40px; margin:-6px -4px -6px 0; flex-shrink:0; color:var(--sub); text-decoration:none; } a.item.get > u:hover { color:var(--cy); }
 a.item.get:hover > b, a.item.get:focus-visible > b { --e:var(--cy); --f:var(--cy); border-color:var(--e); background:var(--ch); color:var(--ink); }
 .item .dl { border-radius:0; background:#161d26; } .item:hover .dl, .item .dl:focus-visible { box-shadow:0 0 0 3px #161d26; } .item .dl:hover { background:#243140; }
 .item .fav.on, .gfav.on { color:var(--mg); } .item .fav.on svg, .gfav.on svg { fill:var(--mg); }
