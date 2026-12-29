@@ -81,6 +81,7 @@ async function inPage(petIds, only) {
       const rows = () => document.querySelectorAll('#list .item').length, pick = v => { $('fcat').value = v; $('fcat').onchange({ target: $('fcat') }); return [...document.querySelectorAll('#list h3')].map(h => h.textContent).join('|'); };
       for (const [v, name] of [['fee', '年费'], ['month', '包月'], ['peak', '巅峰圣战'], ['stage', '专属关卡'], ['boss', 'Boss'], ['female', '雌'], ['2026', '2026 年']]) { const h = pick(v); check(`分类「${name}」筛得出东西`, rows() > 0 && $('fcat').value === v, h); }
       const news = HASH?.news?.[0]; if (news) { pick(news.version); check('最近更新筛得出东西', rows() > 0); }
+      check('顶栏有 GitHub 入口', $('gh').href === 'https://github.com/plinian/seer-player' && $('gh').target === '_blank' && $('gh').getBoundingClientRect().width > 20 && $('gh').firstChild.getBoundingClientRect().width < 24, $('gh').href);
       pick(''); $('q').value = '雷伊'; renderList(); check('搜索「雷伊」', [...document.querySelectorAll('#list .item b:first-child')].some(b => b.textContent === '雷伊')); $('q').value = ''; renderList();
     },
     async 能力值() {
