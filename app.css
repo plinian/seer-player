@@ -557,6 +557,7 @@ a.item.get:hover > b, a.item.get:focus-visible > b { --e:var(--cy); --f:var(--cy
 .mode button.on, #views button.on { background:var(--cy); color:var(--ink); font-weight:800; box-shadow:none; clip-path:polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
 #chartbtn, #buildbtn, #funbtn, #bgm, #speed, #export { --f:var(--well); height:32px; }
 #play { width:40px; height:40px; border-radius:0; background:var(--cy); clip-path:polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); } #play:hover { filter:none; background:#8df5ff; } #play svg { fill:var(--ink); color:var(--ink); }
+#gh svg { fill:currentColor; stroke:none; }   /* GitHub 标是实心的 */
 .ib, .tog { border-radius:0; color:#93a1b1; } .ib:hover, .tog:hover { background:var(--hover); color:#fff; box-shadow:inset 0 -2px 0 var(--ln2); }
 .tog:has(input:checked), .tog.on { background:var(--acc-soft); color:var(--cy); box-shadow:inset 0 -2px 0 var(--cy); }
 .sep { background:var(--ln2); transform:skewX(-20deg); }
@@ -754,7 +755,7 @@ body.drag #hint > div { --e:var(--cy); }
   .top { gap:8px 6px; }
   .mode { order:-2; margin-right:auto; } .mode button { padding:0 10px; letter-spacing:.02em; }
   #chartbtn, #buildbtn, #funbtn { order:-1; padding:0 9px; letter-spacing:.02em; } .top > .menu { order:-1; } #bgm { order:-1; }
-  #title { order:2; flex:none; max-width:46%; font-size:16px; } #seqs { order:3; flex:1; width:auto; } #seqs button { padding:0 13px; }
+  #title { order:2; flex:none; max-width:46%; font-size:16px; } #seqs { order:3; flex:1; width:auto; } #gh { order:4; margin-left:auto; }   /* 第一行已经排满，放到标题那一行的最右 */ #seqs button { padding:0 13px; }
   #petinfo { left:10px; top:52px; max-width:calc(100% - 20px); } #views { right:10px; top:10px; } #views button { padding:0 11px; letter-spacing:.04em; } #zoom { right:10px; bottom:10px; } #info { left:10px; bottom:10px; }
   .transport { gap:6px 2px; justify-content:space-between; }
   #track { order:-2; flex:1 1 calc(100% - 84px); width:auto; margin:0; } #count { order:-1; flex:0 0 76px; margin:0; text-align:right; }
