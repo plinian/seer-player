@@ -204,20 +204,21 @@ let GRAB_IDLE = 15000;   // 这么久没收到新数据就当连接卡死，中�
 const grabShow = (e, id) => { const t = grabbing.get(id); e.classList.toggle('busy', t != null); e.lastChild.textContent = t != null ? `取回中 ${t}%` : '播放'; return e; };   // 行里和资料面板里的按钮共用，取回时一起显示进度
 const grabSay = (id, t) => { t == null ? grabbing.delete(id) : grabbing.set(id, t); document.querySelectorAll(`[data-grab="${id}"]`).forEach(e => grabShow(e, id)); };
 // 打开刚取回的这只。预览时先压一格历史：浏览器后退是回到点「播放」之前（手机上回到当时的页签，记在退回去的那一格上），而不是离开网站。资料面板开着时它已经压过一格
-const openGrabbed = x => { if (state.mode === 'view' && !state.peek) { history.replaceState({ ...history.state, tab: document.body.classList.contains('tab-list') ? 'list' : 'play' }, ''); history.pushState(null, ''); } showGallery(false); link = null; return open(x); };
+const tabNow = () => document.body.classList.contains('tab-list') ? 'list' : 'play';
+const openGrabbed = (x, tab = tabNow()) => { if (state.mode === 'view' && !state.peek) { history.replaceState({ ...history.state, tab }, ''); history.pushState(null, ''); } showGallery(false); link = null; if (state.mode !== 'view' || state.cur !== x) open(x); };   // 导入时已经顺手打开了（之前什么都没在放）就不再开一遍
 async function grab(id) {
   if (grabbing.has(id)) return;
   const [hash, size] = HASH.pets[id], name = petName(id) || id, ac = new AbortController(); let status = 0, idle;
-  const where = () => [state.peek, state.cur && keyOf(state.cur), state.mode, !!state.gallery, !!state.show].join(), at = where(), alive = () => { clearTimeout(idle); idle = setTimeout(() => ac.abort(), GRAB_IDLE); };
+  const where = () => [state.peek, state.cur && keyOf(state.cur), state.mode, !!state.gallery, !!state.show].join(), at = where(), tab = tabNow(), alive = () => { clearTimeout(idle); idle = setTimeout(() => ac.abort(), GRAB_IDLE); };
   grabSay(id, 0); alive();
   try {
     const r = await fetch('pkg/' + hash, { signal: ac.signal }); status = r.status; if (!r.ok) throw new Error(status);
     const parts = []; let n = 0;
     for (const rd = r.body.getReader(); ;) { const { done, value } = await rd.read(); if (done) break; alive(); parts.push(value); grabSay(id, Math.min(99, (n += value.length) / size * 100 | 0)); }
     clearTimeout(idle); if (link?.key === 'pet:' + id) link = null;   // 打不打开由下面决定，不走「地址里那只导入后自动打开」
-    await addFiles([new File(parts, hash)], false, false, [], false);
+    const stay = where() === at; await addFiles([new File(parts, hash)], false, false, [], false);
     const x = library.get('pet:' + id); if (!x) throw new Error('取回的不是资源包');
-    if (where() === at) openGrabbed(x);   // 还停在点「播放」的地方：直接打开。取回期间去看别的了：只存好，说一声，不打断
+    if (stay) openGrabbed(x, tab);   // 还停在点「播放」的地方：直接打开。取回期间去看别的了：只存好，说一声，不打断
     else toast(`「${name}」取好了`, [{ label: '打开', fn: () => { $('toast').hidden = true; openGrabbed(x); } }]);
   } catch (e) {
     if ([403, 404, 405].includes(status)) relay = false;   // 这里没有转发这一层，或者这个浏览器带不上转发要认的请求头（403）：之后照旧只给下载
@@ -286,7 +287,7 @@ async function addFiles(files, restored = false, linked = false, pre = [], selec
   const fresh = !restored && select && (pre[0] || [...library].find(([k]) => !had.has(k))?.[1]);   // 刚导入的第一只
   if (linkHit) followLink(link);
   else if (fresh) { link = null; open(fresh).then(() => [...$('list').querySelectorAll('.item')].find(e => e._item === fresh)?.scrollIntoView({ block: 'nearest' })); }   // 导入完直接看；对战时换到当前选中的一方
-  else if (state.mode === 'view' && !state.player) { const e = [...$('list').querySelectorAll('.item')].find(e => e._item); if (e) open(e._item); }
+  else if (state.mode === 'view' && !state.player && !state.peek) { const e = [...$('list').querySelectorAll('.item')].find(e => e._item); if (e) open(e._item); }   // 什么都没在放就先放第一只；正开着一只的资料时不抢
 }
 
 /* ---------- 绑定文件夹：选一次，里面的资源包自动导入，之后新放进去的也会自动出现；文件留在原处，不往浏览器里存。
