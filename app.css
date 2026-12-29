@@ -505,7 +505,7 @@ button:focus-visible, select:focus-visible, a:focus-visible, .chip:has(:focus-vi
 #import:hover, .pbar button:not(.ghost):hover, #hint #gosearch:hover, #showui button.pri:hover:enabled, #result footer button:first-child:hover, #toast .act:hover { --e:#8df5ff; --f:#8df5ff; border-color:var(--e); background:var(--ch); color:var(--ink); filter:none; }
 
 /* —— 侧栏 —— */
-aside { background:linear-gradient(90deg, var(--cy) 0 44px, #0000 44px) 0 0/100% 2px no-repeat, repeating-linear-gradient(135deg, rgba(255,255,255,.022) 0 1px, #0000 1px 7px) 0 0/100% 58px no-repeat, linear-gradient(180deg, #10151b, #0a0d11 60%); border-right:1px solid var(--ln); }
+aside { background:repeating-linear-gradient(135deg, rgba(255,255,255,.022) 0 1px, #0000 1px 7px) 0 0/100% 58px no-repeat, linear-gradient(180deg, #10151b, #0a0d11 60%); border-right:1px solid var(--ln); }
 .brand { padding:0 2px; gap:10px; }
 .brand svg { filter:hue-rotate(-34deg) saturate(1.7) drop-shadow(0 0 8px rgba(0,229,255,.55)); }
 .brand b { font:italic 800 16px/1.25 var(--fd); letter-spacing:.08em; color:#fff; }
@@ -557,7 +557,6 @@ a.item.get:hover > b, a.item.get:focus-visible > b { --e:var(--cy); --f:var(--cy
 .mode button.on, #views button.on { background:var(--cy); color:var(--ink); font-weight:800; box-shadow:none; clip-path:polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
 #chartbtn, #buildbtn, #funbtn, #bgm, #speed, #export { --f:var(--well); height:32px; }
 #play { width:40px; height:40px; border-radius:0; background:var(--cy); clip-path:polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); } #play:hover { filter:none; background:#8df5ff; } #play svg { fill:var(--ink); color:var(--ink); }
-#gh svg { fill:currentColor; stroke:none; }   /* GitHub 标是实心的 */
 .ib, .tog { border-radius:0; color:#93a1b1; } .ib:hover, .tog:hover { background:var(--hover); color:#fff; box-shadow:inset 0 -2px 0 var(--ln2); }
 .tog:has(input:checked), .tog.on { background:var(--acc-soft); color:var(--cy); box-shadow:inset 0 -2px 0 var(--cy); }
 .sep { background:var(--ln2); transform:skewX(-20deg); }
@@ -739,6 +738,7 @@ body.drag #hint > div { --e:var(--cy); }
 #rsides h5 { letter-spacing:.04em; } #rsides h5 img { border-radius:0; } #rsides h5 u { border-radius:0; color:var(--ink); background:var(--cy); font-weight:800; transform:skewX(-12deg); } #rsides section:not(.win) h5 u { color:#c6d0db; background:rgba(255,255,255,.13); }
 #rsides dt { color:var(--sub); } #rsides dd { font-family:var(--fd); letter-spacing:.04em; } #result footer button { --c1:8px; height:38px; padding:0 24px; }
 
+@media (min-width:721px) and (max-width:1366px) { #bgm { padding:0 8px; gap:0; font-size:0; } }   /* 窄窗口下音乐只留图标，宽度让给动作按钮 */
 /* —— 电脑版的尺寸 —— */
 @media (min-width:721px) {
   aside { padding:14px 12px 10px; gap:12px; }
