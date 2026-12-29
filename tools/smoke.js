@@ -93,6 +93,66 @@ async function inPage(petIds, only) {
       check('克制表：火打草是克制', cell('火', '草').classList.contains('x2')); check('克制表：电打地面无效', cell('电', '地面').classList.contains('x0'));
       check('克制表行列对齐', G.children.length === (N + 1) * (N + 1), G.children.length); $('chart').hidden = true;
     },
+    async 资料面板() {   // 没导入的精灵：点行看资料，点「下载」才下载
+      const cur = state.cur, hash = location.hash, id = Object.keys(HASH.pets).find(k => !library.has('pet:' + k) && petInfo(k)?.hp && movesOf(petInfo(k)).length > 3 && (soulOf(k) || !Object.keys(DATA.soul).length)), P = $('peek');   // 整套跑时前面的「技能数据晚到」会把魂印词条清掉，那时不挑有魂印的
+      $('q').value = petName(id); renderList(); let row; while (!(row = [...document.querySelectorAll('#list a.item.get')].find(a => a.href === petUrl(id))) && listMore) listMore();   // 列表是分批画的，没画到就接着画
+      if (!row) { $('q').value = ''; renderList(); return check('列表里有没导入的那一行', false, `${id} ${petName(id)} mine=${filt.mine} fav=${filt.fav} 行数=${document.querySelectorAll('#list a.item.get').length}`); }
+      const click = el => { let pv; document.addEventListener('click', e => { pv = e.defaultPrevented; e.preventDefault(); }, { once: true }); el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); return pv; };   // 记下页面有没有拦住默认动作，再拦掉，免得真去下载
+      setTab('list');
+      check('点没导入的精灵：不下载，出资料面板', click(row.children[1]) === true && !P.hidden && P.querySelector('h2').textContent === petName(id), id + ' ' + P.querySelector('h2')?.textContent);
+      check('资料面板：种族值、挨打倍率、魂印、技能都有', P.querySelectorAll('.stats div').length === 6 && P.querySelectorAll('.weak b').length > 0 && !!P.querySelector('.soul') === !!soulOf(id) && P.querySelectorAll('.moves .skill').length === movesOf(petInfo(id)).length, `${P.querySelectorAll('.stats div').length} / ${P.querySelectorAll('.weak b').length} / ${P.querySelectorAll('.moves .skill').length}`);
+      check('资料面板：有下载入口，地址带上这只', P.querySelector('.get a')?.href === petUrl(id) && location.hash === '#' + id && $('title').textContent.includes(petName(id)), location.hash);
+      check('资料面板：技能卡只是看的，点不了', [...P.querySelectorAll('.moves .skill')].every(b => b.disabled) && getComputedStyle(P.querySelector('.moves .skill')).opacity === '1');
+      dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); check('Esc 关掉资料面板，标题还原', P.hidden && !state.peek && $('title').textContent === state.title, $('title').textContent);
+      await until(() => location.hash === hash); check('关掉资料面板：地址回到打开之前，回到精灵库页签', location.hash === hash && P.hidden && document.body.classList.contains('tab-list'), location.hash);
+      setTab('list'); click(row.children[1]); const depth = history.state?.peek; history.back(); await until(() => P.hidden);
+      check('浏览器后退：收起资料面板，留在站内并回到精灵库页签', depth === 1 && P.hidden && !state.peek && location.hash === hash && document.body.classList.contains('tab-list'), depth + ' ' + location.hash);
+      await followLink({ kind: 'pet', id, key: 'pet:' + id }); check('地址指向没导入的精灵：直接出资料', !P.hidden && state.peek === id);
+      { const z = state.zoom, pan = String(state.pan), ev = t => { const e = new t.constructor(t.type, t); return !P.querySelector('h2').dispatchEvent(e); };   // 底下正放着别的精灵时，资料面板上的滚轮、拖动、空格都归面板
+        const wheel = ev(new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true })); P.querySelector('h2').dispatchEvent(new PointerEvent('pointerdown', { pointerId: 7, clientX: 600, clientY: 300, bubbles: true })); $('stage').dispatchEvent(new PointerEvent('pointermove', { pointerId: 7, clientX: 640, clientY: 340, bubbles: true })); $('stage').dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, bubbles: true }));
+        const playing = state.playing, key = new KeyboardEvent('keydown', { code: 'Space', key: ' ', bubbles: true, cancelable: true }); document.body.dispatchEvent(key);
+        check('资料面板上滚轮、拖动、空格：滚的是面板，不缩放、不拖动、不暂停底下的动画', !!state.player && !wheel && state.zoom === z && String(state.pan) === pan && !key.defaultPrevented && state.playing === playing, `有动画=${!!state.player} 滚轮被拦=${wheel} 缩放 ${z}→${state.zoom} 平移 ${pan}→${state.pan} 空格被拦=${key.defaultPrevented}`); }
+      document.querySelector('.mode [data-m=gallery]').click(); check('开着资料点图鉴：资料收起', P.hidden && !state.peek && state.gallery && $('title').textContent === '图鉴', $('title').textContent);
+      history.back(); await until(() => !state.gallery); check('再按后退：图鉴也退出，画面和地址对得上', !state.gallery && $('gallery').hidden && location.hash === hash, location.hash);
+      link = null; await open(cur); await until(() => state.player && state.cur === cur); check('打开已导入的精灵时资料面板收起', P.hidden);
+      $('q').value = ''; renderList(); history.replaceState(null, '', hash);
+    },
+    async 转发() {   // 没导入的精灵点「播放」：经本站的 /pkg/ 取回官方资源包并打开；取不到给下载链接；没有转发这一层时照旧只给下载
+      const id = String(petIds[0]), other = Object.keys(HASH.pets).find(k => !library.has('pet:' + k) && petInfo(k)), real = fetch;
+      const rowOf = k => { $('q').value = k; renderList(); return [...document.querySelectorAll('#list a.item.get')].find(a => a.href === petUrl(k)); };
+      const click = el => { let pv; document.addEventListener('click', e => { pv = e.defaultPrevented; e.preventDefault(); }, { once: true }); el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); return pv; };
+      removeItem(library.get('pet:' + id)); await until(() => state.cur && state.player && location.hash.startsWith('#' + state.cur.id)); $('toast').hidden = true; let row = rowOf(id);
+      check('没导入的行上是「播放」', relay && row?.lastChild.textContent === '播放' && document.body.classList.contains('relay'), row?.lastChild.textContent);
+      check('「播放」旁边留着下载：点了照常下载并提示下一步', click(row.querySelector('u')) === false && !$('toast').hidden && !library.has('pet:' + id), $('toast').textContent); $('toast').hidden = true;
+      setTab('list'); const prev = location.hash, pv = click(row.lastChild), got = await until(() => library.has('pet:' + id) && state.cur?.id === id && state.player && location.hash === '#' + id, 15000);
+      check('点「播放」：取回、导入并打开，不走浏览器下载', pv === true && got && $('toast').hidden && !grabbing.size && library.get('pet:' + id).file.name === HASH.pets[id][0] && !document.body.classList.contains('tab-list'), `拦住=${pv} 导入=${library.has('pet:' + id)} ${$('toast').textContent}`);
+      history.back(); await until(() => document.body.classList.contains('tab-list') && location.hash === prev); await sleep(300);
+      check('看完按后退：留在站内，回到精灵库，搜索词还在，地址和画面对得上', document.body.classList.contains('tab-list') && $('q').value === id && location.hash === prev && prev.startsWith('#' + state.cur?.id), `${prev} → ${location.hash} 画面=${state.cur?.id} q=${$('q').value}`);
+      // 什么都没在放时（第一次来的访客）：同样打开一次、后退留在站内，地址跟上画面
+      { const keep = state.cur, hold = state.player; removeItem(library.get('pet:' + id)); state.cur = state.player = null; history.replaceState(null, '', location.pathname); $('toast').hidden = true; setTab('list'); click(rowOf(id).lastChild);
+        const ok = await until(() => state.cur?.id === id && state.player && location.hash === '#' + id, 15000); history.back(); await until(() => document.body.classList.contains('tab-list')); await sleep(300);
+        check('什么都没在放时点「播放」再后退：留在站内回到精灵库，动画留着，地址跟上它', ok && document.body.classList.contains('tab-list') && state.cur?.id === id && location.hash === '#' + id && !!state.player, `${ok} ${location.hash} ${state.cur?.id}`); }
+      // 取回途中去看别的：取完不打断，只提示；点「打开」才过去
+      { const x = library.get('pet:' + id), real = fetch; let go; window.fetch = async (...a) => { await new Promise(r => go = r); return real(...a); };
+        removeItem(x); $('toast').hidden = true; row = rowOf(id); click(row.lastChild); await until(() => go); const busy = row.lastChild.textContent, icon = getComputedStyle(row.lastChild.firstChild).display;
+        peek(other); go(); window.fetch = real; await until(() => library.has('pet:' + id) && !grabbing.size && !$('toast').hidden);
+        check('取回中的按钮写「取回中」、不带播放图标', busy === '取回中 0%' && icon === 'none', busy + ' ' + icon);
+        check('取回途中去看别的：取完只提示，不打断', state.peek === other && !$('peek').hidden && state.cur?.id !== id && /取好了/.test($('toast').textContent), `${state.peek} ${$('toast').textContent}`);
+        $('toast').querySelector('.act').click(); await until(() => state.cur?.id === id && state.player);
+        check('点提示里的「打开」才过去', state.cur?.id === id && !state.peek && $('toast').hidden); }
+      // 连接卡住：一段时间没有新数据就中断，给下载链接
+      { const real = fetch, idle = GRAB_IDLE; GRAB_IDLE = 300; window.fetch = (u, o) => new Promise((_, no) => o.signal.addEventListener('abort', () => no(new DOMException('', 'AbortError'))));
+        $('toast').hidden = true; row = rowOf(other); click(row.lastChild); const cut = await until(() => !$('toast').hidden && !grabbing.size, 3000); window.fetch = real; GRAB_IDLE = idle;
+        check('连接卡住：中断并给下载链接，按钮还原，转发照常留着', cut && relay && /下载/.test($('toast').textContent) && rowOf(other).lastChild.textContent === '播放', $('toast').textContent); $('toast').hidden = true; }
+      { const real = fetch; window.fetch = async () => new Response(null, { status: 403 }); row = rowOf(other); click(row.lastChild); await until(() => !$('toast').hidden && !grabbing.size); window.fetch = real;
+        check('浏览器带不上转发要认的请求头（403）：之后只给下载', !relay && rowOf(other).lastChild.textContent === '下载', rowOf(other).lastChild.textContent); relay = true; $('toast').hidden = true; }
+      row = rowOf(other); click(row.lastChild); const fell = await until(() => !$('toast').hidden && !grabbing.size);
+      check('官方取不到：给下载链接，转发照常留着', fell && relay && /下载/.test($('toast').textContent) && !library.has('pet:' + other) && row.lastChild.textContent === '播放', $('toast').textContent);
+      window.fetch = async () => new Response(null, { status: 404 }); $('toast').hidden = true; click(row.lastChild); await until(() => !$('toast').hidden && !grabbing.size); window.fetch = real;
+      row = rowOf(other); $('toast').hidden = true;
+      check('没有转发这一层（404）：行上变回「下载」，点了照常下载并提示下一步', !relay && row?.lastChild.textContent === '下载' && click(row.lastChild) === false && !$('toast').hidden && !document.body.classList.contains('relay'), row?.lastChild.textContent + ' ' + $('toast').textContent);
+      relay = true; $('toast').hidden = true; $('q').value = ''; renderList();
+    },
     async 对战() {
       await setMode('battle'); for (const [id, i] of petIds.map((id, i) => [id, i])) { const x = library.get('pet:' + id); await prepare(x); battle.assign(x, i); }
       await until(() => battle.sides.every(s => s.p) && !battle.busy, 12000);
@@ -125,6 +185,57 @@ async function inPage(petIds, only) {
         check('配置：加的异常状态在对战里结算', para && em.fx.join() === '10' && em.args.join() === '100', JSON.stringify([em.fx, em.args, battle.sides[1].status]));
         $('bcfg').click(); $('breset').click(); $('buildx').click();
         check('配置：恢复默认', s0.info.type === was.type && s0.skills.map(k => k.id).join() === was.ids.join() && !s0.skills.some(k => k.name === '测试技')); }
+      // 借别的精灵的技能、新建技能：先腾两个格子，借一个、建一个，新建的用技能编辑改成特攻
+      { battle.active = 0; const s0 = battle.sides[0], f0 = petInfo(s0.item.id), own = new Set([...f0.moves, ...f0.hidden]), can = m => m && !own.has(m.id) && !s0.p.seqs.includes('moves_' + m.id) && moveSeq(s0.p.seqs, m) >= 0;
+        const lend = petInfo(battle.sides[1].item.id).moves.map(moveInfo).find(can) || Object.keys(DATA.moves).slice(0, 500).map(moveInfo).find(can);
+        const drop = () => { const off = $('bmoves').querySelector('.chip:not(.five) input:checked'); off.checked = false; off.dispatchEvent(new Event('change', { bubbles: true })); };
+        $('bcfg').click(); drop(); drop(); $('bmq').value = `${lend.name} #${lend.id}`; $('bmborrow').click(); $('bmnew').click();
+        const nid = +$('bmsel').value; $('bmname').value = '自创技'; $('bmpower').value = 150; $('bmcat').value = 1; $('bmpower').dispatchEvent(new Event('change', { bubbles: true })); $('bmok').click();
+        const nw = s0.skills.find(k => k.id === nid);
+        check('配置：借别的精灵的技能', s0.skills.some(k => k.id === lend.id), lend.name);
+        check('配置：新建技能', nid < 0 && nw?.name === '自创技' && nw.power === 150 && nw.cat === 1 && s0.p.seqs[nw.seq] === 'sa', JSON.stringify(nw));
+        $('bcfg').click(); $('breset').click(); $('buildx').click();
+        check('配置：恢复默认后借的和新建的都没了', !s0.skills.some(k => k.id === lend.id || k.id < 0) && !customs[petKey(s0.item.id)]); }
+      // 伤害计算和自动选招
+      { await until(() => !battle.busy, 15000); const [a, t] = battle.sides, atk = a.skills.filter(k => k.cat !== 2), sk = atk.find(k => damage(a, t, k) > 0), exp = k => damage(a, t, k, .92) * (k.acc > 0 && k.acc < 100 ? k.acc / 100 : 1);
+        $('dmgbtn').click(); const rows = [...$('dmgout').querySelectorAll('section:first-child tr')].slice(1), row = rows[atk.indexOf(sk)];
+        check('伤害计算：列出每个攻击技能', !$('dmg').hidden && rows.length === atk.length && row.children[2].textContent === `${damage(a, t, sk, .85)} ~ ${damage(a, t, sk, 1)}` && damage(a, t, sk, 1, true) > damage(a, t, sk, 1) && $('dmgout').children.length === 2, row?.textContent);
+        $('dmgx').click();
+        t.hp = 1; const p1 = Array.from({ length: 20 }, () => a.skills[battle.choose(0)]); t.hp = t.max;
+        check('自动选招：能打倒时直接打', p1.every(k => k && k.cat !== 2 && damage(a, t, k) > 0), [...new Set(p1.map(k => k?.name))]);
+        const best = Math.max(...atk.map(exp)), p2 = Array.from({ length: 20 }, () => a.skills[battle.choose(0)]);
+        check('自动选招：攻击技能里不挑明显弱的', p2.every(k => k.cat === 2 || exp(k) >= best * .8), [...new Set(p2.map(k => `${k.name} ${Math.round(exp(k))}`))] + ` 最高 ${Math.round(best)}`); }
+      // 魂印：从说明里认句式，认出来的在对战里结算
+      { const [s0, s1] = battle.sides, keep = s0.soul, sk = s0.skills.find(k => k.cat !== 2 && damage(s0, s1, k) > 0), base = damage(s0, s1, sk);
+        const P = parseSoul('常驻效果：\n自身造成的攻击伤害提升100%，受到的攻击伤害减少15%，战斗阶段结束时恢复自身100点体力\n\n攻击技能额外效果：\n自身攻击命中后50%令对手麻痹，未触发则附加200点固定伤害\n\n回合开始效果：\n回合开始时：\n若自身体力低于对手则所有技能先制+1\n\n黯天之尘：\n造成的攻击伤害提升80%\n\n限定效果（每场战斗限1次）：\n免疫所有异常状态');
+        const got = P.map(e => e.k + '@' + e.when + (e.els ? '!' : '') + (e.cond ? '?' : '')).join();
+        check('魂印：认出固定句式，带名字的状态和限定效果不算', got === 'up@always,down@always,heal@end,ail@atk,hurt@atk!,pri@start?', got);
+        s0.soul = P; const up = damage(s0, s1, sk); s0.hp = 1; const low = soulSum(s0, s1, 'pri'); battle.soul(0, 'end'); const healed = s0.hp; s0.hp = s0.max; s1.hp = 1; const high = soulSum(s0, s1, 'pri'); s1.hp = s1.max; s0.soul = keep;
+        check('魂印：增伤、行动后回复、带条件的先制', Math.abs(up / base - 2) < .05 && healed === 101 && low === 1 && high === 0, `伤害 ${base} → ${up}，体力 1 → ${healed}，先制 ${low} / ${high}`);
+        const n = Object.keys(TEXT.soul || {}).filter(k => parseSoul(TEXT.soul[k]).length).length;
+        check('魂印：真实数据里认得出一批', n > 150, `${n} / ${Object.keys(TEXT.soul || {}).length} 只`); }
+      // 组队：加人、换人占回合、倒下换下一只、全队倒下才结算、我方自己挑替补、地址带整队
+      { set('free', false); await until(() => !battle.busy, 15000); const [x0, x1] = petIds.map(id => library.get('pet:' + id)), plus = () => document.querySelector('.hp .team .plus').click();
+        plus(); await open(x1); plus(); battle.join(x0, 1);
+        check('组队：加进后排，地址记下整队', battle.teams.map(t => t.length).join() === '2,2' && battle.sides[0].item === x0 && !battle.add && location.hash === `#vs/${x0.id},${x1.id}/${x1.id},${x0.id}` && document.querySelectorAll('.team button:not(.plus)').length === 4, location.hash);
+        const m0 = battle.sides[1].st.moves, t0 = battle.turn; document.querySelectorAll('.hp .team button')[1].click(); await until(() => !battle.busy && battle.sides[1].st.moves > m0, 20000);
+        check('组队：换人占一回合，对方照常出招', battle.sides[0] === battle.teams[0][1] && battle.sides[1].st.moves === m0 + 1 && battle.turn === t0 + 1, `场上 ${battle.sides[0].item.id}，对方出招 ${battle.sides[1].st.moves - m0} 次，回合 ${t0} → ${battle.turn}`);
+        set('free', true); const foe = battle.sides[1];
+        for (let n = 0; n < 6 && battle.sides[1] === foe; n++) { foe.hp = 1; battle.cast(0, pick()); await until(() => !battle.busy, 20000); }
+        check('组队：倒下一只换下一只，不结算', battle.sides[1] === battle.teams[1][1] && !battle.over && battle.sides[1].hp === battle.sides[1].max && !foe.hp, `${battle.sides[1].item.id} ${battle.sides[1].hp}`);
+        for (let n = 0; n < 6 && !battle.over; n++) { battle.sides[1].hp = 1; battle.cast(0, pick()); await until(() => battle.over || !battle.busy, 20000); }
+        check('组队：全队倒下才结算，数据按整队合计', battle.over?.winner === 0 && /剩余精灵0 \/ 2/.test($('rsides').textContent), $('rsides').textContent.slice(-60));
+        $('again').click(); await sleep(200); set('free', false);
+        const extra = mkSide(); battle.load(extra, x1); battle.teams[0].push(extra);   // 凑第三只（正常加不了重复的）：我方倒下时还剩两只，才会让自己挑
+        battle.sides[0].hp = 0; battle.fall(); const waiting = battle.need === 0 && battle.busy; battle.ui(); document.querySelectorAll('.hp .team button')[2].click();
+        check('组队：我方倒下后自己挑下一只', waiting && battle.need < 0 && battle.sides[0] === extra, `need ${battle.need}`);
+        await until(() => !battle.busy, 15000); await followLink({ vs: [[String(x1.id), String(x0.id)], [String(x0.id)]] });
+        check('组队：按地址摆出整队', battle.teams.map(t => t.map(m => m.item.id).join()).join('/') === `${x1.id},${x0.id}/${x0.id}` && battle.sides[0].item === x1, battle.teams.map(t => t.map(m => m.item.id).join()).join('/'));
+        await until(() => !battle.busy, 15000); set('free', true); }
+      { const hash = location.hash, other = Object.keys(HASH.pets).find(k => !library.has('pet:' + k) && petInfo(k)); link = null; peek(other);   // 对战时看没导入的精灵：地址还是双方的队伍，后退只是收起资料
+        const ok = !$('peek').hidden && location.hash === hash && link === null && history.state?.peek === 1; history.back(); await until(() => $('peek').hidden);
+        check('对战里看资料：不改对战地址、不记成待打开，后退收起后还在对战', ok && $('peek').hidden && state.mode === 'battle' && location.hash === hash, `${ok} ${location.hash}`); }
+      { const t = battle.sides[1]; t.shield = 120; drawDmg(); const h = $('dmgout').querySelector('h5 small').textContent; t.shield = 0; check('伤害计算：标题写出对方的护盾', h.includes('护盾 120'), h); }
       $('bzen').click(); check('对战里全屏', document.body.classList.contains('zen') && $('bzen').classList.contains('on')); $('bzen').click();
       await until(() => !battle.busy, 15000); $('free').checked = false; $('free').onchange({ target: $('free') }); await setMode('view');
     },
@@ -165,8 +276,21 @@ async function inPage(petIds, only) {
     if (fs.existsSync(local)) pets[id] = local;
     else { if (!fs.existsSync(cached) || fs.statSync(cached).size !== size) { fs.writeFileSync(cached, await retry(async () => { const r = await fetch(`${BASE}${hashes.name}/${hash}`); if (!r.ok) throw new Error(`下载精灵 ${id} 失败：${r.status}`); return Buffer.from(await r.arrayBuffer()); })); } pets[id] = cached; }
   }
+  // 转发脚本（worker.mjs）：线上由 Cloudflare 跑，这里直接调它，把它去官方取文件的那一步换成读本地的两只。先单独查它的几条限制，再挂到下面的本地服务上给页面用
+  const relay = (await import(require('url').pathToFileURL(path.join(ROOT, 'worker.mjs')))).default, real = fetch, asked = [], H = hashes.pets[PETS[0]][0], side = [];
+  globalThis.fetch = async (url, init) => { if (!String(url).startsWith('https://newseer.61.com/')) return real(url, init); asked.push(String(url)); const id = PETS.find(id => String(url).endsWith('/' + hashes.pets[id][0])); return id ? new Response(fs.readFileSync(pets[id])) : new Response(null, { status: 404 }); };
+  const ask = (p, { method = 'GET', site = 'same-origin', env = { PKG_LIMIT: { limit: async () => ({ success: true }) } } } = {}) => relay.fetch(new Request('http://x' + p, { method, headers: site ? { 'sec-fetch-site': site } : {} }), env);
+  { const tell = (name, ok, detail = '') => side.push({ name: '转发脚本：' + name, ok: !!ok, detail: String(detail) });
+    const bad = await Promise.all(['/pkg/' + H.slice(1), '/pkg/' + H + '0', '/pkg/' + H.toUpperCase(), '/pkg/../' + H, '/pkg/' + H + '/x', '/pkg/x/' + H, '/other', '/pkg/' + H.replace(/.$/, '%2f')].map(p => ask(p)));
+    tell('文件名不是 32 位十六进制的一律 404，不去官方', bad.every(r => r.status === 404) && !asked.length, bad.map(r => r.status) + ' ' + asked);
+    const post = await ask('/pkg/' + H, { method: 'POST' }), cross = await ask('/pkg/' + H, { site: 'cross-site' }), bare = await ask('/pkg/' + H, { site: '' }), limited = await ask('/pkg/' + H, { env: { PKG_LIMIT: { limit: async () => ({ success: false }) } } });
+    tell('只收 GET、只给本站页面、超过限额不取，都不去官方', post.status === 405 && cross.status === 403 && bare.status === 403 && limited.status === 429 && !asked.length, [post.status, cross.status, bare.status, limited.status] + ' ' + asked);
+    const ok = await ask('/pkg/' + H), body = Buffer.from(await ok.arrayBuffer());
+    tell('正常：只去官方精灵动画目录取同名文件，原样转回，带长缓存且不开跨域', ok.status === 200 && asked.join() === `${BASE}PetAnimPackage/${H}` && body.equals(fs.readFileSync(pets[PETS[0]])) && /immutable/.test(ok.headers.get('cache-control')) && !ok.headers.has('access-control-allow-origin') && ok.headers.get('cross-origin-resource-policy') === 'same-origin', `${ok.status} ${asked} ${ok.headers.get('cache-control')}`);
+    const miss = await ask('/pkg/' + '0'.repeat(32)); tell('官方没有这个文件：502（404 留给「这里没有转发」）', miss.status === 502, miss.status); }
   // 本地起一个只读的静态服务
-  const server = http.createServer((req, res) => {
+  const server = http.createServer(async (req, res) => {
+    if (req.url.startsWith('/pkg/')) { const r = await ask(req.url, { method: req.method, site: req.headers['sec-fetch-site'] }); res.writeHead(r.status, Object.fromEntries(r.headers)); return res.end(Buffer.from(await r.arrayBuffer())); }
     const u = decodeURIComponent(new URL(req.url, 'http://x').pathname), pet = u.match(/^\/__pet\/(\d+)$/), file = pet ? pets[pet[1]] : path.join(ROOT, u === '/' ? 'index.html' : u);
     if (!file || !file.startsWith(pet ? path.dirname(file) : ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end(); }
     res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' }); fs.createReadStream(file).pipe(res);
@@ -184,7 +308,7 @@ async function inPage(petIds, only) {
     const send = (method, params = {}) => new Promise(r => { wait.set(++seq, r); ws.send(JSON.stringify({ id: seq, method, params })); });
     await send('Runtime.enable'); await send('Page.enable'); await send('Page.navigate', { url: `http://127.0.0.1:${port}/` }); await sleep(2500);
     const r = await send('Runtime.evaluate', { expression: `(${inPage})(${JSON.stringify(PETS)}, ${JSON.stringify(only)})`, awaitPromise: true, returnByValue: true });
-    const results = r.result?.result?.value; if (!results) throw new Error('页面里的测试没跑起来：' + JSON.stringify(r.result?.exceptionDetails || r).slice(0, 600));
+    const results = r.result?.result?.value && [...side, ...r.result.result.value]; if (!results) throw new Error('页面里的测试没跑起来：' + JSON.stringify(r.result?.exceptionDetails || r).slice(0, 600));
     for (const t of results) console.log(`${t.ok ? '  ✓' : '  ✗'} ${t.name}${t.ok || !t.detail ? '' : '　→ ' + t.detail.slice(0, 300)}`);
     for (const e of errors) console.log('  ✗ 页面报错　→ ' + String(e).slice(0, 300));
     const bad = results.filter(t => !t.ok).length + errors.length; console.log(bad ? `\n${bad} 项没通过` : `\n${results.length} 项全部通过`); done(bad ? 1 : 0);

@@ -160,6 +160,7 @@ canvas { position:absolute; inset:0; width:100%; height:100%; }
 #hint .orwatch { display:block; margin-top:8px; }
 #hint #gosearch svg { width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; }
 body.nohash .dlstep { display:none; }   /* 没有 hash 对照表时不提下载 */
+body.relay .ry0, body:not(.relay) .ry1, body.relay #hint section > i, [data-grab].busy svg { display:none; }   /* 能转发（点「播放」直接看）和不能转发（下载再导入）时各说各的 */
 #q.flash { animation:flash 1.4s ease-out; }
 @keyframes flash { 0%, 55% { border-color:var(--acc); box-shadow:0 0 0 4px var(--acc-soft); } 25% { box-shadow:0 0 0 9px var(--acc-soft); } }
 body.drag #hint > div, body.drag #stage { border-color:var(--acc); }
@@ -264,9 +265,9 @@ body.battle .transport, body.battle #seqs, body:not(.battle) #hud, body:not(.bat
 .calc { flex-shrink:0; display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:0 18px 12px; font-size:13px; color:var(--sub); }
 .calc select { height:30px; padding:0 8px; border:1px solid transparent; border-radius:99px; background:var(--panel2); color:var(--text); font-size:13px; cursor:pointer; }
 /* 克制表上面的小算器：选一到两个防守属性，按倍率分组列出各攻击属性 */
-#calcout { flex-basis:100%; display:flex; flex-direction:column; gap:6px; } #calcout div { display:flex; flex-wrap:wrap; align-items:center; gap:5px; }
-#calcout b { min-width:50px; padding:1px 0; border-radius:6px; text-align:center; font-size:12.5px; font-variant-numeric:tabular-nums; color:#b9f6d4; background:rgba(53,208,140,.16); } #calcout b.lo { color:#ffc2bd; background:rgba(226,104,108,.16); } #calcout b.no { color:#aab4cc; background:rgba(255,255,255,.08); }
-#calcout span { display:inline-flex; align-items:center; gap:5px; padding:1px 9px 1px 7px; border-radius:99px; font-size:12px; color:var(--text); background:rgba(255,255,255,.07); white-space:nowrap; } #calcout span::before, #chartgrid .h i { content:""; flex-shrink:0; width:9px; height:9px; border-radius:50%; background:var(--c, #5b6a8a); }
+.weak { flex-basis:100%; display:flex; flex-direction:column; gap:6px; } .weak div { display:flex; flex-wrap:wrap; align-items:center; gap:5px; }
+.weak b { min-width:50px; padding:1px 0; border-radius:6px; text-align:center; font-size:12.5px; font-variant-numeric:tabular-nums; color:#b9f6d4; background:rgba(53,208,140,.16); } .weak b.lo { color:#ffc2bd; background:rgba(226,104,108,.16); } .weak b.no { color:#aab4cc; background:rgba(255,255,255,.08); }
+.weak span { display:inline-flex; align-items:center; gap:5px; padding:1px 9px 1px 7px; border-radius:99px; font-size:12px; color:var(--text); background:rgba(255,255,255,.07); white-space:nowrap; } .weak span::before, #chartgrid .h i { content:""; flex-shrink:0; width:9px; height:9px; border-radius:50%; background:var(--c, #5b6a8a); }
 /* 克制表：不写数字，用记号 —— 绿色实心点是克制（×2），红色小圈是微弱（×½），灰叉是无效（×0），空格是 1 倍。
    表头钉住不跟着滚；鼠标所在的行和列提亮，上面的说明栏写出「谁打谁、几倍」 */
 #chartwrap { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; margin:0 18px 18px; border-radius:10px; scrollbar-width:thin; scrollbar-color:#2a3350 transparent; }
@@ -341,11 +342,11 @@ body.battle .transport, body.battle #seqs, body:not(.battle) #hud, body:not(.bat
 #moves > div { flex:1; overflow:auto; padding:8px; display:flex; flex-direction:column; gap:6px; }
 #moves .skill { max-width:none; }
 /* 预览顶上的进化链和皮肤：点一下跳过去；还没导入的是虚线 */
-#petinfo .links { display:flex; flex-wrap:wrap; align-items:center; gap:3px 5px; margin-top:3px; }
-#petinfo .links em { font-style:normal; font-size:11px; opacity:.6; }
-#petinfo .lnk { margin:0; padding:1px 9px; background:rgba(255,255,255,.14); }
-#petinfo .lnk:hover { background:rgba(255,255,255,.26); } #petinfo .lnk.cur { background:var(--acc); }
-#petinfo .lnk.off { background:none; box-shadow:inset 0 0 0 1px rgba(255,255,255,.4); opacity:.8; }
+:is(#petinfo, #peek) .links { display:flex; flex-wrap:wrap; align-items:center; gap:3px 5px; margin-top:3px; }
+:is(#petinfo, #peek) .links em { font-style:normal; font-size:11px; opacity:.6; }
+:is(#petinfo, #peek) .lnk { margin:0; padding:1px 9px; background:rgba(255,255,255,.14); }
+:is(#petinfo, #peek) .lnk:hover { background:rgba(255,255,255,.26); } :is(#petinfo, #peek) .lnk.cur { background:var(--acc); }
+:is(#petinfo, #peek) .lnk.off { background:none; box-shadow:inset 0 0 0 1px rgba(255,255,255,.4); opacity:.8; }
 #petinfo button { pointer-events:auto; margin-left:2px; border:0; padding:1px 10px; border-radius:99px; font:inherit; font-size:12px; color:#fff; background:var(--acc); cursor:pointer; }
 
 /* 预览的视图切换（动画 / 海报 / 资料卡）和海报画布 */
@@ -534,6 +535,7 @@ aside { background:linear-gradient(90deg, var(--cy) 0 44px, #0000 44px) 0 0/100%
 .item.sub::before { border-radius:0; border-color:var(--ln2); }
 a.item.get i { width:40px; height:40px; margin:0; border-radius:0; clip-path:polygon(11px 11px, 19px 11px, 28px 20px, 19px 29px, 11px 29px, 20px 20px); }   /* 没有缩略图的行：一个属性色的箭头，占同样的位置 */
 a.item.get > b { --c2:6px; --f:#0000; height:26px; padding:0 10px 0 8px; color:var(--cy); font-weight:600; }
+a.item.get > u { display:inline-flex; align-items:center; justify-content:center; align-self:stretch; width:40px; margin:-6px -4px -6px 0; flex-shrink:0; color:var(--sub); text-decoration:none; } a.item.get > u:hover { color:var(--cy); }
 a.item.get:hover > b, a.item.get:focus-visible > b { --e:var(--cy); --f:var(--cy); border-color:var(--e); background:var(--ch); color:var(--ink); }
 .item .dl { border-radius:0; background:#161d26; } .item:hover .dl, .item .dl:focus-visible { box-shadow:0 0 0 3px #161d26; } .item .dl:hover { background:#243140; }
 .item .fav.on, .gfav.on { color:var(--mg); } .item .fav.on svg, .gfav.on svg { fill:var(--mg); }
@@ -598,9 +600,9 @@ body.battle #stage::after { top:104px; }   /* 对战时上面是头像和血条�
 #petinfo { --c2:12px; left:20px; top:20px; max-width:calc(100% - 40px); padding:8px 14px 9px 12px; box-shadow:inset 3px 0 0 var(--cy); } #views { right:20px; top:20px; } #zoom { right:20px; bottom:20px; height:32px; } #info { --c2:6px; left:20px; bottom:20px; padding:3px 12px; letter-spacing:.06em; }
 #petinfo b { display:inline-block; padding:0 9px; border-radius:0; background:var(--cy); color:var(--ink); font-weight:800; line-height:19px; transform:skewX(-12deg); }
 #petinfo span { font-family:var(--fd); letter-spacing:.04em; } #petinfo i { color:var(--sub); opacity:1; }
-#petinfo .lnk, #petinfo button { border-radius:0; clip-path:polygon(0 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%); }
-#petinfo .lnk { background:rgba(255,255,255,.07); box-shadow:inset 0 0 0 1px var(--ln2); color:#cfd8e2; } #petinfo .lnk:hover { background:rgba(0,229,255,.2); color:#fff; }
-#petinfo .lnk.cur { background:var(--cy); color:var(--ink); font-weight:800; box-shadow:none; } #petinfo .lnk.off { background:none; box-shadow:inset 0 0 0 1px rgba(255,255,255,.3); }
+:is(#petinfo, #peek) .lnk, #petinfo button { border-radius:0; clip-path:polygon(0 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%); }
+:is(#petinfo, #peek) .lnk { background:rgba(255,255,255,.07); box-shadow:inset 0 0 0 1px var(--ln2); color:#cfd8e2; } :is(#petinfo, #peek) .lnk:hover { background:rgba(0,229,255,.2); color:#fff; }
+:is(#petinfo, #peek) .lnk.cur { background:var(--cy); color:var(--ink); font-weight:800; box-shadow:none; } :is(#petinfo, #peek) .lnk.off { background:none; box-shadow:inset 0 0 0 1px rgba(255,255,255,.3); }
 #petinfo button:not(.lnk) { background:var(--mg); color:#22000f; font-weight:800; letter-spacing:.04em; }
 #zoom button { height:30px; } #guide b { border-radius:0; }
 
@@ -640,8 +642,8 @@ body.drag #hint > div { --e:var(--cy); }
 #bmoves .chip { --c2:6px; --f:var(--well); height:28px; padding:0 10px; letter-spacing:.02em; }
 #bmoves .chip.five { color:#ff8cc0; } #bmoves .chip.five:has(input:checked) { --e:var(--mg); --f:var(--mg-f); border-color:var(--e); background:var(--ch); color:#ff8cc0; }
 #bmoves .chip:has(input:disabled) { opacity:.38; cursor:not-allowed; }
-#calcout b { border-radius:0; font-family:var(--fd); letter-spacing:.04em; color:#9ff5ff; background:rgba(0,229,255,.15); } #calcout b.lo { color:#ffa6cd; background:rgba(255,45,143,.17); } #calcout b.no { color:#a4b0bd; background:rgba(255,255,255,.08); }
-#calcout span { border-radius:0; background:rgba(255,255,255,.06); } #calcout span::before, #chartgrid .h i { border-radius:0; transform:skewX(-14deg); }
+.weak b { border-radius:0; font-family:var(--fd); letter-spacing:.04em; color:#9ff5ff; background:rgba(0,229,255,.15); } .weak b.lo { color:#ffa6cd; background:rgba(255,45,143,.17); } .weak b.no { color:#a4b0bd; background:rgba(255,255,255,.08); }
+.weak span { border-radius:0; background:rgba(255,255,255,.06); } .weak span::before, #chartgrid .h i { border-radius:0; transform:skewX(-14deg); }
 /* 克制表：克制是实心的青色菱形，微弱是空心的品红菱形 */
 #chartlegend { padding:0 24px 10px; } #chartwrap { margin:0 24px 22px; border-radius:0; }
 #chartgrid > * { border-radius:0; background:rgba(255,255,255,.035); } #chartgrid > .me { background:rgba(255,255,255,.01); box-shadow:inset 0 0 0 1px rgba(255,255,255,.07); }
@@ -773,3 +775,44 @@ body.drag #hint > div { --e:var(--cy); }
   #tabs { background:linear-gradient(180deg, #10151b, #090c10); border-top:1px solid var(--ln); } #tabs button { position:relative; letter-spacing:.2em; font-weight:600; }
   #tabs button.on { color:var(--cy); font-weight:800; } #tabs button.on::before { content:""; position:absolute; top:-1px; left:28%; right:28%; height:2px; background:var(--cy); box-shadow:0 0 12px var(--cy); }
 }
+/* 对战：队伍（血条下的一排头像）、伤害计算、借技能 / 新建技能 */
+.team { display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin:5px 0 0; } .team:empty { display:none; } .hp.r .team { flex-direction:row-reverse; }
+.team button { position:relative; width:30px; height:30px; padding:0; border:1px solid var(--ln2); background:rgba(8,11,15,.85); color:#c6d0db; cursor:pointer; overflow:hidden; }
+.team button img { display:block; width:100%; height:100%; object-fit:contain; } .hp.r .team button img { transform:scaleX(-1); }
+.team button::after { content:""; position:absolute; left:0; bottom:0; width:calc(var(--hp, 1) * 100%); height:3px; background:var(--cy); } .hp.r .team button::after { background:var(--mg); }
+.team button.on { border-color:#fff; cursor:default; } .team button.out { filter:grayscale(1) brightness(.5); cursor:default; } .team button:not(.on):not(.out):hover { border-color:var(--cy); }
+.team.need button:not(.on):not(.out):not(.plus) { border-color:#ffd76a; animation:need .8s infinite alternate; } @keyframes need { to { box-shadow:0 0 10px #ffd76a; } }
+.team.edit button:not(.on):not(.plus)::before { content:"×"; position:absolute; inset:0; z-index:1; display:grid; place-items:center; font-size:16px; color:#fff; background:rgba(120,10,40,.62); }
+.team .plus { width:auto; padding:0 8px; font-size:11px; letter-spacing:.04em; white-space:nowrap; } .team .plus::after { display:none; } .team.edit .plus { border-color:var(--cy); color:var(--cy); }
+#dmg > div { width:660px; } #dmgout { display:grid; gap:16px; padding:0 24px 22px; overflow:auto; }
+#dmgout h5 { display:flex; align-items:baseline; gap:10px; margin:0 0 6px; font-size:13px; color:var(--cy); } #dmgout section.r h5 { color:#ff6fb1; } #dmgout h5 small { font-weight:400; color:var(--sub); }
+#dmgout table { width:100%; border-collapse:collapse; font-size:12.5px; font-variant-numeric:tabular-nums; }
+#dmgout th, #dmgout td { padding:5px 6px; text-align:right; white-space:nowrap; border-bottom:1px solid var(--ln); } #dmgout th { font-weight:500; color:var(--sub); border-color:var(--ln2); }
+#dmgout th:first-child, #dmgout td:first-child { text-align:left; } #dmgout td.up { color:var(--cy); } #dmgout td.down { color:#ff8cc0; } #dmgout tr.ko td:last-child { color:#ffd76a; font-weight:700; }
+#bmmore[hidden] { display:none; } #bmq { flex:1; min-width:150px; height:30px; padding:0 10px; border:1px solid var(--ln2); background:var(--well); color:var(--text); font-size:13px; outline:none; } #bmq:focus-visible { border-color:var(--cy); } #build #bmmore button { margin-left:0; }
+@media (max-width:720px) {
+  .team { gap:2px; } .team button { width:20px; height:20px; } .team button::after { height:2px; } .team .plus { padding:0 5px; font-size:10.5px; }   /* 6 只排得进一行，「编队」折到下一行 */
+  .ctl { flex-wrap:wrap; } #dmgout { padding:0 12px 16px; } #dmgout th, #dmgout td { padding:5px 3px; font-size:11.5px; } #dmgout th:nth-child(5), #dmgout td:nth-child(5) { display:none; }
+}
+
+/* 资料面板：还没导入的精灵先看资料（属性、种族值、挨打倍率、魂印、技能），顶上是下载入口 */
+#hint .lead { margin:-6px 0 14px; color:#c6d0db; }
+#peek { position:absolute; inset:0; z-index:6; overflow:auto; padding:26px clamp(14px, 5vw, 56px) 48px; background:var(--bg); color:var(--text); font-size:13px; line-height:1.6; }
+#peek[hidden] { display:none; }
+#peek > * { max-width:760px; margin-inline:auto; }
+#peek .x { position:sticky; top:0; z-index:1; display:block; margin:0 0 -34px auto; width:34px; height:34px; border:1px solid var(--ln2); background:var(--panel); color:var(--sub); font-size:20px; line-height:1; cursor:pointer; } #peek .x:hover { color:#fff; border-color:var(--cy); }
+#peek header small { color:var(--sub); letter-spacing:.12em; font-family:var(--fd); }
+#peek h2 { margin:2px 44px 8px 0; font:italic 800 30px/1.2 var(--fd); letter-spacing:.04em; color:#fff; }
+#peek .tags i { padding:1px 10px; border-radius:0; font-size:12px; line-height:20px; background:rgba(255,255,255,.09); } #peek .tags i.t { color:#fff; font-weight:700; text-shadow:0 1px 2px rgba(0,0,0,.5); }
+#peek .get { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin-top:16px; padding:12px 14px; border:1px solid rgba(0,229,255,.3); background:rgba(0,229,255,.06); color:var(--sub); font-size:12px; }
+#peek .get > :is(a, button) { border:0; font:inherit; font-size:13px; cursor:pointer; display:inline-flex; align-items:center; gap:7px; height:36px; padding:0 16px 0 12px; background:var(--cy); color:var(--ink); font-weight:800; letter-spacing:.06em; text-decoration:none; white-space:nowrap; clip-path:polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%); } #peek .get > :is(a, button):hover { background:#8df5ff; } #peek .get span a { margin:0 3px; color:var(--cy); }
+#peek .get svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; } #peek .get > a small { font-weight:600; opacity:.7; } #peek .get span { flex:1; min-width:200px; }
+#peek section:not(.soul) { margin-top:22px; } #peek .soul { margin-top:22px; }
+#peek h3 { margin:0 0 9px; padding-left:9px; border-left:3px solid var(--cy); font:800 13px/1.2 var(--fd); letter-spacing:.1em; color:#fff; }
+#peek .stats { display:grid; grid-template-columns:repeat(2, 1fr); gap:7px 28px; } #peek .stats div { display:grid; grid-template-columns:34px 38px 1fr; align-items:center; gap:8px; }
+#peek .stats span { color:var(--sub); } #peek .stats b { text-align:right; font:800 15px/1 var(--fd); font-variant-numeric:tabular-nums; }
+#peek .stats i { height:8px; background:linear-gradient(90deg, var(--cy), var(--mg)) 0 0/var(--w) 100% no-repeat, rgba(255,255,255,.08); transform:skewX(-14deg); }
+#peek .weak { display:flex; flex-direction:column; gap:6px; }
+#peek .links + .links { margin-top:6px; } #peek .links i { font-style:normal; color:var(--sub); margin-right:4px; } #peek .lnk { border:0; padding:3px 11px; font:inherit; font-size:12px; cursor:pointer; } #peek .lnk.cur { background:var(--cy); box-shadow:none; opacity:1; }   /* 这里「当前这只」也是没导入的，别被 .off 盖掉 */
+#peek .moves { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:6px; align-items:start; } #peek .skill { max-width:none; min-width:0; pointer-events:none; opacity:1; } #peek .skill span { white-space:normal; }   /* 没有动画可放，技能卡只是看的 */
+@media (max-width:720px) { #peek { padding:16px 12px 32px; } #peek h2 { font-size:24px; } #peek .stats { grid-template-columns:1fr; } }

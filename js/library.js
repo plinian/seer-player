@@ -18,8 +18,9 @@ for (const k of ['moves', 'pri', 'fx', 'learn', 'soul', 'tags']) DATA[k] ||= {};
 function useMoves() {   // data-moves.js 到了：并进来（用户自己导入的技能名留着），再把已经画出来、用到技能的地方补一遍
   const m = window.SEER_MOVES; if (!m || DATA.learn === m.learn) return;
   Object.assign(DATA, { moves: { ...DATA.moves, ...m.moves }, pri: m.pri, fx: m.fx, learn: m.learn, soul: m.soul || {}, tags: m.tags || {} });
-  if (state.mode === 'battle') { battle.sides.forEach(s => { if (s.p) s.skills = buildSkills(s.p, s.item.id); }); battle.ui(); }
+  if (state.mode === 'battle') { battle.teams.flat().forEach(s => s.skills = buildSkills(s.p, s.item.id)); battle.ui(); }
   else if (state.cur && state.player) { const seq = state.seq; open(state.cur).then(() => state.player && seq < state.player.seqs.length && pickSeq(seq)); }
+  if (state.peek) peek(state.peek);
 }
 const CAT = ['物理', '特殊', '属性'];
 function petInfo(id) {   // 皮肤沿用原精灵的数值和技能
@@ -87,14 +88,15 @@ function showTip(el, m, lines) {
 // 技能用哪段动画：有专属动画（moves_ID）用专属的，否则按类别对应 attack / sa / cp
 const moveSeq = (seqs, m) => { const k = seqs.indexOf('moves_' + m.id); return k >= 0 ? k : seqs.indexOf(['attack', 'sa', 'cp'][m.cat]); };
 // 预览里的技能列表：最上面是魂印（词条，本地有说明文字时带上说明），然后第五技能在前，其余按学会顺序从新到旧；点一下播放对应动画
+const movesOf = info => (info ? [...info.hidden, ...info.moves.slice().reverse().filter(id => !info.hidden.includes(id))] : []).map(id => { const m = moveInfo(id); return m && { ...m, hidden: info.hidden.includes(id) }; }).filter(Boolean);
+const moveSub = m => [moveMeta(m), m.acc ? `命中 ${m.acc}` : '', `PP ${m.pp}`, priText(m)].filter(Boolean).join(' · ');
+const soulBox = soul => { const s = Object.assign(document.createElement('section'), { className: 'soul' }); s.append(Object.assign(document.createElement('b'), { textContent: '魂印' }), chips(soul.tags), Object.assign(document.createElement('p'), { textContent: soul.text || '暂无魂印的说明文字，只列出词条' })); return s; };
 function renderMoves(info, soul) {
-  const box = $('moves'), list = box.lastChild; list.innerHTML = '';
-  const ids = info ? [...info.hidden, ...info.moves.slice().reverse().filter(id => !info.hidden.includes(id))] : [];
-  const ms = ids.map(id => { const m = moveInfo(id); return m && { ...m, hidden: info.hidden.includes(id) }; }).filter(Boolean);
+  const box = $('moves'), list = box.lastChild, ms = movesOf(info); list.innerHTML = '';
   box.querySelector('small').textContent = ms.length ? `${ms.length} 个，点击播放动画` : '';
-  if (soul && ms.length) { const s = Object.assign(document.createElement('section'), { className: 'soul' }); s.append(Object.assign(document.createElement('b'), { textContent: '魂印' }), chips(soul.tags), Object.assign(document.createElement('p'), { textContent: soul.text || '暂无魂印的说明文字，只列出词条' })); list.appendChild(s); }
+  if (soul && ms.length) list.appendChild(soulBox(soul));
   for (const m of ms) {
-    const k = moveSeq(state.player.seqs, m), b = skillCard(m, { detail: true, sub: [moveMeta(m), m.acc ? `命中 ${m.acc}` : '', `PP ${m.pp}`, priText(m)].filter(Boolean).join(' · ') });
+    const k = moveSeq(state.player.seqs, m), b = skillCard(m, { detail: true, sub: moveSub(m) });
     b.disabled = k < 0; b.onclick = () => { pickSeq(k); setPlaying(true); }; list.appendChild(b);
   }
   if (!ms.length) box.hidden = true;
@@ -196,6 +198,11 @@ function parseManifest(u8) {   // YooAsset 1.5.x 清单，和 tools/manifest.js 
   return { name, version, pets };
 }
 const petUrl = id => HASH?.pets[id] && `${BASE}${HASH.name}/${HASH.pets[id][0]}`;
+// 转发：线上另有一层 /pkg/<文件名>（worker.mjs）替页面把官方资源包取回来，点一下就能播放，不用下载再拖进来。
+// 本地双击打开、别处托管时没有这一层：试一次拿到 404 就记下，之后照旧只给下载链接
+let relay = location.protocol !== 'file:';
+const grabbing = new Map();   // 正在取回的精灵：编号 → 进度
+const PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></svg>';
 
 // 导入时只识别不解析；真正用到某个动画时才把整个资源包读进来解析
 async function loadData(item) {
@@ -208,16 +215,16 @@ async function loadData(item) {
 const recent = [];
 function touch(item) {
   const i = recent.indexOf(item); if (i >= 0) recent.splice(i, 1); recent.push(item);
-  const inUse = x => x === state.cur || battle.sides.some(s => s.item === x) || !!state.show?.pins?.includes(x) || x === deskItem;
+  const inUse = x => x === state.cur || battle.teams.flat().some(s => s.item === x) || !!state.show?.pins?.includes(x) || x === deskItem;
   for (let k = 0; recent.length > 6 && k < recent.length;) {
-    const x = recent[k]; if (inUse(x)) { k++; continue; }
+    const x = recent[k]; if (x === item || inUse(x)) { k++; continue; }   // 刚解析的这只也留着：对战组队时在用的不止 6 只，轮到它时它还没进队
     x.player?.dispose?.(); x.player = x.data = null; recent.splice(k, 1);
   }
 }
 const prepare = async item => { item.data ||= await loadData(item); touch(item); return item.data; };
 const ensurePlayer = item => item.player ||= (item.kind === 'pet' ? petPlayer : clothPlayer)(item.data);   // 调用前要先 prepare
 async function open(item, el) {
-  closeShow();   // 正开着玩法时在列表里点了一只：退出玩法再看它
+  closeShow(); closePeek();   // 正开着玩法或资料面板时在列表里点了一只：退出再看它
   setTab('play');   // 手机上选完精灵直接切到播放页
   if (state.mode === 'battle') {
     try { await prepare(item); } catch (e) { return void ($('info').textContent = `${item.id} 解析失败：${e.message}`); }
@@ -264,13 +271,71 @@ function renderLinks(item, box) {
   const base = String(petKey(item.id)), chain = evoChain(base), skins = SKINS_OF[base] || [];
   const btn = (id, text) => {   // 已导入的直接切过去；没导入的去左侧把它搜出来
     const x = library.get('pet:' + id), b = Object.assign(document.createElement('button'), { className: 'lnk' + (String(id) === item.id ? ' cur' : '') + (x ? '' : ' off'), textContent: text });
-    b.title = x ? '点击查看' : HASH?.pets[id] ? '还没导入，点击去精灵库里找到它下载' : '还没导入';
-    b.onclick = () => { if (x) { link = null; open(x); } else focusSearch(String(id)); };
+    b.title = x ? '点击查看' : petInfo(id) ? '还没导入，点击看它的资料' : '还没导入';
+    b.onclick = () => { if (x) { link = null; open(x); } else if (petInfo(id)) peek(id); else focusSearch(String(id)); };
     return b;
   };
   const row = (label, nodes) => { const d = Object.assign(document.createElement('div'), { className: 'links' }); d.append(Object.assign(document.createElement('i'), { textContent: label }), ...nodes); box.appendChild(d); };
   if (chain.length > 1) row('进化', chain.flatMap((id, k) => [...(k ? [Object.assign(document.createElement('em'), { textContent: `Lv.${DATA.evo[chain[k - 1]][1]} →` })] : []), btn(id, petName(id) || id)]));
   if (skins.length) row('皮肤', [btn(base, '原版'), ...skins.map(sid => btn(sid, DATA.skins[sid][0]))]);
+}
+/* ---------- 资料面板：还没导入的精灵没有动画，但名称、属性、种族值、技能和魂印是内置的，点开先看资料，不用先下载 ---------- */
+let peekFrom = null, shut = false;   // peekFrom：打开资料前在哪个页签（手机上关掉要回去）；shut：正在整个关掉，退到的那一格即使还是资料也不再打开
+function closePeek() { if (!state.peek) return; state.peek = peekFrom = null; $('peek').hidden = true; idleTitle(); }
+// × 和 Esc：退回打开资料之前的那一格历史，地址里的编号跟着去掉（不然刷新又弹出来），手机上回到原来的页签
+function shutPeek() { if (!state.peek) return; const from = peekFrom, n = history.state?.peek; closePeek(); setTab(from); shut = true; if (n) history.go(-n); else onPop(); }
+// 浏览器的后退 / 前进、手改地址：先收起资料，再按地址走（上一只的资料、已导入的精灵，或什么都不开）
+function onPop() {
+  const from = peekFrom, back = history.state?.tab; closePeek(); link = null; let t = readLink();
+  if (shut && t && !linkReady(t)) { history.replaceState(null, '', location.pathname + location.search); t = null; }
+  shut = false;
+  if (t) followLink(t); else { showGallery(false); if (state.mode === 'battle') setMode('view'); else writeLink(); }   // 退到的那一格什么都没开：之后才进的图鉴、对战一起退出；正放着的动画留着，地址跟上它。总之画面和地址要对得上
+  const tab = from || back || (t ? '' : 'list');   // 回到打开资料前、点「播放」前的页签；什么都没开的那一格回精灵库
+  if (state.peek) peekFrom = from || peekFrom; else if (tab) setTab(tab);
+}
+addEventListener('popstate', onPop);
+addEventListener('keydown', e => { if (e.key === 'Escape') shutPeek(); });
+function peek(id) {
+  id = String(id); const pi = petInfo(id); if (!pi) return focusSearch(id);
+  const vs = state.mode === 'battle', was = state.peek;
+  if (!was) peekFrom = document.body.classList.contains('tab-list') ? 'list' : 'play';
+  closeShow(); showGallery(false); setTab('play');
+  const box = $('peek'), el = (tag, className = '', textContent = '') => Object.assign(document.createElement(tag), { className, textContent });
+  const sec = (title, ...nodes) => { const s = el('section'); s.append(el('h3', '', title), ...nodes); box.appendChild(s); return s; };
+  if (state.peek !== id) box.scrollTop = 0;
+  state.peek = id; box.hidden = false; box.textContent = '';
+  $('title').textContent = `资料 ${id} ${petName(id) || ''}`; // 新开一格历史并记下连开了几只：浏览器后退是回上一只或收起资料，而不是离开网站。
+  // 对战时地址留给双方的队伍：只在打开时压一格、地址不变，也不把这只记成「导入后自动打开」
+  if (vs ? !was : location.hash !== '#' + id) history.pushState({ peek: (history.state?.peek || 0) + 1 }, '', vs ? location.href : '#' + id);
+  if (!vs) link = readLink();   // 地址带上这只：能分享给别人，导入后也会自动打开
+  const sk = DATA.skins[id], tkeys = (DATA.types[pi.type] || []).slice(1), head = el('header'), tags = el('p', 'tags'), x = Object.assign(el('button', 'x', '×'), { title: '关闭（Esc）', onclick: shutPeek });
+  (typeName(pi.type) || '').split(' ').filter(Boolean).forEach((t, i) => { const e = el('i', 't', t); e.style.background = TYPE_COLOR[tkeys[i]] || ''; tags.appendChild(e); });
+  for (const t of petMarks(id)) tags.appendChild(el('i', '', t));
+  head.append(el('small', '', `${sk ? '皮肤 · 原精灵 ' + (DATA.pets[sk[1]]?.[0] || sk[1]) : '精灵'} · No.${id}`), el('h2', '', petName(id) || id), tags);
+  const get = el('div', 'get'), url = petUrl(id);
+  if (url) {
+    const a = Object.assign(el('a'), { href: url, target: '_blank', rel: 'noopener noreferrer', download: '', onclick: () => askPick(id) }), mb = (HASH.pets[id][1] / 1048576).toFixed(1) + ' MB';
+    if (relay) {   // 能转发：点一下取回并播放，下载链接退到说明里
+      const b = Object.assign(el('button'), { innerHTML: PLAY, onclick: () => grab(id) }), tip = el('span', '', `这一页是内置的资料。点「播放」从官方取回它的动画（${mb}），存在你的浏览器里，之后还能对战、导出动图。也可以`);
+      b.dataset.grab = id; b.append(''); grabShow(b, id); a.textContent = '下载资源包'; tip.append(a, '自己导入'); get.append(b, tip);
+    } else {
+      a.innerHTML = DL; a.append('下载资源包，看它的动画', el('small', '', mb));
+      get.append(a, el('span', '', '这一页是内置的资料。动画在官方的资源包里，下载后导入，就能播放、对战、导出动图'));
+    }
+  } else get.append(el('span', '', '官方清单里暂时没有这只的资源包，只能看资料'));
+  box.append(x, head, get);
+  const stats = [['体力', pi.hp], ['攻击', pi.atk], ['防御', pi.def], ['特攻', pi.spa], ['特防', pi.spd], ['速度', pi.spe]].filter(s => s[1] > 0);
+  if (stats.length) {
+    const st = el('div', 'stats');
+    for (const [k, v] of stats) { const r = el('div'); r.append(el('span', '', k), el('b', '', v), el('i')); r.lastChild.style.setProperty('--w', Math.min(100, v / 1.8) + '%'); st.appendChild(r); }
+    sec('种族值 · 总和 ' + stats.reduce((a, s) => a + s[1], 0), st);
+  }
+  if (tkeys.length) { const w = el('div', 'weak'); weakRows(tkeys, w); sec('别的属性打它是几倍', w); }
+  const rel = el('div'); renderLinks({ kind: 'pet', id }, rel); if (rel.children.length) sec('进化和皮肤', rel);
+  const soul = soulOf(id), ms = movesOf(pi);
+  if (soul) box.appendChild(soulBox(soul));
+  if (ms.length) { const g = el('div', 'moves'); for (const m of ms) g.appendChild(Object.assign(skillCard(m, { detail: true, sub: moveSub(m) }), { disabled: true })); sec(`技能 · ${ms.length} 个`, g); }
+  if (!window.SEER_TEXT) loadText().then(ok => ok && state.peek === id && peek(id));   // 技能效果和魂印的说明文字是另一个文件，取到后重画一遍
 }
 // 缩略图：滚动到可见才生成，排队逐个处理。精灵用待机第一帧，画完立刻释放贴图，避免十几张大图同时占显存
 const THUMB = 160;   // 列表里显示得小，图鉴里显示得大，按大的生成
