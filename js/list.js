@@ -405,6 +405,5 @@ addEventListener('drop', async e => {
   q.addEventListener('keydown', e => { if (e.key === 'Enter') q.blur(); });   // 手机上按「搜索」收起键盘，把结果让出来
 }
 $('clear').onclick = async () => { await store('readwrite', s => s.clear()).catch(() => {}); await store('readwrite', s => s.clear(), 'kv').catch(() => {}); localStorage.removeItem('seer-names'); location.reload(); };
-store('readonly', s => s.getAll()).then(fs => fs?.length && addFiles(fs, true)).catch(() => {});
 $('files').onchange = e => addFiles([...e.target.files]);
 $('dir').onchange = e => addFiles([...e.target.files]);
