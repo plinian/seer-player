@@ -286,11 +286,11 @@ function closePeek() { if (!state.peek) return; state.peek = peekFrom = null; $(
 function shutPeek() { if (!state.peek) return; const from = peekFrom, n = history.state?.peek; closePeek(); setTab(from); shut = true; if (n) history.go(-n); else onPop(); }
 // 浏览器的后退 / 前进、手改地址：先收起资料，再按地址走（上一只的资料、已导入的精灵，或什么都不开）
 function onPop() {
-  const from = peekFrom; closePeek(); link = null; let t = readLink();
+  const from = peekFrom, back = history.state?.tab; closePeek(); link = null; let t = readLink();
   if (shut && t && !linkReady(t)) { history.replaceState(null, '', location.pathname + location.search); t = null; }
   shut = false;
   if (t) followLink(t); else { showGallery(false); if (state.mode === 'battle') setMode('view'); else writeLink(); }   // 退到的那一格什么都没开：之后才进的图鉴、对战一起退出；正放着的动画留着，地址跟上它。总之画面和地址要对得上
-  const tab = from || history.state?.tab || (t ? '' : 'list');   // 回到打开资料前、点「播放」前的页签；什么都没开的那一格回精灵库
+  const tab = from || back || (t ? '' : 'list');   // 回到打开资料前、点「播放」前的页签；什么都没开的那一格回精灵库
   if (state.peek) peekFrom = from || peekFrom; else if (tab) setTab(tab);
 }
 addEventListener('popstate', onPop);

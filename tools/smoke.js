@@ -117,13 +117,17 @@ async function inPage(petIds, only) {
       const id = String(petIds[0]), other = Object.keys(HASH.pets).find(k => !library.has('pet:' + k) && petInfo(k)), real = fetch;
       const rowOf = k => { $('q').value = k; renderList(); return [...document.querySelectorAll('#list a.item.get')].find(a => a.href === petUrl(k)); };
       const click = el => { let pv; document.addEventListener('click', e => { pv = e.defaultPrevented; e.preventDefault(); }, { once: true }); el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); return pv; };
-      removeItem(library.get('pet:' + id)); $('toast').hidden = true; let row = rowOf(id);
+      removeItem(library.get('pet:' + id)); await until(() => state.cur && state.player && location.hash.startsWith('#' + state.cur.id)); $('toast').hidden = true; let row = rowOf(id);
       check('没导入的行上是「播放」', relay && row?.lastChild.textContent === '播放' && document.body.classList.contains('relay'), row?.lastChild.textContent);
       check('「播放」旁边留着下载：点了照常下载并提示下一步', click(row.querySelector('u')) === false && !$('toast').hidden && !library.has('pet:' + id), $('toast').textContent); $('toast').hidden = true;
       setTab('list'); const prev = location.hash, pv = click(row.lastChild), got = await until(() => library.has('pet:' + id) && state.cur?.id === id && state.player && location.hash === '#' + id, 15000);
       check('点「播放」：取回、导入并打开，不走浏览器下载', pv === true && got && $('toast').hidden && !grabbing.size && library.get('pet:' + id).file.name === HASH.pets[id][0] && !document.body.classList.contains('tab-list'), `拦住=${pv} 导入=${library.has('pet:' + id)} ${$('toast').textContent}`);
       history.back(); await until(() => document.body.classList.contains('tab-list') && location.hash === prev); await sleep(300);
       check('看完按后退：留在站内，回到精灵库，搜索词还在，地址和画面对得上', document.body.classList.contains('tab-list') && $('q').value === id && location.hash === prev && prev.startsWith('#' + state.cur?.id), `${prev} → ${location.hash} 画面=${state.cur?.id} q=${$('q').value}`);
+      // 什么都没在放时（第一次来的访客）：同样打开一次、后退留在站内，地址跟上画面
+      { const keep = state.cur, hold = state.player; removeItem(library.get('pet:' + id)); state.cur = state.player = null; history.replaceState(null, '', location.pathname); $('toast').hidden = true; setTab('list'); click(rowOf(id).lastChild);
+        const ok = await until(() => state.cur?.id === id && state.player && location.hash === '#' + id, 15000); history.back(); await until(() => document.body.classList.contains('tab-list')); await sleep(300);
+        check('什么都没在放时点「播放」再后退：留在站内回到精灵库，动画留着，地址跟上它', ok && document.body.classList.contains('tab-list') && state.cur?.id === id && location.hash === '#' + id && !!state.player, `${ok} ${location.hash} ${state.cur?.id}`); }
       // 取回途中去看别的：取完不打断，只提示；点「打开」才过去
       { const x = library.get('pet:' + id), real = fetch; let go; window.fetch = async (...a) => { await new Promise(r => go = r); return real(...a); };
         removeItem(x); $('toast').hidden = true; row = rowOf(id); click(row.lastChild); await until(() => go); const busy = row.lastChild.textContent, icon = getComputedStyle(row.lastChild.firstChild).display;
