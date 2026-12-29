@@ -505,7 +505,7 @@ button:focus-visible, select:focus-visible, a:focus-visible, .chip:has(:focus-vi
 #import:hover, .pbar button:not(.ghost):hover, #hint #gosearch:hover, #showui button.pri:hover:enabled, #result footer button:first-child:hover, #toast .act:hover { --e:#8df5ff; --f:#8df5ff; border-color:var(--e); background:var(--ch); color:var(--ink); filter:none; }
 
 /* —— 侧栏 —— */
-aside { background:linear-gradient(90deg, var(--cy) 0 44px, #0000 44px) 0 0/100% 2px no-repeat, repeating-linear-gradient(135deg, rgba(255,255,255,.022) 0 1px, #0000 1px 7px) 0 0/100% 58px no-repeat, linear-gradient(180deg, #10151b, #0a0d11 60%); border-right:1px solid var(--ln); }
+aside { background:repeating-linear-gradient(135deg, rgba(255,255,255,.022) 0 1px, #0000 1px 7px) 0 0/100% 58px no-repeat, linear-gradient(180deg, #10151b, #0a0d11 60%); border-right:1px solid var(--ln); }
 .brand { padding:0 2px; gap:10px; }
 .brand svg { filter:hue-rotate(-34deg) saturate(1.7) drop-shadow(0 0 8px rgba(0,229,255,.55)); }
 .brand b { font:italic 800 16px/1.25 var(--fd); letter-spacing:.08em; color:#fff; }
@@ -738,6 +738,7 @@ body.drag #hint > div { --e:var(--cy); }
 #rsides h5 { letter-spacing:.04em; } #rsides h5 img { border-radius:0; } #rsides h5 u { border-radius:0; color:var(--ink); background:var(--cy); font-weight:800; transform:skewX(-12deg); } #rsides section:not(.win) h5 u { color:#c6d0db; background:rgba(255,255,255,.13); }
 #rsides dt { color:var(--sub); } #rsides dd { font-family:var(--fd); letter-spacing:.04em; } #result footer button { --c1:8px; height:38px; padding:0 24px; }
 
+@media (min-width:721px) and (max-width:1366px) { #bgm { padding:0 8px; gap:0; font-size:0; } }   /* 窄窗口下音乐只留图标，宽度让给动作按钮 */
 /* —— 电脑版的尺寸 —— */
 @media (min-width:721px) {
   aside { padding:14px 12px 10px; gap:12px; }
@@ -754,7 +755,7 @@ body.drag #hint > div { --e:var(--cy); }
   .top { gap:8px 6px; }
   .mode { order:-2; margin-right:auto; } .mode button { padding:0 10px; letter-spacing:.02em; }
   #chartbtn, #buildbtn, #funbtn { order:-1; padding:0 9px; letter-spacing:.02em; } .top > .menu { order:-1; } #bgm { order:-1; }
-  #title { order:2; flex:none; max-width:46%; font-size:16px; } #seqs { order:3; flex:1; width:auto; } #seqs button { padding:0 13px; }
+  #title { order:2; flex:none; max-width:46%; font-size:16px; } #seqs { order:3; flex:1; width:auto; } #gh { order:4; margin-left:auto; }   /* 第一行已经排满，放到标题那一行的最右 */ #seqs button { padding:0 13px; }
   #petinfo { left:10px; top:52px; max-width:calc(100% - 20px); } #views { right:10px; top:10px; } #views button { padding:0 11px; letter-spacing:.04em; } #zoom { right:10px; bottom:10px; } #info { left:10px; bottom:10px; }
   .transport { gap:6px 2px; justify-content:space-between; }
   #track { order:-2; flex:1 1 calc(100% - 84px); width:auto; margin:0; } #count { order:-1; flex:0 0 76px; margin:0; text-align:right; }
