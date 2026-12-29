@@ -24,7 +24,7 @@ function stepItem(d) {
 setPlaying(true);
 $('play').onclick = () => setPlaying(!state.playing);
 addEventListener('keydown', e => {
-  if (state.show || state.gallery || state.mode === 'battle' || e.target.matches?.('input,select,textarea')) return;
+  if (state.show || state.gallery || state.peek || state.mode === 'battle' || e.target.matches?.('input,select,textarea')) return;   // 资料面板开着时，空格和方向键留给它滚动
   if (e.code === 'ArrowUp' || e.code === 'ArrowDown') { e.preventDefault(); return stepItem(e.code === 'ArrowDown' ? 1 : -1); }
   const p = state.player; if (!p) return;
   if (e.code === 'Space') { e.preventDefault(); setPlaying(!state.playing); }

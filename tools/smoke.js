@@ -108,6 +108,10 @@ async function inPage(petIds, only) {
       setTab('list'); click(row.children[1]); const depth = history.state?.peek; history.back(); await until(() => P.hidden);
       check('浏览器后退：收起资料面板，留在站内并回到精灵库页签', depth === 1 && P.hidden && !state.peek && location.hash === hash && document.body.classList.contains('tab-list'), depth + ' ' + location.hash);
       await followLink({ kind: 'pet', id, key: 'pet:' + id }); check('地址指向没导入的精灵：直接出资料', !P.hidden && state.peek === id);
+      { const z = state.zoom, pan = String(state.pan), ev = t => { const e = new t.constructor(t.type, t); return !P.querySelector('h2').dispatchEvent(e); };   // 底下正放着别的精灵时，资料面板上的滚轮、拖动、空格都归面板
+        const wheel = ev(new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true })); P.querySelector('h2').dispatchEvent(new PointerEvent('pointerdown', { pointerId: 7, clientX: 600, clientY: 300, bubbles: true })); $('stage').dispatchEvent(new PointerEvent('pointermove', { pointerId: 7, clientX: 640, clientY: 340, bubbles: true })); $('stage').dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, bubbles: true }));
+        const playing = state.playing, key = new KeyboardEvent('keydown', { code: 'Space', key: ' ', bubbles: true, cancelable: true }); document.body.dispatchEvent(key);
+        check('资料面板上滚轮、拖动、空格：滚的是面板，不缩放、不拖动、不暂停底下的动画', !!state.player && !wheel && state.zoom === z && String(state.pan) === pan && !key.defaultPrevented && state.playing === playing, `有动画=${!!state.player} 滚轮被拦=${wheel} 缩放 ${z}→${state.zoom} 平移 ${pan}→${state.pan} 空格被拦=${key.defaultPrevented}`); }
       document.querySelector('.mode [data-m=gallery]').click(); check('开着资料点图鉴：资料收起', P.hidden && !state.peek && state.gallery && $('title').textContent === '图鉴', $('title').textContent);
       history.back(); await until(() => !state.gallery); check('再按后退：图鉴也退出，画面和地址对得上', !state.gallery && $('gallery').hidden && location.hash === hash, location.hash);
       link = null; await open(cur); await until(() => state.player && state.cur === cur); check('打开已导入的精灵时资料面板收起', P.hidden);
