@@ -186,11 +186,11 @@ function showGallery(v) {
   if (v === !!state.gallery && !v) return;
   state.gallery = v; document.body.classList.toggle('gallery', v); $('gallery').hidden = !v;
   document.querySelectorAll('.mode button').forEach(b => b.classList.toggle('on', b.dataset.m === (v ? 'gallery' : state.mode)));
-  if (v) { closePeek(); $('gallery').style.top = document.querySelector('.top').offsetHeight + 'px'; setTab('play'); $('tip').hidden = true; $('title').textContent = '图鉴'; renderGallery(); }
+  if (v) { closePeek(); under($('gallery')); setTab('play'); $('tip').hidden = true; $('title').textContent = '图鉴'; renderGallery(); }
   else idleTitle();
   writeLink();
 }
-addEventListener('resize', () => { if (state.gallery) $('gallery').style.top = document.querySelector('.top').offsetHeight + 'px'; });
+addEventListener('resize', () => { if (state.gallery) under($('gallery')); if (state.peek) under($('peek')); });
 // 空状态里的引导：把焦点带到搜索框并闪一下，告诉用户下载入口在哪
 function focusSearch(v) { const q = $('q'); setTab('list'); if (v != null) { q.value = v; $('list').scrollTop = 0; renderList(); } q.focus(); q.classList.remove('flash'); void q.offsetWidth; q.classList.add('flash'); }
 $('gosearch').onclick = () => focusSearch();
