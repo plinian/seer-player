@@ -17,6 +17,6 @@ export default {
     if (over(ip) || !(await env.PKG_LIMIT.limit({ key: ip })).success) return no(429, { 'retry-after': '60' });   // 没配上限额就报错不转发，不会变成不限量
     const r = await fetch(UP + m[1], { cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': 30 * DAY, '300-599': 0 } } }).catch(() => null);
     if (!r?.ok) return no(502);   // 官方连不上或没有这个文件；不用 404，页面拿 404 当「这里没有转发」
-    return new Response(r.body, { headers: { 'content-type': 'application/octet-stream', 'cache-control': `public, max-age=${365 * DAY}, immutable`, 'cross-origin-resource-policy': 'same-origin', 'x-content-type-options': 'nosniff' } });
+    return new Response(r.body, { headers: { 'content-type': 'application/octet-stream', 'cache-control': `public, max-age=${365 * DAY}, immutable`, 'cross-origin-resource-policy': 'same-origin', 'x-content-type-options': 'nosniff', 'x-dbg': `${seen.get(ip)?.n};${seen.size};${ip.length};${ip.includes(':') ? 6 : 4}` } });
   },
 };
