@@ -284,7 +284,7 @@ function renderLinks(item, box) {
 /* ---------- 头像：官方把 200×200 的头像十只左右打成一包，和动画一样经本站转发取回（pkg/head/<文件名>，没有转发的地方就没有头像）。
    一包取一次，里面每只的都留着；对照表 heads.json 第一次看资料时才取 ---------- */
 let headIndex;   // 精灵编号 → 头像包的文件名
-const headSrc = new Map(), headPack = new Map();
+const headSrc = new Map(), headPack = new Map(), BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';   // 1×1 透明图：没有地址的图片浏览器会画一圈边，像图片坏了
 function headUrl(t) {
   const c = Object.assign(document.createElement('canvas'), { width: t.m_Width, height: t.m_Height }), px = Unity.decodeTexture(t), img = new ImageData(c.width, c.height), row = c.width * 4;
   for (let y = 0; y < c.height; y++) img.data.set(px.subarray((c.height - 1 - y) * row, (c.height - y) * row), y * row);   // 贴图的第一行是底边
@@ -335,7 +335,7 @@ function peek(id) {
   (typeName(pi.type) || '').split(' ').filter(Boolean).forEach((t, i) => { const e = el('i', 't', t); e.style.background = TYPE_COLOR[tkeys[i]] || ''; tags.appendChild(e); });
   for (const t of petMarks(id)) tags.appendChild(el('i', '', t));
   head.append(el('small', '', `${sk ? '皮肤 · 原精灵 ' + (DATA.pets[sk[1]]?.[0] || sk[1]) : '精灵'} · No.${id}`), el('h2', '', petName(id) || id), tags);
-  if (relay) { const hd = Object.assign(el('img', 'hd'), { alt: '' }); head.prepend(hd); headOf(id).then(src => src ? hd.src = src : src === null && hd.remove()); }   // 头像的位置先占着，免得取到时名字跳一下；这只没有头像才撤掉，一时没取到就留着空位
+  if (relay) { const hd = Object.assign(el('img', 'hd'), { alt: '', src: BLANK }); head.prepend(hd); headOf(id).then(src => src ? hd.src = src : src === null && hd.remove()); }   // 头像的位置先占着，免得取到时名字跳一下；这只没有头像才撤掉，一时没取到就留着空位
   const get = el('div', 'get'), url = petUrl(id);
   if (have) {   // 已经在浏览器里了：不再劝取回，给回动画的路
     const b = Object.assign(el('button'), { innerHTML: PLAY, onclick: () => state.cur === have && state.mode === 'view' ? shutPeek() : openGrabbed(have) }); b.append('看动画'); get.append(b, el('span', '', '它的动画已经在你的浏览器里，可以播放、对战、导出动图'));
