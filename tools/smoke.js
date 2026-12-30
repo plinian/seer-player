@@ -1,12 +1,14 @@
 // 冒烟测试：用无头 Chrome 把页面真的跑一遍 —— 导入两只精灵，过一遍预览、导出、筛选、对战和各个玩法，有一项不对就以非零状态退出。
 // 用法：node tools/smoke.js [只跑名字里含这段文字的检查]      需要 Node 22+ 和 Chrome（路径可以用环境变量 CHROME 指定）
-// 精灵资源包本地 downloads/pets/ 里有就用，没有则按 hashes.js 从官方地址下载到系统临时目录（仓库不带素材）
+// 精灵资源包本地 downloads/pets/ 里有就用，没有则按 hashes.js 从官方地址下载到系统临时目录，官方连不上时改从线上的转发取（仓库不带素材）
 const fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), { spawn } = require('child_process');
 const ROOT = path.join(__dirname, '..'), PETS = [70, 3437], BASE = 'https://newseer.61.com/Assets/WebGL/', only = process.argv[2] || '';
 const CHROME = process.env.CHROME || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium-browser', '/usr/bin/chromium'].find(p => fs.existsSync(p));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-// 官方地址从 GitHub 的机器上偶尔连不上，下载失败时重试几次
-const retry = async (fn, n = 8) => { for (let i = 1; ; i++) try { return await fn(); } catch (e) { if (i >= n) throw e; await sleep(5000 * i); } };
+// 取一个官方的包。官方地址从 GitHub 的机器上时常连不上：试三次，还不行就改从线上的转发取（同一份文件，带上页面请求自带的那个头）
+const net = fetch, get = async (url, headers) => { const r = await net(url, { headers }); if (!r.ok) throw new Error(`下载失败 ${r.status}：${url}`); return Buffer.from(await r.arrayBuffer()); };
+const retry = async (fn, n = 3) => { for (let i = 1; ; i++) try { return await fn(); } catch (e) { if (i >= n) throw e; await sleep(5000 * i); } };
+const download = (pkg, hash) => retry(() => get(`${BASE}${pkg}/${hash}`)).catch(() => get(`https://seer.erupt.xyz/pkg/${pkg === 'DefaultPackage' ? 'head/' : ''}${hash}`, { 'sec-fetch-site': 'same-origin' }));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 
 // 下面这个函数在页面里执行。check(名称, 是否通过, 说明) 记一条结果；页面里的顶层变量（state、library、battle…）可以直接用
@@ -104,11 +106,14 @@ async function inPage(petIds, only) {
       check('资料面板：种族值、挨打倍率、魂印、技能都有', P.querySelectorAll('.stats div').length === 6 && P.querySelectorAll('.weak b').length > 0 && !!P.querySelector('.soul') === !!soulOf(id) && P.querySelectorAll('.moves .skill').length === movesOf(petInfo(id)).length, `${P.querySelectorAll('.stats div').length} / ${P.querySelectorAll('.weak b').length} / ${P.querySelectorAll('.moves .skill').length}`);
       check('资料面板：有下载入口，地址带上这只', P.querySelector('.get a')?.href === petUrl(id) && location.hash === '#' + id && $('title').textContent.includes(petName(id)), location.hash);
       check('资料面板：技能卡只是看的，点不了', [...P.querySelectorAll('.moves .skill')].every(b => b.disabled) && getComputedStyle(P.querySelector('.moves .skill')).opacity === '1');
+      check('资料面板：名字旁边是官方头像（经本站转发取回）', await until(() => P.querySelector('header .hd')?.naturalWidth === 200, 30000), P.querySelector('header')?.innerHTML.slice(0, 120));
+      { const has = await headIndex, bare = Object.keys(HASH.pets).find(k => !has[k] && petInfo(k)); check('没有头像的精灵：取不到就不显示', bare && await headOf(bare) === null && await headOf(id) === P.querySelector('header .hd').src, bare); }
       dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); check('Esc 关掉资料面板，标题还原', P.hidden && !state.peek && $('title').textContent === state.title, $('title').textContent);
       await until(() => location.hash === hash); check('关掉资料面板：地址回到打开之前，回到精灵库页签', location.hash === hash && P.hidden && document.body.classList.contains('tab-list'), location.hash);
       setTab('list'); click(row.children[1]); const depth = history.state?.peek; history.back(); await until(() => P.hidden);
       check('浏览器后退：收起资料面板，留在站内并回到精灵库页签', depth === 1 && P.hidden && !state.peek && location.hash === hash && document.body.classList.contains('tab-list'), depth + ' ' + location.hash);
       await followLink({ kind: 'pet', id, key: 'pet:' + id }); check('地址指向没导入的精灵：直接出资料', !P.hidden && state.peek === id);
+      render(); check('资料开着：底下的动画不把标题改回去，标题旁的动作按钮收起，焦点在资料上（空格、方向键能滚）', $('title').textContent.startsWith('资料 ' + id) && getComputedStyle($('seqs')).visibility === 'hidden' && document.activeElement === P, `${$('title').textContent} ${getComputedStyle($('seqs')).visibility} ${document.activeElement?.id}`);
       { const z = state.zoom, pan = String(state.pan), ev = t => { const e = new t.constructor(t.type, t); return !P.querySelector('h2').dispatchEvent(e); };   // 底下正放着别的精灵时，资料面板上的滚轮、拖动、空格都归面板
         const wheel = ev(new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true })); P.querySelector('h2').dispatchEvent(new PointerEvent('pointerdown', { pointerId: 7, clientX: 600, clientY: 300, bubbles: true })); $('stage').dispatchEvent(new PointerEvent('pointermove', { pointerId: 7, clientX: 640, clientY: 340, bubbles: true })); $('stage').dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, bubbles: true }));
         { const r = P.getBoundingClientRect(), m = document.querySelector('main').getBoundingClientRect(), t = document.querySelector('.top').getBoundingClientRect(), at = e => { const b = e.getBoundingClientRect(); return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); };   // 面板是独立的一层：进度条、播放按钮都被它盖住，从哪起手都滚的是它
@@ -281,11 +286,20 @@ async function inPage(petIds, only) {
   for (const id of PETS) {
     const [hash, size] = hashes.pets[id], local = path.join(ROOT, 'downloads/pets', hash), cached = path.join(tmp, hash);
     if (fs.existsSync(local)) pets[id] = local;
-    else { if (!fs.existsSync(cached) || fs.statSync(cached).size !== size) { fs.writeFileSync(cached, await retry(async () => { const r = await fetch(`${BASE}${hashes.name}/${hash}`); if (!r.ok) throw new Error(`下载精灵 ${id} 失败：${r.status}`); return Buffer.from(await r.arrayBuffer()); })); } pets[id] = cached; }
+    else { if (!fs.existsSync(cached) || fs.statSync(cached).size !== size) { fs.writeFileSync(cached, await download(hashes.name, hash)); } pets[id] = cached; }
   }
   // 转发脚本（worker.mjs）：线上由 Cloudflare 跑，这里直接调它，把它去官方取文件的那一步换成读本地的两只。先单独查它的几条限制，再挂到下面的本地服务上给页面用
   const relay = (await import(require('url').pathToFileURL(path.join(ROOT, 'worker.mjs')))).default, real = fetch, asked = [], H = hashes.pets[PETS[0]][0], side = [];
-  globalThis.fetch = async (url, init) => { if (!String(url).startsWith('https://newseer.61.com/')) return real(url, init); asked.push(String(url)); const id = PETS.find(id => String(url).endsWith('/' + hashes.pets[id][0])); return id ? new Response(fs.readFileSync(pets[id])) : new Response(null, { status: 404 }); };
+  const heads = JSON.parse(fs.readFileSync(path.join(ROOT, 'heads.json'), 'utf8')).heads, HD = Object.keys(heads)[0];
+  // 头像包和精灵资源包一样存在临时目录里（CI 上跟着缓存走），没有才去官方取
+  const headFile = async name => { const file = path.join(tmp, name); if (!fs.existsSync(file)) fs.writeFileSync(file, await download('DefaultPackage', name)); return fs.readFileSync(file); };
+  await headFile(HD);
+  globalThis.fetch = async (url, init) => {
+    url = String(url); if (!url.startsWith('https://newseer.61.com/')) return real(url, init); asked.push(url);
+    const name = url.split('/').pop(), id = PETS.find(id => name === hashes.pets[id][0]), file = path.join(tmp, name); if (id) return new Response(fs.readFileSync(pets[id]));
+    if (url !== `${BASE}DefaultPackage/${name}` || !heads[name]) return new Response(null, { status: 404 });
+    return new Response(await headFile(name));   // 头像包：页面用到哪个取哪个
+  };
   const ask = (p, { method = 'GET', site = 'same-origin', env = { PKG_LIMIT: { limit: async () => ({ success: true }) } } } = {}) => relay.fetch(new Request('http://x' + p, { method, headers: site ? { 'sec-fetch-site': site } : {} }), env);
   { const tell = (name, ok, detail = '') => side.push({ name: '转发脚本：' + name, ok: !!ok, detail: String(detail) });
     const bad = await Promise.all(['/pkg/' + H.slice(1), '/pkg/' + H + '0', '/pkg/' + H.toUpperCase(), '/pkg/../' + H, '/pkg/' + H + '/x', '/pkg/x/' + H, '/other', '/pkg/' + H.replace(/.$/, '%2f')].map(p => ask(p)));
@@ -294,6 +308,8 @@ async function inPage(petIds, only) {
     tell('只收 GET、只给本站页面、超过限额不取，都不去官方', post.status === 405 && cross.status === 403 && bare.status === 403 && limited.status === 429 && !asked.length, [post.status, cross.status, bare.status, limited.status] + ' ' + asked);
     const ok = await ask('/pkg/' + H), body = Buffer.from(await ok.arrayBuffer());
     tell('正常：只去官方精灵动画目录取同名文件，原样转回，带长缓存且不开跨域', ok.status === 200 && asked.join() === `${BASE}PetAnimPackage/${H}` && body.equals(fs.readFileSync(pets[PETS[0]])) && /immutable/.test(ok.headers.get('cache-control')) && !ok.headers.has('access-control-allow-origin') && ok.headers.get('cross-origin-resource-policy') === 'same-origin', `${ok.status} ${asked} ${ok.headers.get('cache-control')}`);
+    asked.length = 0; const hd = await ask('/pkg/head/' + HD), stray = await Promise.all(['/pkg/head/' + H, '/pkg/head/' + '0'.repeat(32), '/pkg/head/' + HD + '0', '/head/' + HD, '/pkg/head/head/' + HD].map(p => ask(p)));
+    tell('头像：只放行 heads.json 里列出的头像包，去官方的另一个目录取；别的文件名 404，不去官方', hd.status === 200 && (await hd.arrayBuffer()).byteLength > 10000 && stray.every(r => r.status === 404) && asked.join() === `${BASE}DefaultPackage/${HD}`, `${hd.status} ${stray.map(r => r.status)} ${asked}`);
     const miss = await ask('/pkg/' + '0'.repeat(32)); tell('官方没有这个文件：502（404 留给「这里没有转发」）', miss.status === 502, miss.status); }
   // 本地起一个只读的静态服务
   const server = http.createServer(async (req, res) => {
