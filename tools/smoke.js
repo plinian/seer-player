@@ -1,12 +1,14 @@
 // 冒烟测试：用无头 Chrome 把页面真的跑一遍 —— 导入两只精灵，过一遍预览、导出、筛选、对战和各个玩法，有一项不对就以非零状态退出。
 // 用法：node tools/smoke.js [只跑名字里含这段文字的检查]      需要 Node 22+ 和 Chrome（路径可以用环境变量 CHROME 指定）
-// 精灵资源包本地 downloads/pets/ 里有就用，没有则按 hashes.js 从官方地址下载到系统临时目录（仓库不带素材）
+// 精灵资源包本地 downloads/pets/ 里有就用，没有则按 hashes.js 从官方地址下载到系统临时目录，官方连不上时改从线上的转发取（仓库不带素材）
 const fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), { spawn } = require('child_process');
 const ROOT = path.join(__dirname, '..'), PETS = [70, 3437], BASE = 'https://newseer.61.com/Assets/WebGL/', only = process.argv[2] || '';
 const CHROME = process.env.CHROME || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium-browser', '/usr/bin/chromium'].find(p => fs.existsSync(p));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-// 官方地址从 GitHub 的机器上偶尔连不上，下载失败时重试几次
-const retry = async (fn, n = 8) => { for (let i = 1; ; i++) try { return await fn(); } catch (e) { if (i >= n) throw e; await sleep(5000 * i); } };
+// 取一个官方的包。官方地址从 GitHub 的机器上时常连不上：试三次，还不行就改从线上的转发取（同一份文件，带上页面请求自带的那个头）
+const net = fetch, get = async (url, headers) => { const r = await net(url, { headers }); if (!r.ok) throw new Error(`下载失败 ${r.status}：${url}`); return Buffer.from(await r.arrayBuffer()); };
+const retry = async (fn, n = 3) => { for (let i = 1; ; i++) try { return await fn(); } catch (e) { if (i >= n) throw e; await sleep(5000 * i); } };
+const download = (pkg, hash) => retry(() => get(`${BASE}${pkg}/${hash}`)).catch(() => get(`https://seer.erupt.xyz/pkg/${pkg === 'DefaultPackage' ? 'head/' : ''}${hash}`, { 'sec-fetch-site': 'same-origin' }));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 
 // 下面这个函数在页面里执行。check(名称, 是否通过, 说明) 记一条结果；页面里的顶层变量（state、library、battle…）可以直接用
@@ -284,19 +286,19 @@ async function inPage(petIds, only) {
   for (const id of PETS) {
     const [hash, size] = hashes.pets[id], local = path.join(ROOT, 'downloads/pets', hash), cached = path.join(tmp, hash);
     if (fs.existsSync(local)) pets[id] = local;
-    else { if (!fs.existsSync(cached) || fs.statSync(cached).size !== size) { fs.writeFileSync(cached, await retry(async () => { const r = await fetch(`${BASE}${hashes.name}/${hash}`); if (!r.ok) throw new Error(`下载精灵 ${id} 失败：${r.status}`); return Buffer.from(await r.arrayBuffer()); })); } pets[id] = cached; }
+    else { if (!fs.existsSync(cached) || fs.statSync(cached).size !== size) { fs.writeFileSync(cached, await download(hashes.name, hash)); } pets[id] = cached; }
   }
   // 转发脚本（worker.mjs）：线上由 Cloudflare 跑，这里直接调它，把它去官方取文件的那一步换成读本地的两只。先单独查它的几条限制，再挂到下面的本地服务上给页面用
   const relay = (await import(require('url').pathToFileURL(path.join(ROOT, 'worker.mjs')))).default, real = fetch, asked = [], H = hashes.pets[PETS[0]][0], side = [];
   const heads = JSON.parse(fs.readFileSync(path.join(ROOT, 'heads.json'), 'utf8')).heads, HD = Object.keys(heads)[0];
   // 头像包和精灵资源包一样存在临时目录里（CI 上跟着缓存走），没有才去官方取
-  const headFile = async (name, n) => { const file = path.join(tmp, name); if (!fs.existsSync(file)) fs.writeFileSync(file, await retry(async () => { const r = await real(`${BASE}DefaultPackage/${name}`); if (!r.ok) throw new Error(`下载头像包失败：${r.status}`); return Buffer.from(await r.arrayBuffer()); }, n)); return fs.readFileSync(file); };
+  const headFile = async name => { const file = path.join(tmp, name); if (!fs.existsSync(file)) fs.writeFileSync(file, await download('DefaultPackage', name)); return fs.readFileSync(file); };
   await headFile(HD);
   globalThis.fetch = async (url, init) => {
     url = String(url); if (!url.startsWith('https://newseer.61.com/')) return real(url, init); asked.push(url);
     const name = url.split('/').pop(), id = PETS.find(id => name === hashes.pets[id][0]), file = path.join(tmp, name); if (id) return new Response(fs.readFileSync(pets[id]));
     if (url !== `${BASE}DefaultPackage/${name}` || !heads[name]) return new Response(null, { status: 404 });
-    return new Response(await headFile(name, 3));   // 头像包：页面用到哪个取哪个
+    return new Response(await headFile(name));   // 头像包：页面用到哪个取哪个
   };
   const ask = (p, { method = 'GET', site = 'same-origin', env = { PKG_LIMIT: { limit: async () => ({ success: true }) } } } = {}) => relay.fetch(new Request('http://x' + p, { method, headers: site ? { 'sec-fetch-site': site } : {} }), env);
   { const tell = (name, ok, detail = '') => side.push({ name: '转发脚本：' + name, ok: !!ok, detail: String(detail) });
