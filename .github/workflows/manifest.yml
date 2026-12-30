@@ -1,4 +1,4 @@
-# 每周官方更新后从官方地址取最新的资源清单和配置表，版本变了就重新生成 hashes.js / data.js / data-moves.js 并提交。
+# 每周官方更新后从官方地址取最新的资源清单和配置表，版本变了就重新生成 hashes.js / heads.json / data.js / data-moves.js 并提交。
 # 官方资源没有开跨域，页面里读不到清单，所以由这里代取，页面同源加载 hashes.js。
 name: Update manifest
 on:
@@ -29,6 +29,18 @@ jobs:
           $CURL --max-time 300 -o "$RUNNER_TEMP/manifest.bytes" "$BASE/PackageManifest_PetAnimPackage_$VERSION.bytes"
           node tools/manifest.js "$RUNNER_TEMP/manifest.bytes" hashes.js
           echo "MSG=${MSG:+$MSG, }pet manifest $VERSION" >> "$GITHUB_ENV"
+      # 头像包对照表：头像在另一个包（DefaultPackage）里，它的清单有几 MB。失败不影响别的步骤，头像照旧用上一版的对照表
+      - name: Update head manifest (heads.json)
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          BASE=https://newseer.61.com/Assets/WebGL/DefaultPackage
+          VERSION=$($CURL --max-time 60 "$BASE/PackageManifest_DefaultPackage.version?t=$(date +%s)")
+          [[ $VERSION =~ ^[0-9]{14}$ ]] || { echo "unexpected version: ${VERSION:0:40}"; exit 1; }
+          if grep -qF "\"version\":\"$VERSION\"" heads.json 2>/dev/null; then echo "already at $VERSION"; exit 0; fi
+          $CURL --max-time 600 -o "$RUNNER_TEMP/default.bytes" "$BASE/PackageManifest_DefaultPackage_$VERSION.bytes"
+          node tools/manifest.js "$RUNNER_TEMP/default.bytes" heads.json
+          echo "MSG=${MSG:+$MSG, }head manifest $VERSION" >> "$GITHUB_ENV"
       # 配置表（精灵、技能、分类等）取 Windows 渠道的：WebGL 渠道的配置包常常落后几周。
       # 这一步失败不影响上面的清单照常提交；解析结果明显不全时 tools/config.js 会报错退出，不会写出残缺的 data.js
       - name: Update game data (data.js, data-moves.js)
@@ -50,7 +62,7 @@ jobs:
       - name: Commit
         run: |
           set -euo pipefail
-          git add hashes.js data.js data-moves.js text.js
+          git add hashes.js heads.json data.js data-moves.js text.js
           if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
