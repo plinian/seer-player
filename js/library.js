@@ -223,6 +223,7 @@ function touch(item) {
 }
 const prepare = async item => { item.data ||= await loadData(item); touch(item); return item.data; };
 const ensurePlayer = item => item.player ||= (item.kind === 'pet' ? petPlayer : clothPlayer)(item.data);   // 调用前要先 prepare
+const placeMoves = () => { const b = $('petinfo'); $('moves').style.top = mobile.matches && b.offsetHeight ? b.offsetTop + b.offsetHeight + 6 + 'px' : ''; };   // 手机上技能面板和属性那一栏一样宽，从它下面开始，不挡住里面的「资料」和进化、皮肤
 async function open(item, el) {
   closeShow(); closePeek();   // 正开着玩法或资料面板时在列表里点了一只：退出再看它
   setTab('play');   // 手机上选完精灵直接切到播放页
@@ -251,9 +252,9 @@ async function open(item, el) {
     const soul = pi && soulOf(item.id), count = renderMoves(pi || null, soul);
     // 面板打开时才去取说明文字，取到后把列表重画一遍（期间切到了别的精灵就不画）
     const withText = () => state.movesOpen && !window.SEER_TEXT && loadText().then(ok => ok && state.cur === item && renderMoves(pi, soulOf(item.id)));
-    if (count) { const b = Object.assign(document.createElement('button'), { textContent: (soul ? '魂印 · ' : '') + `技能 ${count}` }); b.onclick = () => { $('moves').hidden = !$('moves').hidden; state.movesOpen = !$('moves').hidden; withText(); }; box.appendChild(b); $('moves').hidden = !state.movesOpen; withText(); }
+    if (count) { const b = Object.assign(document.createElement('button'), { textContent: (soul ? '魂印 · ' : '') + `技能 ${count}` }); b.onclick = () => { $('moves').hidden = !$('moves').hidden; state.movesOpen = !$('moves').hidden; placeMoves(); withText(); }; box.appendChild(b); $('moves').hidden = !state.movesOpen; withText(); }
     if (pi) box.appendChild(Object.assign(document.createElement('button'), { textContent: '资料', title: '种族值、克制、魂印、全部技能', onclick: () => peek(item.id) }));
-    renderLinks(item, box);
+    renderLinks(item, box); placeMoves();
     state.title = (item.kind === 'pet' ? '精灵 ' : '装扮 ') + label(item);
     pickSeq(0); syncView();
   } catch (e) { $('info').textContent = `${item.id} 解析失败：${e.message}`; }
@@ -280,10 +281,29 @@ function renderLinks(item, box) {
   if (chain.length > 1) row('进化', chain.flatMap((id, k) => [...(k ? [Object.assign(document.createElement('em'), { textContent: `Lv.${DATA.evo[chain[k - 1]][1]} →` })] : []), btn(id, petName(id) || id)]));
   if (skins.length) row('皮肤', [btn(base, '原版'), ...skins.map(sid => btn(sid, DATA.skins[sid][0]))]);
 }
+/* ---------- 头像：官方把 200×200 的头像十只左右打成一包，和动画一样经本站转发取回（pkg/head/<文件名>，没有转发的地方就没有头像）。
+   一包取一次，里面每只的都留着；对照表 heads.json 第一次看资料时才取 ---------- */
+let headIndex;   // 精灵编号 → 头像包的文件名
+const headSrc = new Map(), headPack = new Map(), BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';   // 1×1 透明图：没有地址的图片浏览器会画一圈边，像图片坏了
+function headUrl(t) {
+  const c = Object.assign(document.createElement('canvas'), { width: t.m_Width, height: t.m_Height }), px = Unity.decodeTexture(t), img = new ImageData(c.width, c.height), row = c.width * 4;
+  for (let y = 0; y < c.height; y++) img.data.set(px.subarray((c.height - 1 - y) * row, (c.height - y) * row), y * row);   // 贴图的第一行是底边
+  c.getContext('2d').putImageData(img, 0, 0); return c.toDataURL('image/webp', .9);
+}
+async function headOf(id) {
+  if (!relay) return;
+  headIndex ||= fetch('heads.json').then(r => r.json()).then(j => Object.fromEntries(Object.entries(j.heads).flatMap(([hash, ids]) => ids.map(i => [i, hash])))).catch(() => ({}));
+  const hash = (await headIndex)[id]; if (!hash) return null;   // null：这只没有头像；下面取失败是 undefined
+  if (!headPack.has(hash)) headPack.set(hash, fetch('pkg/head/' + hash).then(async r => {
+    if (!r.ok) throw new Error(r.status);
+    for (const n of Unity.readBundle(new Uint8Array(await r.arrayBuffer()))) { const sf = Unity.readSerialized(n.data); for (const o of sf.objects.values()) if (o.classID === 28) { const t = sf.read(o); headSrc.set(t.m_Name, headUrl(t)); } }
+  }).catch(() => void headPack.delete(hash)));   // 没取到：这次不显示，下次打开资料再试
+  await headPack.get(hash); return headSrc.get(String(id));
+}
 /* ---------- 资料面板：还没导入的精灵没有动画，但名称、属性、种族值、技能和魂印是内置的，点开先看资料，不用先下载 ---------- */
 let peekFrom = null, shut = false;   // peekFrom：打开资料前在哪个页签（手机上关掉要回去）；shut：正在整个关掉，退到的那一格即使还是资料也不再打开
 const under = e => { e.style.top = document.querySelector('.top').offsetHeight + 'px'; };   // 图鉴和资料面板：盖住标题栏以下的整块（舞台连同进度条、对战面板）
-function closePeek() { if (!state.peek) return; state.peek = peekFrom = null; $('peek').hidden = true; idleTitle(); }
+function closePeek() { if (!state.peek) return; state.peek = peekFrom = null; $('peek').hidden = true; document.body.classList.remove('peek'); idleTitle(); }
 // × 和 Esc：退回打开资料之前的那一格历史，地址里的编号跟着去掉（不然刷新又弹出来），手机上回到原来的页签
 function shutPeek() { if (!state.peek) return; const from = peekFrom, n = history.state?.peek; closePeek(); setTab(from); shut = true; if (n) history.go(-n); else onPop(); }
 // 浏览器的后退 / 前进、手改地址：先收起资料，再按地址走（上一只的资料、已导入的精灵，或什么都不开）
@@ -305,7 +325,8 @@ function peek(id) {
   const box = $('peek'), el = (tag, className = '', textContent = '') => Object.assign(document.createElement(tag), { className, textContent });
   const sec = (title, ...nodes) => { const s = el('section'); s.append(el('h3', '', title), ...nodes); box.appendChild(s); return s; };
   if (state.peek !== id) box.scrollTop = 0;
-  state.peek = id; box.hidden = false; under(box); box.textContent = '';
+  state.peek = id; box.hidden = false; under(box); box.textContent = ''; document.body.classList.add('peek');
+  box.focus({ preventScroll: true });   // 焦点挪到资料上：不然还留在被盖住的按钮上，空格和方向键滚不动它
   $('title').textContent = `资料 ${id} ${petName(id) || ''}`; // 新开一格历史并记下连开了几只：浏览器后退是回上一只或收起资料，而不是离开网站。
   // 对战时地址留给双方的队伍：只在打开时压一格、地址不变，也不把这只记成「导入后自动打开」
   if (keep ? !was : location.hash !== '#' + id) history.pushState({ peek: (history.state?.peek || 0) + 1 }, '', keep ? location.href : '#' + id);
@@ -314,6 +335,7 @@ function peek(id) {
   (typeName(pi.type) || '').split(' ').filter(Boolean).forEach((t, i) => { const e = el('i', 't', t); e.style.background = TYPE_COLOR[tkeys[i]] || ''; tags.appendChild(e); });
   for (const t of petMarks(id)) tags.appendChild(el('i', '', t));
   head.append(el('small', '', `${sk ? '皮肤 · 原精灵 ' + (DATA.pets[sk[1]]?.[0] || sk[1]) : '精灵'} · No.${id}`), el('h2', '', petName(id) || id), tags);
+  if (relay) { const hd = Object.assign(el('img', 'hd'), { alt: '', src: BLANK }); head.prepend(hd); headOf(id).then(src => src ? hd.src = src : src === null && hd.remove()); }   // 头像的位置先占着，免得取到时名字跳一下；这只没有头像才撤掉，一时没取到就留着空位
   const get = el('div', 'get'), url = petUrl(id);
   if (have) {   // 已经在浏览器里了：不再劝取回，给回动画的路
     const b = Object.assign(el('button'), { innerHTML: PLAY, onclick: () => state.cur === have && state.mode === 'view' ? shutPeek() : openGrabbed(have) }); b.append('看动画'); get.append(b, el('span', '', '它的动画已经在你的浏览器里，可以播放、对战、导出动图'));
