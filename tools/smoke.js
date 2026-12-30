@@ -104,7 +104,7 @@ async function inPage(petIds, only) {
       check('资料面板：种族值、挨打倍率、魂印、技能都有', P.querySelectorAll('.stats div').length === 6 && P.querySelectorAll('.weak b').length > 0 && !!P.querySelector('.soul') === !!soulOf(id) && P.querySelectorAll('.moves .skill').length === movesOf(petInfo(id)).length, `${P.querySelectorAll('.stats div').length} / ${P.querySelectorAll('.weak b').length} / ${P.querySelectorAll('.moves .skill').length}`);
       check('资料面板：有下载入口，地址带上这只', P.querySelector('.get a')?.href === petUrl(id) && location.hash === '#' + id && $('title').textContent.includes(petName(id)), location.hash);
       check('资料面板：技能卡只是看的，点不了', [...P.querySelectorAll('.moves .skill')].every(b => b.disabled) && getComputedStyle(P.querySelector('.moves .skill')).opacity === '1');
-      check('资料面板：名字旁边是官方头像（经本站转发取回）', await until(() => P.querySelector('header .hd')?.naturalWidth === 200), P.querySelector('header')?.innerHTML.slice(0, 120));
+      check('资料面板：名字旁边是官方头像（经本站转发取回）', await until(() => P.querySelector('header .hd')?.naturalWidth === 200, 30000), P.querySelector('header')?.innerHTML.slice(0, 120));
       { const has = await headIndex, bare = Object.keys(HASH.pets).find(k => !has[k] && petInfo(k)); check('没有头像的精灵：取不到就不显示', bare && await headOf(bare) === null && await headOf(id) === P.querySelector('header .hd').src, bare); }
       dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); check('Esc 关掉资料面板，标题还原', P.hidden && !state.peek && $('title').textContent === state.title, $('title').textContent);
       await until(() => location.hash === hash); check('关掉资料面板：地址回到打开之前，回到精灵库页签', location.hash === hash && P.hidden && document.body.classList.contains('tab-list'), location.hash);
@@ -289,12 +289,14 @@ async function inPage(petIds, only) {
   // 转发脚本（worker.mjs）：线上由 Cloudflare 跑，这里直接调它，把它去官方取文件的那一步换成读本地的两只。先单独查它的几条限制，再挂到下面的本地服务上给页面用
   const relay = (await import(require('url').pathToFileURL(path.join(ROOT, 'worker.mjs')))).default, real = fetch, asked = [], H = hashes.pets[PETS[0]][0], side = [];
   const heads = JSON.parse(fs.readFileSync(path.join(ROOT, 'heads.json'), 'utf8')).heads, HD = Object.keys(heads)[0];
+  // 头像包和精灵资源包一样存在临时目录里（CI 上跟着缓存走），没有才去官方取
+  const headFile = async (name, n) => { const file = path.join(tmp, name); if (!fs.existsSync(file)) fs.writeFileSync(file, await retry(async () => { const r = await real(`${BASE}DefaultPackage/${name}`); if (!r.ok) throw new Error(`下载头像包失败：${r.status}`); return Buffer.from(await r.arrayBuffer()); }, n)); return fs.readFileSync(file); };
+  await headFile(HD);
   globalThis.fetch = async (url, init) => {
     url = String(url); if (!url.startsWith('https://newseer.61.com/')) return real(url, init); asked.push(url);
     const name = url.split('/').pop(), id = PETS.find(id => name === hashes.pets[id][0]), file = path.join(tmp, name); if (id) return new Response(fs.readFileSync(pets[id]));
-    if (url !== `${BASE}DefaultPackage/${name}` || !heads[name]) return new Response(null, { status: 404 });   // 头像包：用到哪个取哪个，存在临时目录里
-    if (!fs.existsSync(file)) fs.writeFileSync(file, await retry(async () => { const r = await real(url); if (!r.ok) throw new Error(`下载头像包失败：${r.status}`); return Buffer.from(await r.arrayBuffer()); }, 3));
-    return new Response(fs.readFileSync(file));
+    if (url !== `${BASE}DefaultPackage/${name}` || !heads[name]) return new Response(null, { status: 404 });
+    return new Response(await headFile(name, 3));   // 头像包：页面用到哪个取哪个
   };
   const ask = (p, { method = 'GET', site = 'same-origin', env = { PKG_LIMIT: { limit: async () => ({ success: true }) } } } = {}) => relay.fetch(new Request('http://x' + p, { method, headers: site ? { 'sec-fetch-site': site } : {} }), env);
   { const tell = (name, ok, detail = '') => side.push({ name: '转发脚本：' + name, ok: !!ok, detail: String(detail) });
