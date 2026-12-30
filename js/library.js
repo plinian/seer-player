@@ -293,7 +293,7 @@ function headUrl(t) {
 async function headOf(id) {
   if (!relay) return;
   headIndex ||= fetch('heads.json').then(r => r.json()).then(j => Object.fromEntries(Object.entries(j.heads).flatMap(([hash, ids]) => ids.map(i => [i, hash])))).catch(() => ({}));
-  const hash = (await headIndex)[id]; if (!hash) return;
+  const hash = (await headIndex)[id]; if (!hash) return null;   // null：这只没有头像；下面取失败是 undefined
   if (!headPack.has(hash)) headPack.set(hash, fetch('pkg/head/' + hash).then(async r => {
     if (!r.ok) throw new Error(r.status);
     for (const n of Unity.readBundle(new Uint8Array(await r.arrayBuffer()))) { const sf = Unity.readSerialized(n.data); for (const o of sf.objects.values()) if (o.classID === 28) { const t = sf.read(o); headSrc.set(t.m_Name, headUrl(t)); } }
@@ -335,7 +335,7 @@ function peek(id) {
   (typeName(pi.type) || '').split(' ').filter(Boolean).forEach((t, i) => { const e = el('i', 't', t); e.style.background = TYPE_COLOR[tkeys[i]] || ''; tags.appendChild(e); });
   for (const t of petMarks(id)) tags.appendChild(el('i', '', t));
   head.append(el('small', '', `${sk ? '皮肤 · 原精灵 ' + (DATA.pets[sk[1]]?.[0] || sk[1]) : '精灵'} · No.${id}`), el('h2', '', petName(id) || id), tags);
-  if (relay) { const hd = Object.assign(el('img', 'hd'), { alt: '' }); head.prepend(hd); headOf(id).then(src => src ? hd.src = src : hd.remove()); }   // 头像的位置先占着，免得取到时名字跳一下；这只没有头像再撤掉
+  if (relay) { const hd = Object.assign(el('img', 'hd'), { alt: '' }); head.prepend(hd); headOf(id).then(src => src ? hd.src = src : src === null && hd.remove()); }   // 头像的位置先占着，免得取到时名字跳一下；这只没有头像才撤掉，一时没取到就留着空位
   const get = el('div', 'get'), url = petUrl(id);
   if (have) {   // 已经在浏览器里了：不再劝取回，给回动画的路
     const b = Object.assign(el('button'), { innerHTML: PLAY, onclick: () => state.cur === have && state.mode === 'view' ? shutPeek() : openGrabbed(have) }); b.append('看动画'); get.append(b, el('span', '', '它的动画已经在你的浏览器里，可以播放、对战、导出动图'));

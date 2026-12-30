@@ -105,7 +105,7 @@ async function inPage(petIds, only) {
       check('资料面板：有下载入口，地址带上这只', P.querySelector('.get a')?.href === petUrl(id) && location.hash === '#' + id && $('title').textContent.includes(petName(id)), location.hash);
       check('资料面板：技能卡只是看的，点不了', [...P.querySelectorAll('.moves .skill')].every(b => b.disabled) && getComputedStyle(P.querySelector('.moves .skill')).opacity === '1');
       check('资料面板：名字旁边是官方头像（经本站转发取回）', await until(() => P.querySelector('header .hd')?.naturalWidth === 200), P.querySelector('header')?.innerHTML.slice(0, 120));
-      { const has = await headIndex, bare = Object.keys(HASH.pets).find(k => !has[k] && petInfo(k)); check('没有头像的精灵：取不到就不显示', bare && await headOf(bare) === undefined && await headOf(id) === P.querySelector('header .hd').src, bare); }
+      { const has = await headIndex, bare = Object.keys(HASH.pets).find(k => !has[k] && petInfo(k)); check('没有头像的精灵：取不到就不显示', bare && await headOf(bare) === null && await headOf(id) === P.querySelector('header .hd').src, bare); }
       dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); check('Esc 关掉资料面板，标题还原', P.hidden && !state.peek && $('title').textContent === state.title, $('title').textContent);
       await until(() => location.hash === hash); check('关掉资料面板：地址回到打开之前，回到精灵库页签', location.hash === hash && P.hidden && document.body.classList.contains('tab-list'), location.hash);
       setTab('list'); click(row.children[1]); const depth = history.state?.peek; history.back(); await until(() => P.hidden);
