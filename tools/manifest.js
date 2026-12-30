@@ -1,7 +1,8 @@
 // 解析 YooAsset 资源清单（1.5.x 二进制格式），输出「包名 ↔ 文件 hash」列表
-// 用法：node tools/manifest.js <清单.bytes> [输出.tsv 或 输出.js]
+// 用法：node tools/manifest.js <清单.bytes> [输出.tsv、输出.js 或 输出.json]
 //   输出 .tsv：完整列表；输出 .js：给播放器下载入口用的「精灵 ID → hash」对照表（仓库根目录的 hashes.js，由 GitHub Actions 定时生成）。
 //   输出的 .js 已经存在时会和它对照，把这一版多出来的精灵记进 news（最近 8 次更新，新的在前），播放器的「最近更新」用
+//   输出 .json：喂 DefaultPackage 的清单，得到头像包对照表（仓库根目录的 heads.json，同样由 GitHub Actions 定时生成）
 const fs = require('fs');
 const [src, out] = process.argv.slice(2);
 if (require.main === module && !src) { console.error('用法：node tools/manifest.js <清单.bytes> [输出.tsv]'); process.exit(1); }
@@ -35,6 +36,13 @@ if (out && out.endsWith('.js')) {
   } catch (e) {}
   fs.writeFileSync(out, `window.SEER_HASH = ${JSON.stringify({ name: m.name, version: m.version, pets, news })};\n`);
   console.log('已写入', out, '共', Object.keys(pets).length, '只', news[0]?.version === m.version ? `，这一版新增 ${news[0].ids.length} 只` : '');
+} else if (out && out.endsWith('.json')) {
+  // 头像包的文件 hash → 里面是哪几只精灵的头像（十只左右一包）。页面按它取头像，转发（worker.mjs）按它只放行头像包
+  const heads = {}; for (const a of m.assets) { const id = a.path.match(/\/pet\/head\/(\d+)\.png$/); if (id) (heads[m.bundles[a.bundle].hash] ??= []).push(+id[1]); }
+  const n = Object.values(heads).flat().length;
+  if (n < 1000) { console.error(`只找到 ${n} 个头像，清单多半变了，不写`); process.exit(1); }
+  fs.writeFileSync(out, JSON.stringify({ version: m.version, heads }) + '\n');
+  console.log('已写入', out, '共', n, '个头像，', Object.keys(heads).length, '个包');
 } else if (out) {
   const by = {}; for (const a of m.assets) (by[a.bundle] ??= []).push(a.path);
   fs.writeFileSync(out, 'bundle\thash\tsize\tassets\n' + m.bundles.map((x, i) => [x.name, x.hash, x.size, (by[i] || []).join(',')].join('\t')).join('\n') + '\n');
