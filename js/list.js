@@ -190,7 +190,7 @@ function showGallery(v) {
   else idleTitle();
   writeLink();
 }
-addEventListener('resize', () => { if (state.gallery) under($('gallery')); if (state.peek) under($('peek')); });
+addEventListener('resize', () => { if (state.gallery) under($('gallery')); if (state.peek) under($('peek')); placeMoves(); });
 // 空状态里的引导：把焦点带到搜索框并闪一下，告诉用户下载入口在哪
 function focusSearch(v) { const q = $('q'); setTab('list'); if (v != null) { q.value = v; $('list').scrollTop = 0; renderList(); } q.focus(); q.classList.remove('flash'); void q.offsetWidth; q.classList.add('flash'); }
 $('gosearch').onclick = () => focusSearch();
