@@ -345,10 +345,11 @@ watchUI(); setInterval(watchScan, 4000);
 let link = null;   // 地址指向、但还没导入的目标
 const readLink = () => {
   if (location.hash === '#gallery') return { gallery: true };
+  if (location.hash === '#daily') return { daily: true };
   const h = location.hash.slice(1), v = h.match(/^vs\/((?:\d{1,10},){0,5}\d{1,10}|-)\/((?:\d{1,10},){0,5}\d{1,10}|-)$/), m = h.match(/^(?:(pet|cloth):)?(\d{1,10})(?:\/(\w{1,40}))?$/);
   return v ? { vs: [v[1], v[2]].map(x => x === '-' ? [] : x.split(',')) } : m && { kind: m[1] || 'pet', id: m[2], key: (m[1] || 'pet') + ':' + m[2], seq: m[3] };
 };
-const linkReady = t => t.gallery ? true : t.vs ? t.vs.flat().every(id => library.has('pet:' + id)) : library.has(t.key);
+const linkReady = t => t.gallery || t.daily ? true : t.vs ? t.vs.flat().every(id => library.has('pet:' + id)) : library.has(t.key);
 function writeLink() {
   if (state.gallery) return void history.replaceState(null, '', '#gallery');
   let h;
@@ -358,6 +359,7 @@ function writeLink() {
 }
 async function followLink(t = readLink()) {
   if (!t) return;
+  if (t.daily) return showDaily();
   if (t.gallery) { link = null; return showGallery(true); }
   showGallery(false);
   if (!linkReady(t)) {
