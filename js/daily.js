@@ -48,8 +48,9 @@ function dailyRender() {
     const img = relay && face(); if (img) { img.style.filter = `blur(${[11, 8, 5, 3][n - 4]}px)`; hint.append(img); }
     hint.append(el('span', '', !relay || n >= 6 ? `名字 ${petName(ans).length} 个字，第一个字是「${petName(ans)[0]}」` : '这是它的头像，每错一次清楚一点。错满六次，再告诉你名字的第一个字'));
   } else {
-    hint.append(el('span', '', n ? '绿色是一样，黄色是接近，箭头指向答案的方向。不认识也没关系，可以直接打编号' : '每天一只早期精灵的最终形态。随便猜一只开始，按提示往答案靠'));
-    if (!n) { const first = el('p'); for (const id of DAILY_FIRST) first.append(Object.assign(el('button', '', petName(id)), { onclick: () => dailyGuess(id) })); hint.append(first); }
+    const box = el('div'); box.append(el('span', '', n ? '绿色是一样，黄色是接近，箭头指向答案的方向。不认识也没关系，可以直接打编号' : '每天一只早期精灵的最终形态。随便猜一只开始，按提示往答案靠'));
+    if (!n) { const first = el('p'); for (const id of DAILY_FIRST) first.append(Object.assign(el('button', '', petName(id)), { onclick: () => dailyGuess(id) })); box.append(first); }
+    hint.append(box);
   }
   rows.replaceChildren(); if (n) { const h = el('div', 'h'); for (const t of ['属性', ...DAILY_COLS.map(c => c[0])]) h.append(el('i', '', t)); rows.append(h); }
   for (const id of [...daily.tries].reverse()) {   // 最近一次在最上面
