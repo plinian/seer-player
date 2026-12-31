@@ -28,6 +28,7 @@
   </div>
   <div class="qbox"><input id="q" type="search" placeholder="搜索精灵名称或 ID" autocomplete="off" enterkeyhint="search"><i></i></div>
   <div class="filt"><select id="ftype" title="按属性筛选（双属性的精灵含其中之一即可）"><option value="">全部属性</option></select><select id="fcat" title="按分类筛选：年费和包月可以按年份看；专属关卡是有自己获取关卡的精灵，每周主打的基本都在里面；也可以按雌雄看"><option value="">全部分类</option></select><label class="chip" title="只显示已经导入的动画"><input type="checkbox" id="fmine">已导入</label><label class="chip" title="只显示收藏的精灵"><input type="checkbox" id="ffav">★ 收藏</label></div>
+  <button id="dailybar" title="每天一只精灵，按提示把它猜出来"><b>每日一猜</b><small></small></button>
   <div id="list"></div>
   <div class="tip"><button id="clear" hidden>清空已保存的资源</button><kbd>空格</kbd> 播放 / 暂停 · <kbd>←</kbd> <kbd>→</kbd> 逐帧 · <kbd>↑</kbd> <kbd>↓</kbd> 切换<br>滚轮缩放 · 拖动平移 · 双击还原</div>
 </aside>
@@ -117,6 +118,13 @@
   <header><b>伤害计算</b><small>按双方现在的配置、能力等级、体力和魂印算，不含未命中</small><button id="dmgx" title="关闭">×</button></header>
   <div id="dmgout"></div>
 </div></div>
+<div id="daily" class="dlg" hidden><div>
+  <header><b>每日一猜</b><small id="dailyno"></small><button id="dailyx" title="关闭">×</button></header>
+  <div id="dhint"></div>
+  <input id="dq" type="search" placeholder="输入精灵名称或 ID" autocomplete="off" enterkeyhint="done" aria-label="猜一只精灵">
+  <div id="dlist"></div>
+  <div id="drows"></div>
+</div></div>
 <div id="tip" hidden></div>
 <div id="show" hidden><header><b id="showtitle"></b><small>Esc 退出</small><button id="showx" title="退出（Esc）">×</button></header><canvas id="reel" width="1280" height="720"></canvas><div id="showui"></div></div>
 <div id="build" class="dlg" hidden><div>
@@ -144,6 +152,7 @@
 <script src="js/battle.js"></script>
 <script src="js/play.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/daily.js"></script>
 <script src="js/main.js"></script>
 <script src="data-moves.js" async onload="useMoves()"></script><!-- 技能数据占了八成多，放在最后、不挡页面 -->
 </body>
