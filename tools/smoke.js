@@ -102,6 +102,10 @@ async function inPage(petIds, only) {
       const ans = dailyId(1), wrong = dailyPool.filter(k => k !== ans), pick = id => { type(id); [...$('dlist').children].find(b => b.querySelector('small')?.textContent.startsWith('#' + id + ' '))?.click(); };
       check('每日一猜：点开压一格历史，题库一轮之内不重复', !D.hidden && location.hash === '#daily' && history.state?.daily === 1 && new Set(dailyPool.map((_, i) => dailyId(i + 1))).size === dailyPool.length, dailyPool.length);
       type('没有这只精灵'); check('每日一猜：搜不到时说明题库范围', !$('dlist').querySelector('button') && /1500/.test($('dlist').textContent));
+      check('每日一猜：没猜过时给三只可以直接点', [...$('dhint').querySelectorAll('button')].map(b => b.textContent).join() === '雷伊,盖亚,谱尼', $('dhint').textContent);
+      const found = ['布布种子', '伊优', '小火猴', '皮皮'].map(q => { type(q); return $('dlist').querySelectorAll('button').length; }); type('小火猴');
+      check('每日一猜：搜还能进化的精灵，给出它的最终形态', found.every(n => n > 0) && $('dlist').textContent.includes('烈焰猩猩'), `${found} ${$('dlist').textContent}`);
+      check('每日一猜：提示在弹窗之上', +getComputedStyle($('toast')).zIndex > +getComputedStyle(D).zIndex, getComputedStyle($('toast')).zIndex);
       pick(wrong[0]); const m = dailyMarks(wrong[0]), d = +ans - wrong[0];
       check('每日一猜：猜错给出六列提示，箭头指向答案', daily.tries.length === 1 && document.querySelectorAll('#drows > div:not(.h) > i').length === 6 && m[1][2] === (d > 0 ? '↑' : '↓') && dailyMarks(ans).every(x => x[1] === 'hit' && !x[2]), JSON.stringify(m));
       type(wrong[0]); check('每日一猜：猜过的不再列出来', ![...$('dlist').querySelectorAll('small')].some(e => e.textContent.startsWith('#' + wrong[0] + ' ')));
