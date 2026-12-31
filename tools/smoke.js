@@ -96,6 +96,30 @@ async function inPage(petIds, only) {
       check('克制表：火打草是克制', cell('火', '草').classList.contains('x2')); check('克制表：电打地面无效', cell('电', '地面').classList.contains('x0'));
       check('克制表行列对齐', G.children.length === (N + 1) * (N + 1), G.children.length); $('chart').hidden = true;
     },
+    async 每日一猜() {   // 不用导入精灵；固定在第 1 期，免得每天跑出来的不一样
+      const hash = location.hash, now = Date.now, D = $('daily'), keep = localStorage.getItem(DAILY_KEY), at = no => Date.now = () => (DAILY_DAY1 + no - 1) * 864e5 + 4 * 36e5, type = v => { $('dq').value = v; $('dq').oninput(); };
+      at(1); Object.assign(daily, { no: 0, tries: [], win: 0, streak: 0 }); dailyBar(); setTab('list'); $('dailybar').click();
+      const ans = dailyId(1), wrong = dailyPool.filter(k => k !== ans), pick = id => { type(id); [...$('dlist').children].find(b => b.querySelector('small')?.textContent.startsWith('#' + id + ' '))?.click(); };
+      check('每日一猜：点开压一格历史，题库一轮之内不重复', !D.hidden && location.hash === '#daily' && history.state?.daily === 1 && new Set(dailyPool.map((_, i) => dailyId(i + 1))).size === dailyPool.length, dailyPool.length);
+      type('没有这只精灵'); check('每日一猜：搜不到时说明题库范围', !$('dlist').querySelector('button') && /1500/.test($('dlist').textContent));
+      pick(wrong[0]); const m = dailyMarks(wrong[0]), d = +ans - wrong[0];
+      check('每日一猜：猜错给出六列提示，箭头指向答案', daily.tries.length === 1 && document.querySelectorAll('#drows > div:not(.h) > i').length === 6 && m[1][2] === (d > 0 ? '↑' : '↓') && dailyMarks(ans).every(x => x[1] === 'hit' && !x[2]), JSON.stringify(m));
+      type(wrong[0]); check('每日一猜：猜过的不再列出来', ![...$('dlist').querySelectorAll('small')].some(e => e.textContent.startsWith('#' + wrong[0] + ' ')));
+      for (const id of wrong.slice(1, 4)) pick(id);
+      check('每日一猜：错四次出模糊的头像', await until(() => $('dhint').querySelector('img')?.naturalWidth === 200, 30000) && getComputedStyle($('dhint').querySelector('img')).filter === 'blur(11px)', $('dhint').innerHTML.slice(0, 80));
+      pick(wrong[4]); pick(wrong[5]); check('每日一猜：错六次给第一个字', $('dhint').textContent.includes(`「${petName(ans)[0]}」`), $('dhint').textContent);
+      pick(ans); check('每日一猜：猜中，记进度，战绩里没有答案', dailyWon() && $('dq').hidden && $('dhint').textContent.includes('第 7 次猜中') && JSON.parse(localStorage.getItem(DAILY_KEY)).streak === 1 && dailyText().split('\n').length === 9 && !dailyText().includes(petName(ans)), dailyText());
+      at(2); dailyBar(); check('每日一猜：第二天换题，连续天数还在', daily.no === 2 && !daily.tries.length && $('dailybar').textContent.includes('连续 1 天') && dailyId(2) !== ans, $('dailybar').textContent);
+      dailyGuess(dailyId(2)); check('每日一猜：第二天又猜中，连续 2 天', daily.streak === 2 && $('dhint').textContent.includes('连续 2 天'), $('dhint').textContent);
+      at(4); dailyBar(); check('每日一猜：断了一天，连续清零', !$('dailybar').textContent.includes('连续'), $('dailybar').textContent);
+      for (const id of dailyPool.filter(k => k !== dailyId(4)).slice(0, 8)) dailyGuess(id); check('每日一猜：八次用完给出答案', dailyOver() && !dailyWon() && $('dhint').textContent.includes(petName(dailyId(4))) && dailyText().includes('X/8'), $('dhint').textContent);
+      $('dhint').querySelector('.pri').click(); const peeked = D.hidden && state.peek === dailyId(4); history.back(); await until(() => !D.hidden);
+      check('每日一猜：看答案的资料，后退回到结果', peeked && !D.hidden && !state.peek && location.hash === '#daily', `${peeked} ${location.hash}`);
+      dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await until(() => location.hash !== '#daily'); await sleep(100);
+      check('每日一猜：关掉后地址还原，回到精灵库', D.hidden && location.hash === hash && document.body.classList.contains('tab-list'), location.hash);
+      history.replaceState(null, '', '#daily'); await followLink(); const direct = !D.hidden; $('dailyx').click(); check('每日一猜：从链接直接进来也能关掉，留在站内', direct && D.hidden && location.hash !== '#daily', location.hash);
+      Date.now = now; keep ? localStorage.setItem(DAILY_KEY, keep) : localStorage.removeItem(DAILY_KEY); history.replaceState(null, '', hash || location.pathname);
+    },
     async 资料面板() {   // 没导入的精灵：点行看资料，点「下载」才下载
       const cur = state.cur, hash = location.hash, id = Object.keys(HASH.pets).find(k => !library.has('pet:' + k) && petInfo(k)?.hp && movesOf(petInfo(k)).length > 3 && (soulOf(k) || !Object.keys(DATA.soul).length)), P = $('peek');   // 整套跑时前面的「技能数据晚到」会把魂印词条清掉，那时不挑有魂印的
       $('q').value = petName(id); renderList(); let row; while (!(row = [...document.querySelectorAll('#list a.item.get')].find(a => a.href === petUrl(id))) && listMore) listMore();   // 列表是分批画的，没画到就接着画
