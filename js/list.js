@@ -126,14 +126,15 @@ function renderList() {
     if (pet) group(order([...by.keys()], (a, b) => a - b), id => libRow(by.get(id)));
     else for (const id of [...by.keys()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))) { count++; rows.push(() => libRow(by.get(id))); }
   }
-  if (HASH && !filt.mine && !filt.fav) {   // 还没导入、但清单里有的精灵。不搜索时正式精灵按编号从新到旧排前面，没有名字的和大编号的变体排后面
+  if (HASH && !filt.mine) {   // 还没导入、但清单里有的精灵。不搜索时正式精灵按编号从新到旧排前面，没有名字的和大编号的变体排后面
     const plain = !q && !filt.type;
-    const found = downloadIndex().filter(e => !library.has('pet:' + e.id) && hit(e.id) && (!filt.type || e.types.includes(filt.type)) && (!filt.cat || catHas(e.id, filt.cat)))
+    const found = downloadIndex().filter(e => !library.has('pet:' + e.id) && hit(e.id) && (!filt.type || e.types.includes(filt.type)) && (!filt.cat || catHas(e.id, filt.cat)) && (!filt.fav || favs.has('pet:' + e.id)))
       .sort(plain ? (a, b) => b.main - a.main || b.key - a.key || a.skin - b.skin || a.n - b.n : (a, b) => a.key - b.key || a.skin - b.skin || a.n - b.n).map(e => e.id);
-    head(`${relay ? '未导入' : '可下载'}（${found.length}）${plain ? ' · 新的在前' : ''}`);
+    if (found.length || !filt.fav) head(`${relay ? '未导入' : '可下载'}（${found.length}）${plain ? ' · 新的在前' : ''}`);
     const news = HASH.news?.[0];   // 最近一次更新多了哪些，点一下筛出来
-    if (plain && !filt.cat && news && !$('fcat').hidden) rows.push(() => Object.assign(document.createElement('div'), { className: 'hint go', innerHTML: `${newsDate(news.version)}更新，新增 <b>${news.ids.length}</b> 只精灵和皮肤　<b>查看 ›</b>`, onclick: () => { $('fcat').value = news.version; $('fcat').onchange({ target: $('fcat') }); } }));
-    if (plain && !library.size) rows.push(() => Object.assign(document.createElement('div'), { className: 'hint', innerHTML: '点精灵先看资料（属性、种族值、技能、魂印）。看动画：' + (relay ? '点 <b>播放</b>，从官方取回这一只的资源包并打开。' : '点 <b>下载</b> 从官方地址取回资源包，再<span class="d">把下载到的文件拖进页面</span><span class="m">点底部弹出的「选择文件」选中它</span>。') }));
+    if (plain && !filt.cat && !filt.fav && news && !$('fcat').hidden) rows.push(() => Object.assign(document.createElement('div'), { className: 'hint go', innerHTML: `${newsDate(news.version)}更新，新增 <b>${news.ids.length}</b> 只精灵和皮肤　<b>查看 ›</b>`, onclick: () => { $('fcat').value = news.version; $('fcat').onchange({ target: $('fcat') }); } }));
+    if (plain && !filt.fav && !library.size) rows.push(() => Object.assign(document.createElement('div'), { className: 'hint go m', innerHTML: '全部精灵的大图　<b>打开图鉴 ›</b>', onclick: openGallery }));   // 手机先到精灵库，看不见首屏上的「打开图鉴」
+    if (plain && !filt.fav && !library.size) rows.push(() => Object.assign(document.createElement('div'), { className: 'hint', innerHTML: '点精灵先看资料（属性、种族值、技能、魂印）。看动画：' + (relay ? '点 <b>播放</b>，从官方取回这一只的资源包并打开。' : '点 <b>下载</b> 从官方地址取回资源包，再<span class="d">把下载到的文件拖进页面</span><span class="m">点底部弹出的「选择文件」选中它</span>。') }));
     group(found, getRow);
   }
   const tail = Object.assign(document.createElement('div'), { className: 'empty' }); L.appendChild(tail);
@@ -150,50 +151,81 @@ function renderList() {
   renderGallery();
 }
 
-/* ---------- 图鉴：把已导入的精灵排成大图网格，按编号或种族值排序；搜索和属性、分类筛选沿用左侧的 ---------- */
+/* ---------- 图鉴：全部精灵排成大图网格，按编号或种族值排序；搜索和筛选沿用左侧的。已导入的点开看动画，没导入的用官方头像，点开看资料 ---------- */
 const GSTAT = { total: '总和', hp: '体力', atk: '攻击', def: '防御', spa: '特攻', spd: '特防', spe: '速度' };
 const statOf = (id, k) => { const f = petInfo(id); return !f ? -1 : k === 'total' ? f.hp + f.atk + f.def + f.spa + f.spd + f.spe : f[k] ?? -1; };
 const galleryIO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { galleryIO.unobserve(e.target); thumbQ.push(e.target); thumbPump(); } }), { root: $('gallery'), rootMargin: '300px' });
-let galleryMore = null;
+// 没导入的卡片用官方头像。一包十只，取一包算一次转发（同一 IP 每分钟有上限，「播放」也要用），所以只取正看着的：前 20 包最多 4 包同时取（够铺满第一屏），之后每 3 秒一包
+const headWant = new Set(); let headBusy = false;
+async function headPump() {
+  if (headBusy) return; headBusy = true; const flying = new Set();
+  for (let e; [e] = headWant, e;) {
+    headWant.delete(e); if (!e.isConnected) continue;
+    const el = e, n = headPack.size, got = headOf(el._id).then(src => { if (src) { el.firstChild.src = src; headIO.unobserve(el); } });
+    await headIndex; if (headPack.size === n) continue;   // 排在 headOf 里同一个等待后面：到这里它已经决定了要不要开新的一包
+    flying.add(got); got.then(() => flying.delete(got));
+    if (headPack.size >= 20) await sleep(3000); else if (flying.size >= 4) await Promise.race(flying);
+  }
+  headBusy = false;
+}
+const headIO = new IntersectionObserver(es => { for (const e of es) headWant[e.isIntersecting ? 'add' : 'delete'](e.target); headPump(); }, { root: $('gallery') });
+let galleryMore = null, galleryTop = 0, galleryOf = '';   // 收起时的滚动位置（藏起来浏览器就忘了）；上次是按什么条件画的，条件没变就回到原来的位置
 $('gallery').onscroll = e => { const G = e.currentTarget; if (galleryMore && G.scrollTop + G.clientHeight > G.scrollHeight - 500) galleryMore(); };
 try { const v = localStorage.getItem('seer-gsort'); if (v && [...$('gsort').options].some(o => o.value === v)) $('gsort').value = v; } catch (e) {}
-$('gsort').onchange = e => { try { localStorage.setItem('seer-gsort', e.target.value); } catch (err) {} $('gallery').scrollTop = 0; renderGallery(); };
-function galleryCard(x, key) {
-  const e = document.createElement('button'), byStat = key in GSTAT, v = statOf(x.id, byStat ? key : 'total');
-  e.className = x === state.cur ? 'gcard on' : 'gcard'; e.style.setProperty('--tc', typeColor(petInfo(x.id)?.type) || '');
-  e.innerHTML = `<img alt=""><b></b><small></small><span class="gfav${favs.has(keyOf(x)) ? ' on' : ''}" title="收藏 / 取消收藏">${STAR}</span>` + (v >= 0 ? '<i></i>' : '');
-  e.querySelector('.gfav').onclick = ev => { ev.stopPropagation(); const top = $('gallery').scrollTop; toggleFav(x); $('gallery').scrollTop = top; };
-  e.children[1].textContent = petName(x.id) || x.id; e.children[2].textContent = [DATA.skins[x.id] ? '皮肤' : '#' + x.id, typeName(petInfo(x.id)?.type), ...petMarks(x.id)].filter(Boolean).join(' · ');
+$('gsort').onchange = e => { try { localStorage.setItem('seer-gsort', e.target.value); } catch (err) {} renderGallery(); };
+function galleryCard(id, key) {
+  const x = library.get('pet:' + id), it = x || { kind: 'pet', id }, e = document.createElement('button'), byStat = key in GSTAT, v = statOf(id, byStat ? key : 'total');
+  e.className = x && x === state.cur ? 'gcard on' : 'gcard'; e.style.setProperty('--tc', typeColor(petInfo(id)?.type) || '');
+  e.innerHTML = `<img alt="" src="${BLANK}"><b></b><small></small><span class="gfav${favs.has(keyOf(it)) ? ' on' : ''}" title="收藏 / 取消收藏">${STAR}</span>` + (v >= 0 ? '<i></i>' : '');
+  e.querySelector('.gfav').onclick = ev => { ev.stopPropagation(); toggleFav(it); };
+  e.children[1].textContent = petName(id) || id; e.children[2].textContent = [DATA.skins[id] ? '皮肤' : '#' + id, typeName(petInfo(id)?.type), ...petMarks(id)].filter(Boolean).join(' · ');
   if (v >= 0) e.lastChild.textContent = (byStat && key !== 'total' ? GSTAT[key] + ' ' : '') + v;   // 右上角：按哪项排序就显示哪项，否则显示总和
-  e.title = label(x); e._item = x; if (useThumb(x)) e.firstChild.src = x.thumb; else galleryIO.observe(e);
+  e.title = label(it); e._id = id;
+  if (!x) { if (relay) headIO.observe(e); e.onclick = () => peek(id); return e; }
+  e._item = x; if (useThumb(x)) e.firstChild.src = x.thumb; else galleryIO.observe(e);
   e.onclick = async () => { showGallery(false); if (state.mode !== 'view') await setMode('view'); link = null; open(x); };
   return e;
 }
 function renderGallery() {
   if (!state.gallery) return;
-  const G = $('ggrid'), q = $('q').value.trim(), hit = matcher(q), key = $('gsort').value, pets = [...library.values()].filter(x => x.kind === 'pet');
-  const items = pets.filter(x => hit(x.id) && (!filt.type || typeHas(x.id, filt.type)) && (!filt.cat || catHas(x.id, filt.cat)) && (!filt.fav || favs.has(keyOf(x))));
-  const byId = (a, b) => petKey(a.id) - petKey(b.id) || !!DATA.skins[a.id] - !!DATA.skins[b.id] || a.id - b.id;   // 皮肤跟在原精灵后面
-  items.sort(key === 'id' ? byId : key === 'new' ? (a, b) => petKey(b.id) - petKey(a.id) || byId(a, b) : (a, b) => statOf(b.id, key) - statOf(a.id, key) || byId(a, b));
-  G.innerHTML = ''; $('gcount').textContent = `${items.length} 只` + (items.length < pets.length ? ` / 共 ${pets.length} 只` : '');
-  $('gempty').hidden = items.length > 0; $('gempty').textContent = pets.length ? '没有匹配的精灵，试试清空左侧的搜索或属性、分类筛选' : '还没有导入精灵。在左侧挑一只下载并导入，就会出现在这里';
+  const G = $('ggrid'), box = $('gallery'), q = $('q').value.trim(), hit = matcher(q), key = $('gsort').value, of = JSON.stringify([q, key, filt]), top = of === galleryOf ? box.scrollTop || galleryTop : 0;
+  const mine = [...library.values()].filter(x => x.kind === 'pet').map(x => x.id);
+  // 没导入的：平时只列有名字的正式精灵，搜索、看收藏或选了分类才带上关卡形态；按种族值排时不列皮肤，数值和原精灵一样
+  const rest = !HASH || filt.mine ? [] : downloadIndex().filter(e => !library.has('pet:' + e.id) && (q || filt.fav || (e.main || filt.cat) && !(e.skin && key in GSTAT))).map(e => e.id);
+  const items = [...mine, ...rest].filter(id => hit(id) && (!filt.type || typeHas(id, filt.type)) && (!filt.cat || catHas(id, filt.cat)) && (!filt.fav || favs.has('pet:' + id)));
+  const byId = (a, b) => petKey(a) - petKey(b) || !!DATA.skins[a] - !!DATA.skins[b] || a - b;   // 皮肤跟在原精灵后面
+  items.sort(key === 'id' ? byId : key === 'new' ? (a, b) => petKey(b) - petKey(a) || byId(a, b) : (a, b) => statOf(b, key) - statOf(a, key) || byId(a, b));
+  headIO.disconnect(); headWant.clear(); G.innerHTML = ''; $('gcount').textContent = `${items.length} 只` + (mine.length ? ` · 已导入 ${mine.length} 只` : '');
+  $('gempty').hidden = items.length > 0;
+  const on = !!(q || filt.type || filt.cat || filt.mine || filt.fav); $('gsearch').textContent = on ? '筛选中' : '搜索'; $('gsearch').classList.toggle('on', on);   // 手机上图鉴和搜索框不在同一页，在这里告诉人正筛着
   let n = 0;
-  const grow = () => { const f = document.createDocumentFragment(); for (const x of items.slice(n, n += 90)) f.appendChild(galleryCard(x, key)); G.appendChild(f); galleryMore = n < items.length ? grow : null; };
-  grow();
+  const grow = () => { const f = document.createDocumentFragment(); for (const id of items.slice(n, n += 90)) f.appendChild(galleryCard(id, key)); G.appendChild(f); galleryMore = n < items.length ? grow : null; };
+  grow(); while (galleryMore && box.scrollHeight < top + box.clientHeight) grow();
+  galleryOf = of; box.scrollTop = top; galleryTop = 0;
 }
 const idleTitle = () => $('title').textContent = state.mode === 'battle' ? '对战模式' : state.player ? state.title : '未选择动画';   // 图鉴、资料面板关掉后，标题回到原来的
 function showGallery(v) {
   if (v === !!state.gallery && !v) return;
+  if (!v) galleryTop = $('gallery').scrollTop;
   state.gallery = v; document.body.classList.toggle('gallery', v); $('gallery').hidden = !v;
   document.querySelectorAll('.mode button').forEach(b => b.classList.toggle('on', b.dataset.m === (v ? 'gallery' : state.mode)));
   if (v) { closePeek(); under($('gallery')); setTab('play'); $('tip').hidden = true; $('title').textContent = '图鉴'; renderGallery(); }
   else idleTitle();
   writeLink();
 }
+// 点按钮进图鉴：先压一格历史，后退是回到进来之前（连同当时的页签），而不是离开网站。开着资料时它已经压过一格
+function openGallery() {
+  if (!state.gallery && !state.peek) { history.replaceState({ ...history.state, tab: tabNow() }, ''); history.pushState(null, ''); }
+  showGallery(true);
+}
 addEventListener('resize', () => { if (state.gallery) under($('gallery')); if (state.peek) under($('peek')); placeMoves(); });
 // 空状态里的引导：把焦点带到搜索框并闪一下，告诉用户下载入口在哪
 function focusSearch(v) { const q = $('q'); setTab('list'); if (v != null) { q.value = v; $('list').scrollTop = 0; renderList(); } q.focus(); q.classList.remove('flash'); void q.offsetWidth; q.classList.add('flash'); }
-$('gosearch').onclick = () => focusSearch();
+$('gosearch').onclick = () => focusSearch(); $('gogallery').onclick = openGallery; $('gsearch').onclick = () => focusSearch();
+$('gclear').onclick = () => {
+  $('q').value = $('ftype').value = $('fcat').value = ''; $('fmine').checked = $('ffav').checked = false; Object.assign(filt, { type: '', cat: '', mine: false, fav: false });
+  $('q').dispatchEvent(new Event('input')); renderList();   // input：让搜索框的防抖也知道词清空了，不然再粘贴同一个词会被当成没变
+};
 document.querySelectorAll('#hint .eg').forEach(b => b.onclick = () => focusSearch(b.textContent));
 // 点了下载之后的提示条：页面拿不到下载的文件，得让用户选回来；手机上没有拖拽，这一步尤其需要指路
 function askPick(id) {
