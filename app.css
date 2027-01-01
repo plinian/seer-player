@@ -834,3 +834,8 @@ body.drag #hint > div { --e:var(--cy); }
 #drows i { padding:6px 2px; text-align:center; font-style:normal; font-size:12.5px; font-variant-numeric:tabular-nums; white-space:nowrap; background:#232c38; color:#dfe6ee; } #drows i.hit { background:#1f9d63; color:#fff; font-weight:800; } #drows i.near { background:#d9a514; color:#1b1400; font-weight:800; } #drows u { margin-left:2px; text-decoration:none; }
 #drows .h { position:sticky; top:0; margin-bottom:4px; background:var(--panel); } #drows .h i { padding:2px; background:none; color:var(--sub); font-size:12px; }
 @media (max-width:720px) { #daily { align-items:flex-start; } #daily > div { width:100%; } #daily > div > :not(header) { margin-inline:14px; } }
+/* 图鉴：头像没取到、没有头像时，先放一个属性色的箭头（和左侧列表同一个形状），别让格子看着像坏了 */
+.gcard:has(> img[src^="data:image/gif"])::after { content:""; position:absolute; left:50%; top:0; width:40px; height:40px; margin:calc(50% - 20px) 0 0 -20px; background:var(--tc, var(--line)); opacity:.75; clip-path:polygon(11px 11px, 19px 11px, 28px 20px, 19px 29px, 11px 29px, 20px 20px); transform:scale(1.6); }
+#gsearch { height:32px; padding:0 14px; font-size:13px; } #gsearch.on { --e:var(--cy); --f:var(--cy-f); border-color:var(--e); background:var(--ch); color:var(--cy); }
+#gclear { margin:12px auto 0; height:34px; padding:0 16px; font-size:13px; }
+@media (max-width:720px) { .hint.m { display:block; } }

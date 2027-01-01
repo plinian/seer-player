@@ -97,10 +97,10 @@
   </div>
   <div id="peek" tabindex="-1" hidden></div>
   <div id="gallery" hidden>
-    <header><b>图鉴</b><span id="gcount"></span>
+    <header><b>图鉴</b><span id="gcount"></span><button id="gsearch" class="chip m">搜索</button>
       <select id="gsort" title="排序"><option value="new">编号 · 新的在前</option><option value="id">编号 · 旧的在前</option><option value="total">种族值总和</option><option value="hp">体力</option><option value="atk">攻击</option><option value="def">防御</option><option value="spa">特攻</option><option value="spd">特防</option><option value="spe">速度</option></select>
     </header>
-    <div id="ggrid"></div><div id="gempty" hidden></div>
+    <div id="ggrid"></div><div id="gempty" hidden><p>没有匹配的精灵</p><button id="gclear" class="chip">清空搜索和筛选</button></div>
   </div>
 </main>
 <nav id="tabs">
