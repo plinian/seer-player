@@ -154,14 +154,16 @@ function renderList() {
 const GSTAT = { total: '总和', hp: '体力', atk: '攻击', def: '防御', spa: '特攻', spd: '特防', spe: '速度' };
 const statOf = (id, k) => { const f = petInfo(id); return !f ? -1 : k === 'total' ? f.hp + f.atk + f.def + f.spa + f.spd + f.spe : f[k] ?? -1; };
 const galleryIO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { galleryIO.unobserve(e.target); thumbQ.push(e.target); thumbPump(); } }), { root: $('gallery'), rootMargin: '300px' });
-// 没导入的卡片用官方头像。一包十只，取一包算一次转发（同一 IP 每分钟有上限，「播放」也要用），所以只取正看着的、一包一包来：前 20 包连着取（够铺满第一屏），之后每 3 秒一包
+// 没导入的卡片用官方头像。一包十只，取一包算一次转发（同一 IP 每分钟有上限，「播放」也要用），所以只取正看着的：前 20 包最多 4 包同时取（够铺满第一屏），之后每 3 秒一包
 const headWant = new Set(); let headBusy = false;
 async function headPump() {
-  if (headBusy) return; headBusy = true;
+  if (headBusy) return; headBusy = true; const flying = new Set();
   for (let e; [e] = headWant, e;) {
-    headWant.delete(e); const had = headSrc.has(e._id), src = e.isConnected && await headOf(e._id);
-    if (src) { e.firstChild.src = src; headIO.unobserve(e); }
-    if (e.isConnected && !had && headPack.size > 20) await sleep(3000);
+    headWant.delete(e); if (!e.isConnected) continue;
+    const el = e, n = headPack.size, got = headOf(el._id).then(src => { if (src) { el.firstChild.src = src; headIO.unobserve(el); } });
+    await headIndex; if (headPack.size === n) continue;   // 排在 headOf 里同一个等待后面：到这里它已经决定了要不要开新的一包
+    flying.add(got); got.then(() => flying.delete(got));
+    if (headPack.size > 20) await sleep(3000); else if (flying.size >= 4) await Promise.race(flying);
   }
   headBusy = false;
 }
