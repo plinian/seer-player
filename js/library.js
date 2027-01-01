@@ -321,7 +321,8 @@ function peek(id) {
   id = String(id); const pi = petInfo(id); if (!pi) return focusSearch(id);
   const have = library.get('pet:' + id), keep = state.mode === 'battle' || (have && state.cur === have), was = state.peek;   // keep：地址不动，它已经是对战的队伍，或就是底下正放着的这只
   if (!was) peekFrom = document.body.classList.contains('tab-list') ? 'list' : 'play';
-  closeShow(); showGallery(false); setTab('play');
+  const dex = state.gallery; closeShow(); showGallery(false); if (dex) history.replaceState(null, '', '#gallery');   // 从图鉴点进来的：后退和 × 都回图鉴
+  setTab('play');
   const box = $('peek'), el = (tag, className = '', textContent = '') => Object.assign(document.createElement(tag), { className, textContent });
   const sec = (title, ...nodes) => { const s = el('section'); s.append(el('h3', '', title), ...nodes); box.appendChild(s); return s; };
   if (state.peek !== id) box.scrollTop = 0;
