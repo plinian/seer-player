@@ -797,7 +797,7 @@ body.drag #hint > div { --e:var(--cy); }
 }
 
 /* 资料面板：还没导入的精灵先看资料（属性、种族值、挨打倍率、魂印、技能），顶上是下载入口 */
-#hint .lead { margin:-6px 0 14px; color:#c6d0db; }
+#hint .lead { margin:-6px 0 14px; color:#c6d0db; } #hint #gogallery { margin-right:8px; }
 #peek { position:absolute; left:0; right:0; bottom:0; z-index:7; overflow:auto; padding:26px clamp(14px, 5vw, 56px) 48px; background:var(--bg); color:var(--text); font-size:13px; line-height:1.6; }
 #peek[hidden] { display:none; }
 #peek > * { max-width:760px; margin-inline:auto; }

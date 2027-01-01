@@ -124,6 +124,26 @@ async function inPage(petIds, only) {
       history.replaceState(null, '', '#daily'); await followLink(); const direct = !D.hidden; $('dailyx').click(); check('每日一猜：从链接直接进来也能关掉，留在站内', direct && D.hidden && location.hash !== '#daily', location.hash);
       Date.now = now; keep ? localStorage.setItem(DAILY_KEY, keep) : localStorage.removeItem(DAILY_KEY); history.replaceState(null, '', hash || location.pathname);
     },
+    async 图鉴() {   // 没导入的也在里面：头像只取看得见的，点开看资料，后退回到原来的位置
+      const G = $('gallery'), hash = location.hash, real = headOf, asked = [], cards = () => [...document.querySelectorAll('.gcard')], sort = v => { $('gsort').value = v; $('gsort').onchange({ target: $('gsort') }); };
+      headOf = async id => { asked.push(id); return BLANK + '#' + id; };
+      const was = $('gsort').value; showGallery(true); sort('new');
+      const all = parseInt($('gcount').textContent), fresh = cards().find(c => !c._item);
+      check('图鉴：没导入的精灵也列出来，已导入的另外报数', all > 4000 && !!fresh && $('gcount').textContent.includes(`已导入 ${petIds.length} 只`), $('gcount').textContent);
+      await until(() => asked.length); await sleep(300);
+      check('图鉴：头像只取看得见的那几张', asked.length > 0 && asked.length < cards().length && fresh.firstChild.src.endsWith('#' + fresh._id), `${asked.length} / ${cards().length}`);
+      sort('total'); const v = cards().map(c => statOf(c._id, 'total'));
+      check('图鉴：按种族值排从高到低，没导入的皮肤不重复占位', v.every((x, i) => !i || v[i - 1] >= x) && !cards().some(c => !c._item && DATA.skins[c._id]), v.slice(0, 5));
+      G.scrollTop = 3000; await sleep(300); const top = G.scrollTop, c = cards().find(c => !c._item && c.offsetTop > top); c.click();
+      const shown = state.peek === c._id && !state.gallery; history.back(); await until(() => state.gallery && !state.peek);
+      check('图鉴：点没导入的看资料，后退回到图鉴原来的位置', shown && top > 1000 && G.scrollTop === top && location.hash === '#gallery', `${top} → ${G.scrollTop} ${location.hash}`);
+      cards()[0].click(); document.querySelector('#peek .x').click(); await until(() => state.gallery);
+      check('图鉴：资料点 × 也回到图鉴', state.gallery && !state.peek && $('title').textContent === '图鉴', $('title').textContent);
+      const star = cards().find(c => !c._item); star.querySelector('.gfav').click(); $('ffav').checked = true; $('ffav').onchange({ target: $('ffav') });
+      check('没导入的也能收藏，按收藏筛得出来', cards().some(c => c._id === star._id) && [...document.querySelectorAll('#list a.item.get')].some(a => a.href === petUrl(star._id)), $('gcount').textContent);
+      toggleFav({ kind: 'pet', id: star._id }); $('ffav').checked = false; $('ffav').onchange({ target: $('ffav') });
+      headOf = real; sort(was); showGallery(false); history.replaceState(null, '', hash || location.pathname);
+    },
     async 资料面板() {   // 没导入的精灵：点行看资料，点「下载」才下载
       const cur = state.cur, hash = location.hash, id = Object.keys(HASH.pets).find(k => !library.has('pet:' + k) && petInfo(k)?.hp && movesOf(petInfo(k)).length > 3 && (soulOf(k) || !Object.keys(DATA.soul).length)), P = $('peek');   // 整套跑时前面的「技能数据晚到」会把魂印词条清掉，那时不挑有魂印的
       $('q').value = petName(id); renderList(); let row; while (!(row = [...document.querySelectorAll('#list a.item.get')].find(a => a.href === petUrl(id))) && listMore) listMore();   // 列表是分批画的，没画到就接着画
