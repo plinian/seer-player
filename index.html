@@ -51,7 +51,7 @@
     </div>
     <div id="hint"><div>
       <h2>还没有动画，<span class="ry0">两步开始</span><span class="ry1">点一下就能看</span></h2>
-      <p class="lead"><span>想先随便看看？点<span class="d">左侧列表</span><span class="m">「精灵库」</span>里任意一只精灵，直接看它的属性、种族值、技能和魂印，不用下载。</span></p>
+      <p class="lead"><span>想先随便看看？<button id="gogallery">打开图鉴</button>全部精灵都在里面，点一只就能看它的属性、种族值、技能和魂印，不用下载。</span></p>
       <section class="dlstep"><i></i><div><b>挑一只精灵，<span class="ry0">下载它的资源包</span><span class="ry1">点「播放」</span></b>在<span class="d">左侧列表</span><span class="m">「精灵库」</span>里挑，或搜索名称 / ID，点右边的<span class="ry0">「下载」</span><span class="ry1">「播放」，动画从官方取回后直接打开</span>
         <p><button id="gosearch"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>搜索精灵</button>试试<button class="eg">雷伊</button><button class="eg">盖亚</button><button class="eg">布布</button></p>
       </div></section>
@@ -97,10 +97,10 @@
   </div>
   <div id="peek" tabindex="-1" hidden></div>
   <div id="gallery" hidden>
-    <header><b>图鉴</b><span id="gcount"></span>
+    <header><b>图鉴</b><span id="gcount"></span><button id="gsearch" class="chip m">搜索</button>
       <select id="gsort" title="排序"><option value="new">编号 · 新的在前</option><option value="id">编号 · 旧的在前</option><option value="total">种族值总和</option><option value="hp">体力</option><option value="atk">攻击</option><option value="def">防御</option><option value="spa">特攻</option><option value="spd">特防</option><option value="spe">速度</option></select>
     </header>
-    <div id="ggrid"></div><div id="gempty" hidden></div>
+    <div id="ggrid"></div><div id="gempty" hidden><p>没有匹配的精灵</p><button id="gclear" class="chip">清空搜索和筛选</button></div>
   </div>
 </main>
 <nav id="tabs">
