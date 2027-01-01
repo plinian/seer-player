@@ -124,6 +124,31 @@ async function inPage(petIds, only) {
       history.replaceState(null, '', '#daily'); await followLink(); const direct = !D.hidden; $('dailyx').click(); check('每日一猜：从链接直接进来也能关掉，留在站内', direct && D.hidden && location.hash !== '#daily', location.hash);
       Date.now = now; keep ? localStorage.setItem(DAILY_KEY, keep) : localStorage.removeItem(DAILY_KEY); history.replaceState(null, '', hash || location.pathname);
     },
+    async 图鉴() {   // 没导入的也在里面：头像只取看得见的，点开看资料，后退回到原来的位置
+      const G = $('gallery'), hash = location.hash, real = headOf, asked = [], cards = () => [...document.querySelectorAll('.gcard')], sort = v => { $('gsort').value = v; $('gsort').onchange({ target: $('gsort') }); };
+      headOf = async id => { asked.push(id); return BLANK + '#' + id; };
+      const was = $('gsort').value; showGallery(true); sort('new');
+      const all = parseInt($('gcount').textContent), fresh = cards().find(c => !c._item);
+      check('图鉴：没导入的精灵也列出来，已导入的另外报数', all > 4000 && !!fresh && $('gcount').textContent.includes(`已导入 ${petIds.length} 只`), $('gcount').textContent);
+      await until(() => asked.length); await sleep(300);
+      check('图鉴：头像只取看得见的那几张', asked.length > 0 && asked.length < cards().length && fresh.firstChild.src.endsWith('#' + fresh._id), `${asked.length} / ${cards().length}`);
+      sort('total'); const v = cards().map(c => statOf(c._id, 'total'));
+      check('图鉴：按种族值排从高到低，没导入的皮肤不重复占位', v.every((x, i) => !i || v[i - 1] >= x) && !cards().some(c => !c._item && DATA.skins[c._id]), v.slice(0, 5));
+      G.scrollTop = 3000; await sleep(300); const top = G.scrollTop, c = cards().find(c => !c._item && c.offsetTop > top); c.click();
+      const shown = state.peek === c._id && !state.gallery; history.back(); await until(() => state.gallery && !state.peek);
+      check('图鉴：点没导入的看资料，后退回到图鉴原来的位置', shown && top > 1000 && G.scrollTop === top && location.hash === '#gallery', `${top} → ${G.scrollTop} ${location.hash}`);
+      cards()[0].click(); document.querySelector('#peek .x').click(); await until(() => state.gallery);
+      check('图鉴：资料点 × 也回到图鉴', state.gallery && !state.peek && $('title').textContent === '图鉴', $('title').textContent);
+      const star = cards().find(c => !c._item); star.querySelector('.gfav').click(); $('ffav').checked = true; $('ffav').onchange({ target: $('ffav') });
+      check('没导入的也能收藏，按收藏筛得出来', cards().some(c => c._id === star._id) && [...document.querySelectorAll('#list a.item.get')].some(a => a.href === petUrl(star._id)), $('gcount').textContent);
+      toggleFav({ kind: 'pet', id: star._id });
+      const none = !$('gempty').hidden && $('gsearch').textContent === '筛选中'; $('gclear').click();
+      check('图鉴：一只都没有时能一键清空筛选', none && $('gempty').hidden && !filt.fav && !$('ffav').checked && $('gsearch').textContent === '搜索', `${none} ${$('gcount').textContent}`);
+      showGallery(false); history.replaceState(null, '', hash || location.pathname); setTab('play'); let pushed = 0; history.pushState = function (...a) { pushed++; return History.prototype.pushState.apply(this, a); }; document.querySelector('.mode [data-m=gallery]').click(); delete history.pushState;
+      const inDex = state.gallery && pushed === 1; history.back(); await until(() => !state.gallery);
+      check('图鉴：打开后按后退，留在站内，回到打开之前', inDex && !state.gallery && location.hash === hash && !document.body.classList.contains('tab-list'), `${inDex} ${location.hash}`);
+      headOf = real; sort(was); showGallery(false); history.replaceState(null, '', hash || location.pathname);
+    },
     async 资料面板() {   // 没导入的精灵：点行看资料，点「下载」才下载
       const cur = state.cur, hash = location.hash, id = Object.keys(HASH.pets).find(k => !library.has('pet:' + k) && petInfo(k)?.hp && movesOf(petInfo(k)).length > 3 && (soulOf(k) || !Object.keys(DATA.soul).length)), P = $('peek');   // 整套跑时前面的「技能数据晚到」会把魂印词条清掉，那时不挑有魂印的
       $('q').value = petName(id); renderList(); let row; while (!(row = [...document.querySelectorAll('#list a.item.get')].find(a => a.href === petUrl(id))) && listMore) listMore();   // 列表是分批画的，没画到就接着画
@@ -141,6 +166,7 @@ async function inPage(petIds, only) {
       setTab('list'); click(row.children[1]); const depth = history.state?.peek; history.back(); await until(() => P.hidden);
       check('浏览器后退：收起资料面板，留在站内并回到精灵库页签', depth === 1 && P.hidden && !state.peek && location.hash === hash && document.body.classList.contains('tab-list'), depth + ' ' + location.hash);
       await followLink({ kind: 'pet', id, key: 'pet:' + id }); check('地址指向没导入的精灵：直接出资料', !P.hidden && state.peek === id);
+      link = null; grabbing.set(id, 50); peek(id); const held = link === null; grabbing.delete(id); peek(id); check('取回途中资料重画：不会又记成「导入后自动打开」', held && link?.id === id, `${held} ${link?.id}`);
       render(); check('资料开着：底下的动画不把标题改回去，标题旁的动作按钮收起，焦点在资料上（空格、方向键能滚）', $('title').textContent.startsWith('资料 ' + id) && getComputedStyle($('seqs')).visibility === 'hidden' && document.activeElement === P, `${$('title').textContent} ${getComputedStyle($('seqs')).visibility} ${document.activeElement?.id}`);
       { const z = state.zoom, pan = String(state.pan), ev = t => { const e = new t.constructor(t.type, t); return !P.querySelector('h2').dispatchEvent(e); };   // 底下正放着别的精灵时，资料面板上的滚轮、拖动、空格都归面板
         const wheel = ev(new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true })); P.querySelector('h2').dispatchEvent(new PointerEvent('pointerdown', { pointerId: 7, clientX: 600, clientY: 300, bubbles: true })); $('stage').dispatchEvent(new PointerEvent('pointermove', { pointerId: 7, clientX: 640, clientY: 340, bubbles: true })); $('stage').dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, bubbles: true }));
