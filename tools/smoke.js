@@ -141,7 +141,12 @@ async function inPage(petIds, only) {
       check('图鉴：资料点 × 也回到图鉴', state.gallery && !state.peek && $('title').textContent === '图鉴', $('title').textContent);
       const star = cards().find(c => !c._item); star.querySelector('.gfav').click(); $('ffav').checked = true; $('ffav').onchange({ target: $('ffav') });
       check('没导入的也能收藏，按收藏筛得出来', cards().some(c => c._id === star._id) && [...document.querySelectorAll('#list a.item.get')].some(a => a.href === petUrl(star._id)), $('gcount').textContent);
-      toggleFav({ kind: 'pet', id: star._id }); $('ffav').checked = false; $('ffav').onchange({ target: $('ffav') });
+      toggleFav({ kind: 'pet', id: star._id });
+      const none = !$('gempty').hidden && $('gsearch').textContent === '筛选中'; $('gclear').click();
+      check('图鉴：一只都没有时能一键清空筛选', none && $('gempty').hidden && !filt.fav && !$('ffav').checked && $('gsearch').textContent === '搜索', `${none} ${$('gcount').textContent}`);
+      showGallery(false); history.replaceState(null, '', hash || location.pathname); setTab('play'); let pushed = 0; history.pushState = function (...a) { pushed++; return History.prototype.pushState.apply(this, a); }; document.querySelector('.mode [data-m=gallery]').click(); delete history.pushState;
+      const inDex = state.gallery && pushed === 1; history.back(); await until(() => !state.gallery);
+      check('图鉴：打开后按后退，留在站内，回到打开之前', inDex && !state.gallery && location.hash === hash && !document.body.classList.contains('tab-list'), `${inDex} ${location.hash}`);
       headOf = real; sort(was); showGallery(false); history.replaceState(null, '', hash || location.pathname);
     },
     async 资料面板() {   // 没导入的精灵：点行看资料，点「下载」才下载

@@ -133,6 +133,7 @@ function renderList() {
     if (found.length || !filt.fav) head(`${relay ? '未导入' : '可下载'}（${found.length}）${plain ? ' · 新的在前' : ''}`);
     const news = HASH.news?.[0];   // 最近一次更新多了哪些，点一下筛出来
     if (plain && !filt.cat && !filt.fav && news && !$('fcat').hidden) rows.push(() => Object.assign(document.createElement('div'), { className: 'hint go', innerHTML: `${newsDate(news.version)}更新，新增 <b>${news.ids.length}</b> 只精灵和皮肤　<b>查看 ›</b>`, onclick: () => { $('fcat').value = news.version; $('fcat').onchange({ target: $('fcat') }); } }));
+    if (plain && !filt.fav && !library.size) rows.push(() => Object.assign(document.createElement('div'), { className: 'hint go m', innerHTML: '全部精灵的大图　<b>打开图鉴 ›</b>', onclick: openGallery }));   // 手机先到精灵库，看不见首屏上的「打开图鉴」
     if (plain && !filt.fav && !library.size) rows.push(() => Object.assign(document.createElement('div'), { className: 'hint', innerHTML: '点精灵先看资料（属性、种族值、技能、魂印）。看动画：' + (relay ? '点 <b>播放</b>，从官方取回这一只的资源包并打开。' : '点 <b>下载</b> 从官方地址取回资源包，再<span class="d">把下载到的文件拖进页面</span><span class="m">点底部弹出的「选择文件」选中它</span>。') }));
     group(found, getRow);
   }
@@ -195,7 +196,8 @@ function renderGallery() {
   const byId = (a, b) => petKey(a) - petKey(b) || !!DATA.skins[a] - !!DATA.skins[b] || a - b;   // 皮肤跟在原精灵后面
   items.sort(key === 'id' ? byId : key === 'new' ? (a, b) => petKey(b) - petKey(a) || byId(a, b) : (a, b) => statOf(b, key) - statOf(a, key) || byId(a, b));
   headIO.disconnect(); headWant.clear(); G.innerHTML = ''; $('gcount').textContent = `${items.length} 只` + (mine.length ? ` · 已导入 ${mine.length} 只` : '');
-  $('gempty').hidden = items.length > 0; $('gempty').textContent = '没有匹配的精灵，试试清空左侧的搜索或属性、分类筛选';
+  $('gempty').hidden = items.length > 0;
+  const on = !!(q || filt.type || filt.cat || filt.mine || filt.fav); $('gsearch').textContent = on ? '筛选中' : '搜索'; $('gsearch').classList.toggle('on', on);   // 手机上图鉴和搜索框不在同一页，在这里告诉人正筛着
   let n = 0;
   const grow = () => { const f = document.createDocumentFragment(); for (const id of items.slice(n, n += 90)) f.appendChild(galleryCard(id, key)); G.appendChild(f); galleryMore = n < items.length ? grow : null; };
   grow(); while (galleryMore && box.scrollHeight < top + box.clientHeight) grow();
@@ -211,10 +213,19 @@ function showGallery(v) {
   else idleTitle();
   writeLink();
 }
+// 点按钮进图鉴：先压一格历史，后退是回到进来之前（连同当时的页签），而不是离开网站。开着资料时它已经压过一格
+function openGallery() {
+  if (!state.gallery && !state.peek) { history.replaceState({ ...history.state, tab: tabNow() }, ''); history.pushState(null, ''); }
+  showGallery(true);
+}
 addEventListener('resize', () => { if (state.gallery) under($('gallery')); if (state.peek) under($('peek')); placeMoves(); });
 // 空状态里的引导：把焦点带到搜索框并闪一下，告诉用户下载入口在哪
 function focusSearch(v) { const q = $('q'); setTab('list'); if (v != null) { q.value = v; $('list').scrollTop = 0; renderList(); } q.focus(); q.classList.remove('flash'); void q.offsetWidth; q.classList.add('flash'); }
-$('gosearch').onclick = () => focusSearch(); $('gogallery').onclick = () => showGallery(true);
+$('gosearch').onclick = () => focusSearch(); $('gogallery').onclick = openGallery; $('gsearch').onclick = () => focusSearch();
+$('gclear').onclick = () => {
+  $('q').value = $('ftype').value = $('fcat').value = ''; $('fmine').checked = $('ffav').checked = false; Object.assign(filt, { type: '', cat: '', mine: false, fav: false });
+  $('q').dispatchEvent(new Event('input')); renderList();   // input：让搜索框的防抖也知道词清空了，不然再粘贴同一个词会被当成没变
+};
 document.querySelectorAll('#hint .eg').forEach(b => b.onclick = () => focusSearch(b.textContent));
 // 点了下载之后的提示条：页面拿不到下载的文件，得让用户选回来；手机上没有拖拽，这一步尤其需要指路
 function askPick(id) {

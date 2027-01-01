@@ -691,4 +691,4 @@ async function setMode(m) {
   }
   renderList(); writeLink(); syncView();
 }
-document.querySelectorAll('.mode button').forEach(b => b.onclick = () => { if (b.dataset.m === 'gallery') return showGallery(true); showGallery(false); setMode(b.dataset.m); });
+document.querySelectorAll('.mode button').forEach(b => b.onclick = () => { if (b.dataset.m === 'gallery') return openGallery(); showGallery(false); setMode(b.dataset.m); });
