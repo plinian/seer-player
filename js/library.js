@@ -331,7 +331,7 @@ function peek(id) {
   $('title').textContent = `资料 ${id} ${petName(id) || ''}`; // 新开一格历史并记下连开了几只：浏览器后退是回上一只或收起资料，而不是离开网站。
   // 对战时地址留给双方的队伍：只在打开时压一格、地址不变，也不把这只记成「导入后自动打开」
   if (keep ? !was : location.hash !== '#' + id) history.pushState({ peek: (history.state?.peek || 0) + 1 }, '', keep ? location.href : '#' + id);
-  if (!keep) link = readLink();   // 地址带上这只：能分享给别人，导入后也会自动打开
+  if (!keep && !grabbing.has(id)) link = readLink();   // 地址带上这只：能分享给别人，导入后也会自动打开。正在取回的除外：打不打开由 grab 决定，说明文字晚到重画时别再设回来
   const sk = DATA.skins[id], tkeys = (DATA.types[pi.type] || []).slice(1), head = el('header'), tags = el('p', 'tags'), x = Object.assign(el('button', 'x', '×'), { title: '关闭（Esc）', onclick: shutPeek });
   (typeName(pi.type) || '').split(' ').filter(Boolean).forEach((t, i) => { const e = el('i', 't', t); e.style.background = TYPE_COLOR[tkeys[i]] || ''; tags.appendChild(e); });
   for (const t of petMarks(id)) tags.appendChild(el('i', '', t));
