@@ -164,7 +164,7 @@ async function headPump() {
     const el = e, n = headPack.size, got = headOf(el._id).then(src => { if (src) { el.firstChild.src = src; headIO.unobserve(el); } });
     await headIndex; if (headPack.size === n) continue;   // 排在 headOf 里同一个等待后面：到这里它已经决定了要不要开新的一包
     flying.add(got); got.then(() => flying.delete(got));
-    if (headPack.size > 20) await sleep(3000); else if (flying.size >= 4) await Promise.race(flying);
+    if (headPack.size >= 20) await sleep(3000); else if (flying.size >= 4) await Promise.race(flying);
   }
   headBusy = false;
 }
