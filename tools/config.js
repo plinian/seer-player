@@ -1,5 +1,6 @@
 // 从赛尔号配置包里提取精灵（含进化关系）、皮肤、技能（含先制等级）、技能效果、魂印、属性、克制关系和精灵分类，生成播放器内置的数据文件 data.js 和 data-moves.js
-// 用法：node tools/config.js <pgame_configs_bytes 资源包> <输出目录> [配置版本号，写进 data.js 开头，定时任务靠它判断要不要更新]
+// 用法：node tools/config.js <pgame_configs_bytes 资源包> <输出目录> [配置版本号，写进 data.js 开头，定时任务靠它判断要不要更新] [--text]
+// 带 --text 时另外写出 text.js（技能效果、异常状态和魂印的说明文字）。那是游戏文案，只供自己在本地用，不要提交
 //
 // 配置表是游戏自定义的二进制格式，没有字段说明。小表（属性、克制）按结构完整解析；
 // 大表（精灵、技能）字段太多，这里靠每条记录里相对位置固定的几段来定位，提取结果会和表头的记录总数核对：
@@ -9,7 +10,7 @@
 //   pet_skin：[u32 皮肤 ID][u32][u32 原精灵 ID][名称]，皮肤的对战动画包编号是 1400000 + 皮肤 ID
 const fs = require('fs'), path = require('path');
 const U = require('../unity.js');
-const [src, out, version] = process.argv.slice(2);
+const args = process.argv.slice(2), withText = args.includes('--text'), [src, out, version] = args.filter(a => a !== '--text');
 if (!src || !out) { console.error('用法：node tools/config.js <pgame_configs_bytes> <输出目录>'); process.exit(1); }
 
 const utf8 = new TextDecoder('utf-8', { fatal: true });
@@ -294,9 +295,9 @@ fs.writeFileSync(path.join(out, 'skins.tsv'), tsv(k.rows, ['id', 'name', 'pet'])
 // data-moves.js 是技能相关的，占了总量的八成多，页面画出来以后才在后台加载：
 //   moves：ID → [名称, 类别(0 物理 1 特殊 2 属性), 威力, PP, 属性, 命中, 效果 ID 列表, 效果参数列表]（没有效果的技能省略后两项）
 //   pri  ：技能 ID → 先制等级（只收不为 0 的）
-//   fx   ：效果 ID → [参数个数, 分类标签]。效果的说明文字单独放在 text.js 里，页面要用时才加载
+//   fx   ：效果 ID → [参数个数, 分类标签]。效果的说明文字不写进来（见 --text）
 //   learn：精灵 ID → [可学技能 ID（按学会等级从低到高，第五技能在最后）, 隐藏技能 ID（没有则省略）]
-//   soul ：有魂印的精灵 ID → 魂印的词条 ID 列表（按说明的关键字归纳的；说明文字同样在 text.js）；tags：词条 ID → 名称
+//   soul ：有魂印的精灵 ID → 魂印的词条 ID 列表（按说明的关键字归纳的；说明文字同样不写进来）；tags：词条 ID → 名称
 const data = {
   pets: Object.fromEntries(m.rows.map(r => [r.id, [r.name, r.type || 0, r.hp, r.atk, r.def, r.spa ?? r.atk, r.spd ?? r.def, r.spe ?? 0]])),
   skins: Object.fromEntries(k.rows.map(r => [r.id, [r.name, r.pet]])),
@@ -316,7 +317,8 @@ const more = {
 const head = `// 由 tools/config.js 从游戏配置表生成${version ? `（版本 ${version}）` : ''}，请勿手改\n`;
 fs.writeFileSync(path.join(out, 'data.js'), `${head}window.SEER_DATA = ${JSON.stringify(data)};\n`);
 fs.writeFileSync(path.join(out, 'data-moves.js'), `${head}window.SEER_MOVES = ${JSON.stringify(more)};\n`);
-// text.js：技能效果的说明模板、异常状态说明和魂印说明。打开技能面板或进入对战时才加载
-const text = { fx: fxText, status: Object.fromEntries(status.rows.map(x => [x.name, x.desc])), soul: Object.fromEntries(Object.entries(soul).map(([pet, x]) => [pet, x.desc])) };
-fs.writeFileSync(path.join(out, 'text.js'), `${head}window.SEER_TEXT = ${JSON.stringify(text)};\n`);
+if (withText) {
+  const text = { fx: fxText, status: Object.fromEntries(status.rows.map(x => [x.name, x.desc])), soul: Object.fromEntries(Object.entries(soul).map(([pet, x]) => [pet, x.desc])) };
+  fs.writeFileSync(path.join(out, 'text.js'), `${head}window.SEER_TEXT = ${JSON.stringify(text)};\n`);
+}
 console.log(`已写入 ${out}，data-moves.js 收录技能 ${Object.keys(more.moves).length} 个`);
