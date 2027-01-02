@@ -93,19 +93,18 @@ function removeItem(x) {
 }
 function getRow(id) {   // 还没导入的一行：官方地址的下载链接
   const mb = (HASH.pets[id][1] / 1048576).toFixed(1) + ' MB', a = document.createElement('a'); a.className = 'item get'; a.href = petUrl(id); a.target = '_blank'; a.rel = 'noopener noreferrer'; a.download = '';
-  a.title = `${petName(id) || id}\n点这一行看资料；` + (relay ? `点「播放」从官方取回这一只的动画（${mb}）并打开，旁边的箭头是下载资源包` : `点「下载」从官方地址下载这一只的资源包（${mb}），文件名是 ${HASH.pets[id][0]}`);
-  a.innerHTML = `<i></i><span></span>${relay ? `<u title="下载这一只的资源包（${mb}）">${DL}</u>` : ''}<b>${relay ? PLAY : DL}</b>`; a.lastChild.append(relay ? '' : '下载'); if (relay) { a.lastChild.dataset.grab = id; grabShow(a.lastChild, id); }   // 能转发时「播放」旁边留着下载：转发被官方拦了也还有路
+  a.title = `${petName(id) || id}\n点这一行看资料；点「下载」从官方地址下载这一只的资源包（${mb}），文件名是 ${HASH.pets[id][0]}`;
+  a.innerHTML = `<i></i><span></span><b>${DL}下载</b>`;
   a.firstChild.style.background = typeColor(petInfo(id)?.type) || ''; rowText(a.children[1], id, mb);
   a.addEventListener('click', ev => {
-    if (ev.target.closest('u') || !relay && a.lastChild.contains(ev.target)) return askPick(id);   // 点「下载」不拦，浏览器照常下载，只顺手提示下一步
-    if (!a.lastChild.contains(ev.target)) { ev.preventDefault(); return peek(id); }   // 点行上别处先看资料
-    ev.preventDefault(); grab(id);
+    if (a.lastChild.contains(ev.target)) return askPick(id);   // 点「下载」不拦，浏览器照常下载，只顺手提示下一步
+    ev.preventDefault(); peek(id);   // 点行上别处先看资料
   });
   return a;
 }
 function renderList() {
   const L = $('list'), top = L.scrollTop, q = $('q').value.trim(), hit = matcher(q), on = id => hit(id) && (!filt.type || typeHas(id, filt.type)) && (!filt.cat || catHas(id, filt.cat));
-  L.innerHTML = ''; document.body.classList.toggle('nohash', !HASH); document.body.classList.toggle('relay', relay);
+  L.innerHTML = ''; document.body.classList.toggle('nohash', !HASH);
   const rows = []; let count = 0;   // 先排好要画的行，再分批画：几千行一次全画出来会卡
   const head = t => rows.push(() => Object.assign(document.createElement('h3'), { textContent: t }));
   // 皮肤排在原精灵后面，原精灵也在这一组里时缩进显示
@@ -130,11 +129,11 @@ function renderList() {
     const plain = !q && !filt.type;
     const found = downloadIndex().filter(e => !library.has('pet:' + e.id) && hit(e.id) && (!filt.type || e.types.includes(filt.type)) && (!filt.cat || catHas(e.id, filt.cat)) && (!filt.fav || favs.has('pet:' + e.id)))
       .sort(plain ? (a, b) => b.main - a.main || b.key - a.key || a.skin - b.skin || a.n - b.n : (a, b) => a.key - b.key || a.skin - b.skin || a.n - b.n).map(e => e.id);
-    if (found.length || !filt.fav) head(`${relay ? '未导入' : '可下载'}（${found.length}）${plain ? ' · 新的在前' : ''}`);
+    if (found.length || !filt.fav) head(`可下载（${found.length}）${plain ? ' · 新的在前' : ''}`);
     const news = HASH.news?.[0];   // 最近一次更新多了哪些，点一下筛出来
     if (plain && !filt.cat && !filt.fav && news && !$('fcat').hidden) rows.push(() => Object.assign(document.createElement('div'), { className: 'hint go', innerHTML: `${newsDate(news.version)}更新，新增 <b>${news.ids.length}</b> 只精灵和皮肤　<b>查看 ›</b>`, onclick: () => { $('fcat').value = news.version; $('fcat').onchange({ target: $('fcat') }); } }));
-    if (plain && !filt.fav && !library.size) rows.push(() => Object.assign(document.createElement('div'), { className: 'hint go m', innerHTML: '全部精灵的大图　<b>打开图鉴 ›</b>', onclick: openGallery }));   // 手机先到精灵库，看不见首屏上的「打开图鉴」
-    if (plain && !filt.fav && !library.size) rows.push(() => Object.assign(document.createElement('div'), { className: 'hint', innerHTML: '点精灵先看资料（属性、种族值、技能、魂印）。看动画：' + (relay ? '点 <b>播放</b>，从官方取回这一只的资源包并打开。' : '点 <b>下载</b> 从官方地址取回资源包，再<span class="d">把下载到的文件拖进页面</span><span class="m">点底部弹出的「选择文件」选中它</span>。') }));
+    if (plain && !filt.fav && !library.size) rows.push(() => Object.assign(document.createElement('div'), { className: 'hint go m', innerHTML: '全部精灵的资料　<b>打开图鉴 ›</b>', onclick: openGallery }));   // 手机先到精灵库，看不见首屏上的「打开图鉴」
+    if (plain && !filt.fav && !library.size) rows.push(() => Object.assign(document.createElement('div'), { className: 'hint', innerHTML: '点精灵先看资料（属性、种族值、技能、魂印）。看动画：点 <b>下载</b> 从官方地址下载资源包，再<span class="d">把下载到的文件拖进页面</span><span class="m">点底部弹出的「选择文件」选中它</span>。' }));
     group(found, getRow);
   }
   const tail = Object.assign(document.createElement('div'), { className: 'empty' }); L.appendChild(tail);
@@ -151,24 +150,10 @@ function renderList() {
   renderGallery();
 }
 
-/* ---------- 图鉴：全部精灵排成大图网格，按编号或种族值排序；搜索和筛选沿用左侧的。已导入的点开看动画，没导入的用官方头像，点开看资料 ---------- */
+/* ---------- 图鉴：全部精灵排成大图网格，按编号或种族值排序；搜索和筛选沿用左侧的。已导入的点开看动画，没导入的点开看资料 ---------- */
 const GSTAT = { total: '总和', hp: '体力', atk: '攻击', def: '防御', spa: '特攻', spd: '特防', spe: '速度' };
 const statOf = (id, k) => { const f = petInfo(id); return !f ? -1 : k === 'total' ? f.hp + f.atk + f.def + f.spa + f.spd + f.spe : f[k] ?? -1; };
 const galleryIO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { galleryIO.unobserve(e.target); thumbQ.push(e.target); thumbPump(); } }), { root: $('gallery'), rootMargin: '300px' });
-// 没导入的卡片用官方头像。一包十只，取一包算一次转发（同一 IP 每分钟有上限，「播放」也要用），所以只取正看着的：前 20 包最多 4 包同时取（够铺满第一屏），之后每 3 秒一包
-const headWant = new Set(); let headBusy = false;
-async function headPump() {
-  if (headBusy) return; headBusy = true; const flying = new Set();
-  for (let e; [e] = headWant, e;) {
-    headWant.delete(e); if (!e.isConnected) continue;
-    const el = e, n = headPack.size, got = headOf(el._id).then(src => { if (src) { el.firstChild.src = src; headIO.unobserve(el); } });
-    await headIndex; if (headPack.size === n) continue;   // 排在 headOf 里同一个等待后面：到这里它已经决定了要不要开新的一包
-    flying.add(got); got.then(() => flying.delete(got));
-    if (headPack.size >= 20) await sleep(3000); else if (flying.size >= 4) await Promise.race(flying);
-  }
-  headBusy = false;
-}
-const headIO = new IntersectionObserver(es => { for (const e of es) headWant[e.isIntersecting ? 'add' : 'delete'](e.target); headPump(); }, { root: $('gallery') });
 let galleryMore = null, galleryTop = 0, galleryOf = '';   // 收起时的滚动位置（藏起来浏览器就忘了）；上次是按什么条件画的，条件没变就回到原来的位置
 $('gallery').onscroll = e => { const G = e.currentTarget; if (galleryMore && G.scrollTop + G.clientHeight > G.scrollHeight - 500) galleryMore(); };
 try { const v = localStorage.getItem('seer-gsort'); if (v && [...$('gsort').options].some(o => o.value === v)) $('gsort').value = v; } catch (e) {}
@@ -181,7 +166,7 @@ function galleryCard(id, key) {
   e.children[1].textContent = petName(id) || id; e.children[2].textContent = [DATA.skins[id] ? '皮肤' : '#' + id, typeName(petInfo(id)?.type), ...petMarks(id)].filter(Boolean).join(' · ');
   if (v >= 0) e.lastChild.textContent = (byStat && key !== 'total' ? GSTAT[key] + ' ' : '') + v;   // 右上角：按哪项排序就显示哪项，否则显示总和
   e.title = label(it); e._id = id;
-  if (!x) { if (relay) headIO.observe(e); e.onclick = () => peek(id); return e; }
+  if (!x) { e.onclick = () => peek(id); return e; }
   e._item = x; if (useThumb(x)) e.firstChild.src = x.thumb; else galleryIO.observe(e);
   e.onclick = async () => { showGallery(false); if (state.mode !== 'view') await setMode('view'); link = null; open(x); };
   return e;
@@ -195,7 +180,7 @@ function renderGallery() {
   const items = [...mine, ...rest].filter(id => hit(id) && (!filt.type || typeHas(id, filt.type)) && (!filt.cat || catHas(id, filt.cat)) && (!filt.fav || favs.has('pet:' + id)));
   const byId = (a, b) => petKey(a) - petKey(b) || !!DATA.skins[a] - !!DATA.skins[b] || a - b;   // 皮肤跟在原精灵后面
   items.sort(key === 'id' ? byId : key === 'new' ? (a, b) => petKey(b) - petKey(a) || byId(a, b) : (a, b) => statOf(b, key) - statOf(a, key) || byId(a, b));
-  headIO.disconnect(); headWant.clear(); G.innerHTML = ''; $('gcount').textContent = `${items.length} 只` + (mine.length ? ` · 已导入 ${mine.length} 只` : '');
+  G.innerHTML = ''; $('gcount').textContent = `${items.length} 只` + (mine.length ? ` · 已导入 ${mine.length} 只` : '');
   $('gempty').hidden = items.length > 0;
   const on = !!(q || filt.type || filt.cat || filt.mine || filt.fav); $('gsearch').textContent = on ? '筛选中' : '搜索'; $('gsearch').classList.toggle('on', on);   // 手机上图鉴和搜索框不在同一页，在这里告诉人正筛着
   let n = 0;
@@ -213,6 +198,7 @@ function showGallery(v) {
   else idleTitle();
   writeLink();
 }
+const tabNow = () => document.body.classList.contains('tab-list') ? 'list' : 'play';
 // 点按钮进图鉴：先压一格历史，后退是回到进来之前（连同当时的页签），而不是离开网站。开着资料时它已经压过一格
 function openGallery() {
   if (!state.gallery && !state.peek) { history.replaceState({ ...history.state, tab: tabNow() }, ''); history.pushState(null, ''); }
@@ -231,33 +217,8 @@ document.querySelectorAll('#hint .eg').forEach(b => b.onclick = () => focusSearc
 function askPick(id) {
   toast(`「${petName(id) || id}」下载好后，${mobile.matches ? '点右边选中它' : '把它拖进页面，或点右边选中它'}`, [{ label: '选择文件', fn: () => $('files').click() }]);
 }
-// 「播放」：经本站转发取回官方资源包，当作刚导入的文件存进浏览器。取不到就给官方的下载链接，和没有转发时一样
-let GRAB_IDLE = 15000;   // 这么久没收到新数据就当连接卡死，中断并给下载链接。按「没有新数据」算而不是总时长，慢网不受影响
-const grabShow = (e, id) => { const t = grabbing.get(id); e.classList.toggle('busy', t != null); e.lastChild.textContent = t != null ? `取回中 ${t}%` : '播放'; return e; };   // 行里和资料面板里的按钮共用，取回时一起显示进度
-const grabSay = (id, t) => { t == null ? grabbing.delete(id) : grabbing.set(id, t); document.querySelectorAll(`[data-grab="${id}"]`).forEach(e => grabShow(e, id)); };
-// 打开刚取回的这只。预览时先压一格历史：浏览器后退是回到点「播放」之前（手机上回到当时的页签，记在退回去的那一格上），而不是离开网站。资料面板开着时它已经压过一格
-const tabNow = () => document.body.classList.contains('tab-list') ? 'list' : 'play';
-const openGrabbed = (x, tab = tabNow()) => { if (state.mode === 'view' && !state.peek) { history.replaceState({ ...history.state, tab }, ''); history.pushState(null, ''); } showGallery(false); link = null; if (state.mode !== 'view' || state.cur !== x) open(x); };   // 导入时已经顺手打开了（之前什么都没在放）就不再开一遍
-async function grab(id) {
-  if (grabbing.has(id)) return;
-  const [hash, size] = HASH.pets[id], name = petName(id) || id, ac = new AbortController(); let status = 0, idle;
-  const where = () => [state.peek, state.cur && keyOf(state.cur), state.mode, !!state.gallery, !!state.show].join(), at = where(), tab = tabNow(), alive = () => { clearTimeout(idle); idle = setTimeout(() => ac.abort(), GRAB_IDLE); };
-  grabSay(id, 0); alive(); $('toast').hidden = true;   // 上一次失败的提示先收掉
-  try {
-    const r = await fetch('pkg/' + hash, { signal: ac.signal }); status = r.status; if (!r.ok) throw new Error(status);
-    const parts = []; let n = 0;
-    for (const rd = r.body.getReader(); ;) { const { done, value } = await rd.read(); if (done) break; alive(); parts.push(value); grabSay(id, Math.min(99, (n += value.length) / size * 100 | 0)); }
-    clearTimeout(idle); if (link?.key === 'pet:' + id) link = null;   // 打不打开由下面决定，不走「地址里那只导入后自动打开」
-    const stay = where() === at; await addFiles([new File(parts, hash)], false, false, [], false);
-    const x = library.get('pet:' + id); if (!x) throw new Error('取回的不是资源包');
-    if (stay) openGrabbed(x, tab);   // 还停在点「播放」的地方：直接打开。取回期间去看别的了：只存好，说一声，不打断
-    else toast(`「${name}」取好了`, [{ label: '打开', fn: () => { $('toast').hidden = true; openGrabbed(x); } }]);
-  } catch (e) {
-    if ([403, 404, 405].includes(status)) relay = false;   // 这里没有转发这一层，或者这个浏览器带不上转发要认的请求头（403）：之后照旧只给下载
-    toast(status === 429 ? `取得太快了，过一分钟再点「播放」；也可以直接下载「${name}」的资源包` : `没能直接取回「${name}」的动画，可以从官方地址下载它的资源包`, [{ label: '下载', fn: () => { Object.assign(document.createElement('a'), { href: petUrl(id), target: '_blank', rel: 'noopener noreferrer', download: '' }).click(); askPick(id); } }]);
-  }
-  clearTimeout(idle); grabSay(id); if (!relay) { renderList(); if (state.peek) peek(state.peek); }
-}
+// 资料面板里点「看动画」：打开已导入的这只
+const openHave = x => { showGallery(false); link = null; if (state.mode !== 'view' || state.cur !== x) open(x); };
 // 页面底部的提示条：一句话加几个按钮
 function toast(text, acts = []) {
   const t = $('toast'); t.innerHTML = '<span></span>'; t.firstChild.textContent = text;

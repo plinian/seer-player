@@ -4,6 +4,7 @@ _samples/
 .claude/
 .DS_Store
 manifest/
+text.js
 downloads/
 .idea
 .wrangler/

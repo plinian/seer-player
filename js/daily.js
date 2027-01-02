@@ -38,15 +38,13 @@ function dailyRender() {
   const n = daily.tries.length, over = dailyOver(), ans = dailyId(daily.no), no = daily.no, hint = $('dhint'), rows = $('drows');
   dailyBar(); $('dailyno').textContent = `第 ${no} 期 · ${over ? '每天 0 点换题' : `还能猜 ${DAILY_MAX - n} 次`}`;
   $('dq').value = ''; $('dq').hidden = over; $('dlist').replaceChildren(); hint.replaceChildren(); hint.className = over ? 'over' : '';
-  const face = () => { const img = Object.assign(el('img'), { alt: '', src: BLANK }); headOf(ans).then(src => src ? img.src = src : img.remove()); return img; };
   if (over) {
     const box = el('div'), act = el('p'), s = dailyStreak();
     const see = Object.assign(el('button', 'pri', '看它的资料和动画'), { onclick: () => { $('daily').hidden = true; peek(ans); } });
     const copy = Object.assign(el('button', '', '复制战绩'), { onclick: () => navigator.clipboard?.writeText(dailyText()).then(() => toast('战绩复制好了，发给朋友比一比（里面没有答案）'), () => toast('浏览器不让复制')) ?? toast('浏览器不让复制') });
-    act.append(see, copy); box.append(el('b', '', petName(ans)), el('span', '', dailyWon() ? `第 ${n} 次猜中` + (s > 1 ? `，已经连续 ${s} 天` : '') : `没猜中，答案是 #${ans}`), act); hint.append(relay ? face() : '', box);
-  } else if (n >= 4) {   // 猜错四次给模糊的头像，每错一次清楚一点，六次再给第一个字；没有转发就没有头像，直接给字。头像是满幅带背景的，做不了剪影
-    const img = relay && face(); if (img) { img.style.filter = `blur(${[11, 8, 5, 3][n - 4]}px)`; hint.append(img); }
-    hint.append(el('span', '', !relay || n >= 6 ? `名字 ${petName(ans).length} 个字，第一个字是「${petName(ans)[0]}」` : '这是它的头像，每错一次清楚一点。错满六次，再告诉你名字的第一个字'));
+    act.append(see, copy); box.append(el('b', '', petName(ans)), el('span', '', dailyWon() ? `第 ${n} 次猜中` + (s > 1 ? `，已经连续 ${s} 天` : '') : `没猜中，答案是 #${ans}`), act); hint.append(box);
+  } else if (n >= 4) {   // 猜错四次给名字的第一个字
+    hint.append(el('span', '', `名字 ${petName(ans).length} 个字，第一个字是「${petName(ans)[0]}」`));
   } else {
     const box = el('div'); box.append(el('span', '', n ? '绿色是一样，黄色是接近，箭头指向答案的方向。不认识也没关系，可以直接打编号' : '每天一只早期精灵的最终形态。随便猜一只开始，按提示往答案靠'));
     if (!n) { const first = el('p'); for (const id of DAILY_FIRST) first.append(Object.assign(el('button', '', petName(id)), { onclick: () => dailyGuess(id) })); box.append(first); }
