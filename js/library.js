@@ -92,7 +92,7 @@ const moveSeq = (seqs, m) => { const k = seqs.indexOf('moves_' + m.id); return k
 // 预览里的技能列表：最上面是魂印（词条，本地有说明文字时带上说明），然后第五技能在前，其余按学会顺序从新到旧；点一下播放对应动画
 const movesOf = info => (info ? [...info.hidden, ...info.moves.slice().reverse().filter(id => !info.hidden.includes(id))] : []).map(id => { const m = moveInfo(id); return m && { ...m, hidden: info.hidden.includes(id) }; }).filter(Boolean);
 const moveSub = m => [moveMeta(m), m.acc ? `命中 ${m.acc}` : '', `PP ${m.pp}`, priText(m)].filter(Boolean).join(' · ');
-const soulBox = soul => { const s = Object.assign(document.createElement('section'), { className: 'soul' }); s.append(Object.assign(document.createElement('b'), { textContent: '魂印' }), chips(soul.tags), Object.assign(document.createElement('p'), { textContent: soul.text || '暂无魂印的说明文字，只列出词条' })); return s; };
+const soulBox = soul => { const s = Object.assign(document.createElement('section'), { className: 'soul' }); s.append(Object.assign(document.createElement('b'), { textContent: '魂印' }), chips(soul.tags), Object.assign(document.createElement('p'), { textContent: soul.text || '这里只列词条，对战里不生效' })); return s; };
 function renderMoves(info, soul) {
   const box = $('moves'), list = box.lastChild, ms = movesOf(info); list.innerHTML = '';
   box.querySelector('small').textContent = ms.length ? `${ms.length} 个，点击播放动画` : '';

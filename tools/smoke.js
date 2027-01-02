@@ -188,6 +188,7 @@ async function inPage(petIds, only) {
       await setMode('battle'); for (const [id, i] of petIds.map((id, i) => [id, i])) { const x = library.get('pet:' + id); await prepare(x); battle.assign(x, i); }
       await until(() => battle.sides.every(s => s.p) && !battle.busy, 12000);
       check('没有说明文字也能对战：魂印只列词条，不生效', !!window.SEER_TEXT || battle.sides.every(s => !s.soul.length && (!soulOf(s.item.id) || !soulOf(s.item.id).text)));
+      check('没有说明文字时，魂印牌直接写不生效', !!window.SEER_TEXT || [...document.querySelectorAll('.stg .soul')].map(e => e.textContent).join() === battle.sides.filter(s => soulOf(s.item.id)).map(() => '魂印不生效').join(), document.querySelectorAll('.stg .soul').length);
       check('双方上场', battle.sides.every(s => s.p && s.hp === s.max && s.skills.length), battle.sides.map(s => `${s.hp}/${s.max} 技能 ${s.skills.length}`));
       check('血条和技能卡', document.querySelectorAll('.hp b')[0].textContent.includes(petName(petIds[0])) && document.querySelectorAll('.skills .skill').length >= 2, document.querySelectorAll('.skills .skill').length);
       const k = battle.sides[0].skills.findIndex(s => s.cat !== 2 && s.power); $('free').checked = true; $('free').onchange({ target: $('free') });
