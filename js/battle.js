@@ -556,7 +556,7 @@ const battle = {
       let stg = el.querySelector('.stg'); if (!stg) el.querySelector('div').appendChild(stg = Object.assign(document.createElement('p'), { className: 'stg' }));   // 能力等级
       stg.innerHTML = ''; s.stage.forEach((v, k) => { if (v) stg.appendChild(Object.assign(document.createElement('span'), { className: v > 0 ? '' : 'down', textContent: `${STAT_S[k]}${v > 0 ? '+' : ''}${v}` })); });
       const chip = (cls, tx) => stg.appendChild(Object.assign(document.createElement('span'), { className: cls, textContent: tx })), B = s.buffs;   // 异常和持续效果，后面的数字是剩余回合
-      const soul = s.item && soulOf(s.item.id); if (soul) chip('soul', s.soul.length ? `魂印 ${s.soul.length}` : '魂印').title = [soul.tags.join(' · '), soul.text, s.soul.length ? `对战里模拟了这 ${s.soul.length} 句，其余的不生效：\n${s.soul.map(soulNote).join('\n')}` : '（这只的魂印没有能在对战里模拟的句子）'].filter(Boolean).join('\n');
+      const soul = s.item && soulOf(s.item.id); if (soul) chip('soul', s.soul.length ? `魂印 ${s.soul.length}` : '魂印').title = [soul.tags.join(' · '), soul.text, s.soul.length ? `对战里模拟了这 ${s.soul.length} 句，其余的不生效：\n${s.soul.map(soulNote).join('\n')}` : soul.text ? '（这只的魂印没有能在对战里模拟的句子）' : '（没有说明文字，魂印在对战里不生效）'].filter(Boolean).join('\n');
       if (s.shield) chip('', `护盾 ${s.shield}`);
       if (s.status) chip('down', `${s.status.name} ${s.status.turns}`);
       [[B.pri, `先制+${B.priLv}`], [B.immune, B.reflect ? '免疫反弹' : '免疫异常'], [B.noDown, '免疫弱化'], [B.crit, '必暴'], [B.regen, '回复']].forEach(([n, name]) => n > 0 && chip('', `${name} ${n}`));

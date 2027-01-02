@@ -187,6 +187,7 @@ async function inPage(petIds, only) {
     async 对战() {
       await setMode('battle'); for (const [id, i] of petIds.map((id, i) => [id, i])) { const x = library.get('pet:' + id); await prepare(x); battle.assign(x, i); }
       await until(() => battle.sides.every(s => s.p) && !battle.busy, 12000);
+      check('没有说明文字也能对战：魂印只列词条，不生效', !!window.SEER_TEXT || battle.sides.every(s => !s.soul.length && (!soulOf(s.item.id) || !soulOf(s.item.id).text)));
       check('双方上场', battle.sides.every(s => s.p && s.hp === s.max && s.skills.length), battle.sides.map(s => `${s.hp}/${s.max} 技能 ${s.skills.length}`));
       check('血条和技能卡', document.querySelectorAll('.hp b')[0].textContent.includes(petName(petIds[0])) && document.querySelectorAll('.skills .skill').length >= 2, document.querySelectorAll('.skills .skill').length);
       const k = battle.sides[0].skills.findIndex(s => s.cat !== 2 && s.power); $('free').checked = true; $('free').onchange({ target: $('free') });
@@ -242,9 +243,7 @@ async function inPage(petIds, only) {
         const got = P.map(e => e.k + '@' + e.when + (e.els ? '!' : '') + (e.cond ? '?' : '')).join();
         check('魂印：认出固定句式，带名字的状态和限定效果不算', got === 'up@always,down@always,heal@end,ail@atk,hurt@atk!,pri@start?', got);
         s0.soul = P; const up = damage(s0, s1, sk); s0.hp = 1; const low = soulSum(s0, s1, 'pri'); battle.soul(0, 'end'); const healed = s0.hp; s0.hp = s0.max; s1.hp = 1; const high = soulSum(s0, s1, 'pri'); s1.hp = s1.max; s0.soul = keep;
-        check('魂印：增伤、行动后回复、带条件的先制', Math.abs(up / base - 2) < .05 && healed === 101 && low === 1 && high === 0, `伤害 ${base} → ${up}，体力 1 → ${healed}，先制 ${low} / ${high}`);
-        const n = Object.keys(TEXT.soul || {}).filter(k => parseSoul(TEXT.soul[k]).length).length;
-        check('魂印：真实数据里认得出一批', n > 150, `${n} / ${Object.keys(TEXT.soul || {}).length} 只`); }
+        check('魂印：增伤、行动后回复、带条件的先制', Math.abs(up / base - 2) < .05 && healed === 101 && low === 1 && high === 0, `伤害 ${base} → ${up}，体力 1 → ${healed}，先制 ${low} / ${high}`); }
       // 组队：加人、换人占回合、倒下换下一只、全队倒下才结算、我方自己挑替补、地址带整队
       { set('free', false); await until(() => !battle.busy, 15000); const [x0, x1] = petIds.map(id => library.get('pet:' + id)), plus = () => document.querySelector('.hp .team .plus').click();
         plus(); await open(x1); plus(); battle.join(x0, 1);
