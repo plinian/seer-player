@@ -6,4 +6,4 @@ wrangler.jsonc
 node_modules
 tools
 .wrangler
-worker.mjs
+text.js

@@ -1,14 +1,14 @@
 // 冒烟测试：用无头 Chrome 把页面真的跑一遍 —— 导入两只精灵，过一遍预览、导出、筛选、对战和各个玩法，有一项不对就以非零状态退出。
 // 用法：node tools/smoke.js [只跑名字里含这段文字的检查]      需要 Node 22+ 和 Chrome（路径可以用环境变量 CHROME 指定）
-// 精灵资源包本地 downloads/pets/ 里有就用，没有则按 hashes.js 从官方地址下载到系统临时目录，官方连不上时改从线上的转发取（仓库不带素材）
+// 精灵资源包本地 downloads/pets/ 里有就用，没有则按 hashes.js 从官方地址下载到系统临时目录，官方连不上时多试几次（仓库不带素材）
 const fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), { spawn } = require('child_process');
 const ROOT = path.join(__dirname, '..'), PETS = [70, 3437], BASE = 'https://newseer.61.com/Assets/WebGL/', only = process.argv[2] || '';
 const CHROME = process.env.CHROME || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium-browser', '/usr/bin/chromium'].find(p => fs.existsSync(p));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-// 取一个官方的包。官方地址从 GitHub 的机器上时常连不上：试三次，还不行就改从线上的转发取（同一份文件，带上页面请求自带的那个头）
-const net = fetch, get = async (url, headers) => { const r = await net(url, { headers }); if (!r.ok) throw new Error(`下载失败 ${r.status}：${url}`); return Buffer.from(await r.arrayBuffer()); };
+// 取一个官方的包。官方地址从 GitHub 的机器上时常连不上：试三次
+const net = fetch, get = async url => { const r = await net(url); if (!r.ok) throw new Error(`下载失败 ${r.status}：${url}`); return Buffer.from(await r.arrayBuffer()); };
 const retry = async (fn, n = 3) => { for (let i = 1; ; i++) try { return await fn(); } catch (e) { if (i >= n) throw e; await sleep(5000 * i); } };
-const download = (pkg, hash) => retry(() => get(`${BASE}${pkg}/${hash}`)).catch(() => get(`https://seer.erupt.xyz/pkg/${pkg === 'DefaultPackage' ? 'head/' : ''}${hash}`, { 'sec-fetch-site': 'same-origin' }));
+const download = (pkg, hash) => retry(() => get(`${BASE}${pkg}/${hash}`));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 
 // 下面这个函数在页面里执行。check(名称, 是否通过, 说明) 记一条结果；页面里的顶层变量（state、library、battle…）可以直接用
@@ -110,8 +110,8 @@ async function inPage(petIds, only) {
       check('每日一猜：猜错给出六列提示，箭头指向答案', daily.tries.length === 1 && document.querySelectorAll('#drows > div:not(.h) > i').length === 6 && m[1][2] === (d > 0 ? '↑' : '↓') && dailyMarks(ans).every(x => x[1] === 'hit' && !x[2]), JSON.stringify(m));
       type(wrong[0]); check('每日一猜：猜过的不再列出来', ![...$('dlist').querySelectorAll('small')].some(e => e.textContent.startsWith('#' + wrong[0] + ' ')));
       for (const id of wrong.slice(1, 4)) pick(id);
-      check('每日一猜：错四次出模糊的头像', await until(() => $('dhint').querySelector('img')?.naturalWidth === 200, 30000) && getComputedStyle($('dhint').querySelector('img')).filter === 'blur(11px)', $('dhint').innerHTML.slice(0, 80));
-      pick(wrong[4]); pick(wrong[5]); check('每日一猜：错六次给第一个字', $('dhint').textContent.includes(`「${petName(ans)[0]}」`), $('dhint').textContent);
+      check('每日一猜：错四次给第一个字', $('dhint').textContent.includes(`「${petName(ans)[0]}」`), $('dhint').textContent);
+      pick(wrong[4]); pick(wrong[5]);
       pick(ans); check('每日一猜：猜中，记进度，战绩里没有答案', dailyWon() && $('dq').hidden && $('dhint').textContent.includes('第 7 次猜中') && JSON.parse(localStorage.getItem(DAILY_KEY)).streak === 1 && dailyText().split('\n').length === 9 && !dailyText().includes(petName(ans)), dailyText());
       at(2); dailyBar(); check('每日一猜：第二天换题，连续天数还在', daily.no === 2 && !daily.tries.length && $('dailybar').textContent.includes('连续 1 天') && dailyId(2) !== ans, $('dailybar').textContent);
       dailyGuess(dailyId(2)); check('每日一猜：第二天又猜中，连续 2 天', daily.streak === 2 && $('dhint').textContent.includes('连续 2 天'), $('dhint').textContent);
@@ -124,14 +124,11 @@ async function inPage(petIds, only) {
       history.replaceState(null, '', '#daily'); await followLink(); const direct = !D.hidden; $('dailyx').click(); check('每日一猜：从链接直接进来也能关掉，留在站内', direct && D.hidden && location.hash !== '#daily', location.hash);
       Date.now = now; keep ? localStorage.setItem(DAILY_KEY, keep) : localStorage.removeItem(DAILY_KEY); history.replaceState(null, '', hash || location.pathname);
     },
-    async 图鉴() {   // 没导入的也在里面：头像只取看得见的，点开看资料，后退回到原来的位置
-      const G = $('gallery'), hash = location.hash, real = headOf, asked = [], cards = () => [...document.querySelectorAll('.gcard')], sort = v => { $('gsort').value = v; $('gsort').onchange({ target: $('gsort') }); };
-      headOf = async id => { asked.push(id); return BLANK + '#' + id; };
+    async 图鉴() {   // 没导入的也在里面：点开看资料，后退回到原来的位置
+      const G = $('gallery'), hash = location.hash, cards = () => [...document.querySelectorAll('.gcard')], sort = v => { $('gsort').value = v; $('gsort').onchange({ target: $('gsort') }); };
       const was = $('gsort').value; showGallery(true); sort('new');
       const all = parseInt($('gcount').textContent), fresh = cards().find(c => !c._item);
       check('图鉴：没导入的精灵也列出来，已导入的另外报数', all > 4000 && !!fresh && $('gcount').textContent.includes(`已导入 ${petIds.length} 只`), $('gcount').textContent);
-      await until(() => asked.length); await sleep(300);
-      check('图鉴：头像只取看得见的那几张', asked.length > 0 && asked.length < cards().length && fresh.firstChild.src.endsWith('#' + fresh._id), `${asked.length} / ${cards().length}`);
       sort('total'); const v = cards().map(c => statOf(c._id, 'total'));
       check('图鉴：按种族值排从高到低，没导入的皮肤不重复占位', v.every((x, i) => !i || v[i - 1] >= x) && !cards().some(c => !c._item && DATA.skins[c._id]), v.slice(0, 5));
       G.scrollTop = 3000; await sleep(300); const top = G.scrollTop, c = cards().find(c => !c._item && c.offsetTop > top); c.click();
@@ -147,7 +144,7 @@ async function inPage(petIds, only) {
       showGallery(false); history.replaceState(null, '', hash || location.pathname); setTab('play'); let pushed = 0; history.pushState = function (...a) { pushed++; return History.prototype.pushState.apply(this, a); }; document.querySelector('.mode [data-m=gallery]').click(); delete history.pushState;
       const inDex = state.gallery && pushed === 1; history.back(); await until(() => !state.gallery);
       check('图鉴：打开后按后退，留在站内，回到打开之前', inDex && !state.gallery && location.hash === hash && !document.body.classList.contains('tab-list'), `${inDex} ${location.hash}`);
-      headOf = real; sort(was); showGallery(false); history.replaceState(null, '', hash || location.pathname);
+      sort(was); showGallery(false); history.replaceState(null, '', hash || location.pathname);
     },
     async 资料面板() {   // 没导入的精灵：点行看资料，点「下载」才下载
       const cur = state.cur, hash = location.hash, id = Object.keys(HASH.pets).find(k => !library.has('pet:' + k) && petInfo(k)?.hp && movesOf(petInfo(k)).length > 3 && (soulOf(k) || !Object.keys(DATA.soul).length)), P = $('peek');   // 整套跑时前面的「技能数据晚到」会把魂印词条清掉，那时不挑有魂印的
@@ -159,14 +156,11 @@ async function inPage(petIds, only) {
       check('资料面板：种族值、挨打倍率、魂印、技能都有', P.querySelectorAll('.stats div').length === 6 && P.querySelectorAll('.weak b').length > 0 && !!P.querySelector('.soul') === !!soulOf(id) && P.querySelectorAll('.moves .skill').length === movesOf(petInfo(id)).length, `${P.querySelectorAll('.stats div').length} / ${P.querySelectorAll('.weak b').length} / ${P.querySelectorAll('.moves .skill').length}`);
       check('资料面板：有下载入口，地址带上这只', P.querySelector('.get a')?.href === petUrl(id) && location.hash === '#' + id && $('title').textContent.includes(petName(id)), location.hash);
       check('资料面板：技能卡只是看的，点不了', [...P.querySelectorAll('.moves .skill')].every(b => b.disabled) && getComputedStyle(P.querySelector('.moves .skill')).opacity === '1');
-      check('资料面板：名字旁边是官方头像（经本站转发取回）', await until(() => P.querySelector('header .hd')?.naturalWidth === 200, 30000), P.querySelector('header')?.innerHTML.slice(0, 120));
-      { const has = await headIndex, bare = Object.keys(HASH.pets).find(k => !has[k] && petInfo(k)); check('没有头像的精灵：取不到就不显示', bare && await headOf(bare) === null && await headOf(id) === P.querySelector('header .hd').src, bare); }
       dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); check('Esc 关掉资料面板，标题还原', P.hidden && !state.peek && $('title').textContent === state.title, $('title').textContent);
       await until(() => location.hash === hash); check('关掉资料面板：地址回到打开之前，回到精灵库页签', location.hash === hash && P.hidden && document.body.classList.contains('tab-list'), location.hash);
       setTab('list'); click(row.children[1]); const depth = history.state?.peek; history.back(); await until(() => P.hidden);
       check('浏览器后退：收起资料面板，留在站内并回到精灵库页签', depth === 1 && P.hidden && !state.peek && location.hash === hash && document.body.classList.contains('tab-list'), depth + ' ' + location.hash);
       await followLink({ kind: 'pet', id, key: 'pet:' + id }); check('地址指向没导入的精灵：直接出资料', !P.hidden && state.peek === id);
-      link = null; grabbing.set(id, 50); peek(id); const held = link === null; grabbing.delete(id); peek(id); check('取回途中资料重画：不会又记成「导入后自动打开」', held && link?.id === id, `${held} ${link?.id}`);
       render(); check('资料开着：底下的动画不把标题改回去，标题旁的动作按钮收起，焦点在资料上（空格、方向键能滚）', $('title').textContent.startsWith('资料 ' + id) && getComputedStyle($('seqs')).visibility === 'hidden' && document.activeElement === P, `${$('title').textContent} ${getComputedStyle($('seqs')).visibility} ${document.activeElement?.id}`);
       { const z = state.zoom, pan = String(state.pan), ev = t => { const e = new t.constructor(t.type, t); return !P.querySelector('h2').dispatchEvent(e); };   // 底下正放着别的精灵时，资料面板上的滚轮、拖动、空格都归面板
         const wheel = ev(new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true })); P.querySelector('h2').dispatchEvent(new PointerEvent('pointerdown', { pointerId: 7, clientX: 600, clientY: 300, bubbles: true })); $('stage').dispatchEvent(new PointerEvent('pointermove', { pointerId: 7, clientX: 640, clientY: 340, bubbles: true })); $('stage').dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, bubbles: true }));
@@ -183,45 +177,17 @@ async function inPage(petIds, only) {
         info()?.click(); const open2 = !P.hidden; history.back(); await until(() => !history.state?.peek && P.hidden); check('已导入的精灵：资料页按后退也回到原来的动画', open2 && same(), `${open2} ${P.hidden} ${location.hash}`); }
       $('q').value = ''; renderList(); history.replaceState(null, '', hash);
     },
-    async 转发() {   // 没导入的精灵点「播放」：经本站的 /pkg/ 取回官方资源包并打开；取不到给下载链接；没有转发这一层时照旧只给下载
-      const id = String(petIds[0]), other = Object.keys(HASH.pets).find(k => !library.has('pet:' + k) && petInfo(k)), real = fetch;
-      const rowOf = k => { $('q').value = k; renderList(); return [...document.querySelectorAll('#list a.item.get')].find(a => a.href === petUrl(k)); };
-      const click = el => { let pv; document.addEventListener('click', e => { pv = e.defaultPrevented; e.preventDefault(); }, { once: true }); el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); return pv; };
-      removeItem(library.get('pet:' + id)); await until(() => state.cur && state.player && location.hash.startsWith('#' + state.cur.id)); $('toast').hidden = true; let row = rowOf(id);
-      check('没导入的行上是「播放」', relay && row?.lastChild.textContent === '播放' && document.body.classList.contains('relay'), row?.lastChild.textContent);
-      check('「播放」旁边留着下载：点了照常下载并提示下一步', click(row.querySelector('u')) === false && !$('toast').hidden && !library.has('pet:' + id), $('toast').textContent); $('toast').hidden = true;
-      setTab('list'); const prev = location.hash, pv = click(row.lastChild), got = await until(() => library.has('pet:' + id) && state.cur?.id === id && state.player && location.hash === '#' + id, 15000);
-      check('点「播放」：取回、导入并打开，不走浏览器下载', pv === true && got && $('toast').hidden && !grabbing.size && library.get('pet:' + id).file.name === HASH.pets[id][0] && !document.body.classList.contains('tab-list'), `拦住=${pv} 导入=${library.has('pet:' + id)} ${$('toast').textContent}`);
-      history.back(); await until(() => document.body.classList.contains('tab-list') && location.hash === prev); await sleep(300);
-      check('看完按后退：留在站内，回到精灵库，搜索词还在，地址和画面对得上', document.body.classList.contains('tab-list') && $('q').value === id && location.hash === prev && prev.startsWith('#' + state.cur?.id), `${prev} → ${location.hash} 画面=${state.cur?.id} q=${$('q').value}`);
-      // 什么都没在放时（第一次来的访客）：同样打开一次、后退留在站内，地址跟上画面
-      { const keep = state.cur, hold = state.player; removeItem(library.get('pet:' + id)); state.cur = state.player = null; history.replaceState(null, '', location.pathname); $('toast').hidden = true; setTab('list'); click(rowOf(id).lastChild);
-        const ok = await until(() => state.cur?.id === id && state.player && location.hash === '#' + id, 15000); history.back(); await until(() => document.body.classList.contains('tab-list')); await sleep(300);
-        check('什么都没在放时点「播放」再后退：留在站内回到精灵库，动画留着，地址跟上它', ok && document.body.classList.contains('tab-list') && state.cur?.id === id && location.hash === '#' + id && !!state.player, `${ok} ${location.hash} ${state.cur?.id}`); }
-      // 取回途中去看别的：取完不打断，只提示；点「打开」才过去
-      { const x = library.get('pet:' + id), real = fetch; let go; window.fetch = async (...a) => { await new Promise(r => go = r); return real(...a); };
-        removeItem(x); $('toast').hidden = true; row = rowOf(id); click(row.lastChild); await until(() => go); const busy = row.lastChild.textContent, icon = getComputedStyle(row.lastChild.firstChild).display;
-        peek(other); go(); window.fetch = real; await until(() => library.has('pet:' + id) && !grabbing.size && !$('toast').hidden);
-        check('取回中的按钮写「取回中」、不带播放图标', busy === '取回中 0%' && icon === 'none', busy + ' ' + icon);
-        check('取回途中去看别的：取完只提示，不打断', state.peek === other && !$('peek').hidden && state.cur?.id !== id && /取好了/.test($('toast').textContent), `${state.peek} ${$('toast').textContent}`);
-        $('toast').querySelector('.act').click(); await until(() => state.cur?.id === id && state.player);
-        check('点提示里的「打开」才过去', state.cur?.id === id && !state.peek && $('toast').hidden); }
-      // 连接卡住：一段时间没有新数据就中断，给下载链接
-      { const real = fetch, idle = GRAB_IDLE; GRAB_IDLE = 300; window.fetch = (u, o) => new Promise((_, no) => o.signal.addEventListener('abort', () => no(new DOMException('', 'AbortError'))));
-        $('toast').hidden = true; row = rowOf(other); click(row.lastChild); const cut = await until(() => !$('toast').hidden && !grabbing.size, 3000); window.fetch = real; GRAB_IDLE = idle;
-        check('连接卡住：中断并给下载链接，按钮还原，转发照常留着', cut && relay && /下载/.test($('toast').textContent) && rowOf(other).lastChild.textContent === '播放', $('toast').textContent); $('toast').hidden = true; }
-      { const real = fetch; window.fetch = async () => new Response(null, { status: 403 }); row = rowOf(other); click(row.lastChild); await until(() => !$('toast').hidden && !grabbing.size); window.fetch = real;
-        check('浏览器带不上转发要认的请求头（403）：之后只给下载', !relay && rowOf(other).lastChild.textContent === '下载', rowOf(other).lastChild.textContent); relay = true; $('toast').hidden = true; }
-      row = rowOf(other); click(row.lastChild); const fell = await until(() => !$('toast').hidden && !grabbing.size);
-      check('官方取不到：给下载链接，转发照常留着', fell && relay && /下载/.test($('toast').textContent) && !library.has('pet:' + other) && row.lastChild.textContent === '播放', $('toast').textContent);
-      window.fetch = async () => new Response(null, { status: 404 }); $('toast').hidden = true; click(row.lastChild); await until(() => !$('toast').hidden && !grabbing.size); window.fetch = real;
-      row = rowOf(other); $('toast').hidden = true;
-      check('没有转发这一层（404）：行上变回「下载」，点了照常下载并提示下一步', !relay && row?.lastChild.textContent === '下载' && click(row.lastChild) === false && !$('toast').hidden && !document.body.classList.contains('relay'), row?.lastChild.textContent + ' ' + $('toast').textContent);
-      relay = true; $('toast').hidden = true; $('q').value = ''; renderList();
+    async 下载() {   // 没导入的精灵只给官方的下载链接，页面不代取
+      const id = Object.keys(HASH.pets).find(k => !library.has('pet:' + k) && petInfo(k)); $('q').value = id; renderList(); $('toast').hidden = true;
+      const row = [...document.querySelectorAll('#list a.item.get')].find(a => a.href === petUrl(id)); let pv;
+      document.addEventListener('click', e => { pv = e.defaultPrevented; e.preventDefault(); }, { once: true }); row.lastChild.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      check('没导入的行上是「下载」：点了照常从官方地址下载，并提示下一步', row.lastChild.textContent === '下载' && row.hostname === 'newseer.61.com' && pv === false && !$('toast').hidden, `${row.href} ${$('toast').textContent}`);
+      $('toast').hidden = true; $('q').value = ''; renderList();
     },
     async 对战() {
       await setMode('battle'); for (const [id, i] of petIds.map((id, i) => [id, i])) { const x = library.get('pet:' + id); await prepare(x); battle.assign(x, i); }
       await until(() => battle.sides.every(s => s.p) && !battle.busy, 12000);
+      check('没有说明文字也能对战：魂印只列词条，不生效', !!window.SEER_TEXT || battle.sides.every(s => !s.soul.length && (!soulOf(s.item.id) || !soulOf(s.item.id).text)));
       check('双方上场', battle.sides.every(s => s.p && s.hp === s.max && s.skills.length), battle.sides.map(s => `${s.hp}/${s.max} 技能 ${s.skills.length}`));
       check('血条和技能卡', document.querySelectorAll('.hp b')[0].textContent.includes(petName(petIds[0])) && document.querySelectorAll('.skills .skill').length >= 2, document.querySelectorAll('.skills .skill').length);
       const k = battle.sides[0].skills.findIndex(s => s.cat !== 2 && s.power); $('free').checked = true; $('free').onchange({ target: $('free') });
@@ -277,9 +243,7 @@ async function inPage(petIds, only) {
         const got = P.map(e => e.k + '@' + e.when + (e.els ? '!' : '') + (e.cond ? '?' : '')).join();
         check('魂印：认出固定句式，带名字的状态和限定效果不算', got === 'up@always,down@always,heal@end,ail@atk,hurt@atk!,pri@start?', got);
         s0.soul = P; const up = damage(s0, s1, sk); s0.hp = 1; const low = soulSum(s0, s1, 'pri'); battle.soul(0, 'end'); const healed = s0.hp; s0.hp = s0.max; s1.hp = 1; const high = soulSum(s0, s1, 'pri'); s1.hp = s1.max; s0.soul = keep;
-        check('魂印：增伤、行动后回复、带条件的先制', Math.abs(up / base - 2) < .05 && healed === 101 && low === 1 && high === 0, `伤害 ${base} → ${up}，体力 1 → ${healed}，先制 ${low} / ${high}`);
-        const n = Object.keys(TEXT.soul || {}).filter(k => parseSoul(TEXT.soul[k]).length).length;
-        check('魂印：真实数据里认得出一批', n > 150, `${n} / ${Object.keys(TEXT.soul || {}).length} 只`); }
+        check('魂印：增伤、行动后回复、带条件的先制', Math.abs(up / base - 2) < .05 && healed === 101 && low === 1 && high === 0, `伤害 ${base} → ${up}，体力 1 → ${healed}，先制 ${low} / ${high}`); }
       // 组队：加人、换人占回合、倒下换下一只、全队倒下才结算、我方自己挑替补、地址带整队
       { set('free', false); await until(() => !battle.busy, 15000); const [x0, x1] = petIds.map(id => library.get('pet:' + id)), plus = () => document.querySelector('.hp .team .plus').click();
         plus(); await open(x1); plus(); battle.join(x0, 1);
@@ -342,32 +306,8 @@ async function inPage(petIds, only) {
     if (fs.existsSync(local)) pets[id] = local;
     else { if (!fs.existsSync(cached) || fs.statSync(cached).size !== size) { fs.writeFileSync(cached, await download(hashes.name, hash)); } pets[id] = cached; }
   }
-  // 转发脚本（worker.mjs）：线上由 Cloudflare 跑，这里直接调它，把它去官方取文件的那一步换成读本地的两只。先单独查它的几条限制，再挂到下面的本地服务上给页面用
-  const relay = (await import(require('url').pathToFileURL(path.join(ROOT, 'worker.mjs')))).default, real = fetch, asked = [], H = hashes.pets[PETS[0]][0], side = [];
-  const heads = JSON.parse(fs.readFileSync(path.join(ROOT, 'heads.json'), 'utf8')).heads, HD = Object.keys(heads)[0];
-  // 头像包和精灵资源包一样存在临时目录里（CI 上跟着缓存走），没有才去官方取
-  const headFile = async name => { const file = path.join(tmp, name); if (!fs.existsSync(file)) fs.writeFileSync(file, await download('DefaultPackage', name)); return fs.readFileSync(file); };
-  await headFile(HD);
-  globalThis.fetch = async (url, init) => {
-    url = String(url); if (!url.startsWith('https://newseer.61.com/')) return real(url, init); asked.push(url);
-    const name = url.split('/').pop(), id = PETS.find(id => name === hashes.pets[id][0]), file = path.join(tmp, name); if (id) return new Response(fs.readFileSync(pets[id]));
-    if (url !== `${BASE}DefaultPackage/${name}` || !heads[name]) return new Response(null, { status: 404 });
-    return new Response(await headFile(name));   // 头像包：页面用到哪个取哪个
-  };
-  const ask = (p, { method = 'GET', site = 'same-origin', env = { PKG_LIMIT: { limit: async () => ({ success: true }) } } } = {}) => relay.fetch(new Request('http://x' + p, { method, headers: site ? { 'sec-fetch-site': site } : {} }), env);
-  { const tell = (name, ok, detail = '') => side.push({ name: '转发脚本：' + name, ok: !!ok, detail: String(detail) });
-    const bad = await Promise.all(['/pkg/' + H.slice(1), '/pkg/' + H + '0', '/pkg/' + H.toUpperCase(), '/pkg/../' + H, '/pkg/' + H + '/x', '/pkg/x/' + H, '/other', '/pkg/' + H.replace(/.$/, '%2f')].map(p => ask(p)));
-    tell('文件名不是 32 位十六进制的一律 404，不去官方', bad.every(r => r.status === 404) && !asked.length, bad.map(r => r.status) + ' ' + asked);
-    const post = await ask('/pkg/' + H, { method: 'POST' }), cross = await ask('/pkg/' + H, { site: 'cross-site' }), bare = await ask('/pkg/' + H, { site: '' }), limited = await ask('/pkg/' + H, { env: { PKG_LIMIT: { limit: async () => ({ success: false }) } } });
-    tell('只收 GET、只给本站页面、超过限额不取，都不去官方', post.status === 405 && cross.status === 403 && bare.status === 403 && limited.status === 429 && !asked.length, [post.status, cross.status, bare.status, limited.status] + ' ' + asked);
-    const ok = await ask('/pkg/' + H), body = Buffer.from(await ok.arrayBuffer());
-    tell('正常：只去官方精灵动画目录取同名文件，原样转回，带长缓存且不开跨域', ok.status === 200 && asked.join() === `${BASE}PetAnimPackage/${H}` && body.equals(fs.readFileSync(pets[PETS[0]])) && /immutable/.test(ok.headers.get('cache-control')) && !ok.headers.has('access-control-allow-origin') && ok.headers.get('cross-origin-resource-policy') === 'same-origin', `${ok.status} ${asked} ${ok.headers.get('cache-control')}`);
-    asked.length = 0; const hd = await ask('/pkg/head/' + HD), stray = await Promise.all(['/pkg/head/' + H, '/pkg/head/' + '0'.repeat(32), '/pkg/head/' + HD + '0', '/head/' + HD, '/pkg/head/head/' + HD].map(p => ask(p)));
-    tell('头像：只放行 heads.json 里列出的头像包，去官方的另一个目录取；别的文件名 404，不去官方', hd.status === 200 && (await hd.arrayBuffer()).byteLength > 10000 && stray.every(r => r.status === 404) && asked.join() === `${BASE}DefaultPackage/${HD}`, `${hd.status} ${stray.map(r => r.status)} ${asked}`);
-    const miss = await ask('/pkg/' + '0'.repeat(32)); tell('官方没有这个文件：502（404 留给「这里没有转发」）', miss.status === 502, miss.status); }
   // 本地起一个只读的静态服务
   const server = http.createServer(async (req, res) => {
-    if (req.url.startsWith('/pkg/')) { const r = await ask(req.url, { method: req.method, site: req.headers['sec-fetch-site'] }); res.writeHead(r.status, Object.fromEntries(r.headers)); return res.end(Buffer.from(await r.arrayBuffer())); }
     const u = decodeURIComponent(new URL(req.url, 'http://x').pathname), pet = u.match(/^\/__pet\/(\d+)$/), file = pet ? pets[pet[1]] : path.join(ROOT, u === '/' ? 'index.html' : u);
     if (!file || !file.startsWith(pet ? path.dirname(file) : ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end(); }
     res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' }); fs.createReadStream(file).pipe(res);
@@ -385,7 +325,7 @@ async function inPage(petIds, only) {
     const send = (method, params = {}) => new Promise(r => { wait.set(++seq, r); ws.send(JSON.stringify({ id: seq, method, params })); });
     await send('Runtime.enable'); await send('Page.enable'); await send('Page.navigate', { url: `http://127.0.0.1:${port}/` }); await sleep(2500);
     const r = await send('Runtime.evaluate', { expression: `(${inPage})(${JSON.stringify(PETS)}, ${JSON.stringify(only)})`, awaitPromise: true, returnByValue: true });
-    const results = r.result?.result?.value && [...side, ...r.result.result.value]; if (!results) throw new Error('页面里的测试没跑起来：' + JSON.stringify(r.result?.exceptionDetails || r).slice(0, 600));
+    const results = r.result?.result?.value ; if (!results) throw new Error('页面里的测试没跑起来：' + JSON.stringify(r.result?.exceptionDetails || r).slice(0, 600));
     for (const t of results) console.log(`${t.ok ? '  ✓' : '  ✗'} ${t.name}${t.ok || !t.detail ? '' : '　→ ' + t.detail.slice(0, 300)}`);
     for (const e of errors) console.log('  ✗ 页面报错　→ ' + String(e).slice(0, 300));
     const bad = results.filter(t => !t.ok).length + errors.length; console.log(bad ? `\n${bad} 项没通过` : `\n${results.length} 项全部通过`); done(bad ? 1 : 0);
