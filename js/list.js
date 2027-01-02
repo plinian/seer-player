@@ -132,8 +132,8 @@ function renderList() {
     if (found.length || !filt.fav) head(`可下载（${found.length}）${plain ? ' · 新的在前' : ''}`);
     const news = HASH.news?.[0];   // 最近一次更新多了哪些，点一下筛出来
     if (plain && !filt.cat && !filt.fav && news && !$('fcat').hidden) rows.push(() => Object.assign(document.createElement('div'), { className: 'hint go', innerHTML: `${newsDate(news.version)}更新，新增 <b>${news.ids.length}</b> 只精灵和皮肤　<b>查看 ›</b>`, onclick: () => { $('fcat').value = news.version; $('fcat').onchange({ target: $('fcat') }); } }));
-    if (plain && !filt.fav && !library.size) rows.push(() => Object.assign(document.createElement('div'), { className: 'hint go m', innerHTML: '全部精灵的大图　<b>打开图鉴 ›</b>', onclick: openGallery }));   // 手机先到精灵库，看不见首屏上的「打开图鉴」
-    if (plain && !filt.fav && !library.size) rows.push(() => Object.assign(document.createElement('div'), { className: 'hint', innerHTML: '点精灵先看资料（属性、种族值、技能、魂印）。看动画：点 <b>下载</b> 从官方地址取回资源包，再<span class="d">把下载到的文件拖进页面</span><span class="m">点底部弹出的「选择文件」选中它</span>。' }));
+    if (plain && !filt.fav && !library.size) rows.push(() => Object.assign(document.createElement('div'), { className: 'hint go m', innerHTML: '全部精灵的资料　<b>打开图鉴 ›</b>', onclick: openGallery }));   // 手机先到精灵库，看不见首屏上的「打开图鉴」
+    if (plain && !filt.fav && !library.size) rows.push(() => Object.assign(document.createElement('div'), { className: 'hint', innerHTML: '点精灵先看资料（属性、种族值、技能、魂印）。看动画：点 <b>下载</b> 从官方地址下载资源包，再<span class="d">把下载到的文件拖进页面</span><span class="m">点底部弹出的「选择文件」选中它</span>。' }));
     group(found, getRow);
   }
   const tail = Object.assign(document.createElement('div'), { className: 'empty' }); L.appendChild(tail);
