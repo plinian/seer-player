@@ -29,10 +29,12 @@ function petInfo(id) {   // 皮肤沿用原精灵的数值和技能
 }
 const moveInfo = id => { const m = DATA.moves[id]; return m && { id: +id, name: names.moves[id] || m[0], cat: m[1], power: m[2], pp: m[3], type: m[4], acc: m[5], fx: m[6] || [], args: m[7] || [], pri: DATA.pri?.[id] || 0 }; };
 const priText = m => m.pri ? `先制 ${m.pri > 0 ? '+' : ''}${m.pri}` : '';
-// 技能效果说明：把技能自带的参数填进说明模板。说明文字在 text.js 里（七百多 KB），打开技能面板或进入对战时才加载，加载前只有词条
+// 只在本地才有的文件（说明文字、对战音乐）：线上不去取，取了也是 404
+const LOCAL = location.protocol === 'file:' || /^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(location.hostname);
+// 技能效果说明：把技能自带的参数填进说明模板。说明文字是游戏文案，不在仓库里；自己在本地生成了 text.js 才有，没有时只有词条
 let TEXT = { fx: {}, status: {} }, textLoad;
-const loadText = () => textLoad ??= new Promise(ok => document.head.appendChild(Object.assign(document.createElement('script'), {
-  src: 'text.js', onload: () => { TEXT = window.SEER_TEXT || TEXT; ok(true); }, onerror: () => ok(false) })));
+const loadText = () => textLoad ??= LOCAL ? new Promise(ok => document.head.appendChild(Object.assign(document.createElement('script'), {
+  src: 'text.js', onload: () => { TEXT = window.SEER_TEXT || TEXT; ok(true); }, onerror: () => ok(false) }))) : Promise.resolve(false);
 const STAT = ['攻击', '防御', '特攻', '特防', '速度', '命中'];
 function moveDesc(m) {
   const out = []; let i = 0;
