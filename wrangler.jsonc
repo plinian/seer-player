@@ -2,9 +2,5 @@
   "name": "seer-player",
   "compatibility_date": "2026-11-27",
   "observability": { "enabled": true },
-  "main": "worker.mjs",   // 只管 /pkg/ 资源包转发；别的路径都是静态文件，不经过它
-  "assets": { "directory": "." },
-  "ratelimits": [{ "name": "PKG_LIMIT", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }],
-  // 分支预览不继承上面的绑定，限额要单独写一份（另一个编号，计数和线上分开）
-  "previews": { "ratelimits": [{ "name": "PKG_LIMIT", "namespace_id": "1002", "simple": { "limit": 30, "period": 60 } }] }
+  "assets": { "directory": "." }
 }
