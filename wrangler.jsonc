@@ -3,5 +3,6 @@
   "compatibility_date": "2026-11-27",
   "observability": { "enabled": true },
   "assets": { "directory": "." },
+  "preview_urls": false,   // 旧版本的预览地址会一直带着当时的文件，所以全部关掉
   "previews": {}   // 分支预览的构建命令要求有这一段，空的也行
 }
